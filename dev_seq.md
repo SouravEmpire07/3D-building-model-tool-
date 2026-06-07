@@ -89,47 +89,77 @@ Files created:
       Cookie-based SSR Supabase client for Next.js 16 (used by upload-url route).
 
 ────────────────────────────────────────
-Terminal 2 — Public Site agent
+Terminal 2 — Public Site agent ✅ COMPLETE
 Branch: feat/public-site
 ────────────────────────────────────────
-You are working on the NAVA PDIM platform. Read CLAUDE.md fully before starting.
-All application code lives in the web/ subfolder. Work from there.
+STATUS: All files committed and pushed to origin/feat/public-site.
+Commits: e5f2e35, 83b0542
 
-Your task: Build the public site shell, landing map, and entry popup.
-Branch: feat/public-site
+Files created (paths relative to web/):
+  ✅ lib/supabase/client.ts          createBrowserClient() factory
+  ✅ lib/supabase/server.ts          createServerClient() factory (export name
+                                     matches CLAUDE.md pattern; fixes createClient
+                                     that api-routes agent used — see NOTE below)
+  ✅ app/(public)/layout.tsx         Lenis init, GSAP ScrollTrigger connected,
+                                     wraps Navbar + EntryPopup
+  ✅ app/(public)/page.tsx           SSR + ISR 60s, hero video + MaplibreMap
+                                     (app/page.tsx deleted — conflicts with route group)
+  ✅ components/nav/Navbar.tsx       Transparent-on-scroll navbar, NAVA branding
+  ✅ components/map/MaplibreMap.tsx  MapLibre GL JS, project pins, state management
+                                     for SidePanel/BottomSheet, map-fit-to-pins
+  ✅ components/map/ProjectPin.tsx   DOM element factory with hover animation,
+                                     available-count badge, zero-plots dimming
+  ✅ components/map/SidePanel.tsx    GSAP slide-in from right, phase tabs, plot stats,
+                                     landmark chips, "View site plan" CTA
+  ✅ components/map/BottomSheet.tsx  GSAP slide-up from bottom (mobile), same content
+  ✅ components/map/LandmarkRoute.tsx Null-render component — manages MapLibre source/
+                                     layer for Maptiler Directions driving route
+  ✅ components/forms/PhoneInput.tsx  +91 country code prefix, digit-only, E.164 output
+  ✅ components/forms/OtpField.tsx    Full state machine: IDLE→SENDING→SENT→VERIFYING→
+                                     VERIFIED, Supabase Auth phone OTP, onVerified cb
+  ✅ components/forms/EntryPopup.tsx  1.5s session-gated modal, OtpField → callback
+                                     form → POST /api/leads/callback, GSAP open/close
 
-Map library: MapLibre GL JS (maplibre-gl) + Maptiler tiles.
-NOT Mapbox. See CLAUDE.md MAPLIBRE GL JS PATTERNS section.
-Tile URL: https://api.maptiler.com/maps/streets-v2/style.json?key=${NEXT_PUBLIC_MAPTILER_KEY}
-Directions: Maptiler Directions API (same key).
-Always import 'maplibre-gl/dist/maplibre-gl.css' in the map component.
+Design decisions / things to know:
+  - Landing page: hero video section (100vh) → map section (100vh). Lenis scrolls
+    between them. Map section does NOT need ssr:false — useEffect guards DOM init.
+  - SidePanel/BottomSheet fetch phase+plot stats on pin click (one round-trip).
+    Phase tabs switch locally without re-fetching. Landmark chips toggle route.
+  - LandmarkRoute is rendered inside MaplibreMap JSX returning null, receives the
+    reactive mapInstance state (not mapRef.current) so effects run correctly.
+  - OtpField exports onVerified(accessToken, phone) — both values needed by
+    EntryPopup to submit the callback lead correctly.
+  - PhoneInput: +91 hardcoded (India). Extend to country selector in Phase 4 if needed.
 
-OTP: Use Supabase Auth phone OTP — supabase.auth.signInWithOtp({ phone })
-and supabase.auth.verifyOtp({ phone, token: code, type: 'sms' }).
-The returned session.access_token lives in React state only (NOT localStorage).
-See CLAUDE.md OTP FLOW PATTERN section.
+⚠️  NOTE FOR ORCHESTRATOR — import name conflict:
+  lib/supabase/server.ts now exports createServerClient() per CLAUDE.md.
+  The api-routes agent's route files (feat/api-routes branch) import createClient()
+  from the same file. When merging feat/api-routes → main, you MUST update those
+  imports to createServerClient(). Files to fix:
+    web/app/api/leads/callback/route.ts
+    web/app/api/leads/site-visit/route.ts
+    web/app/api/storage/upload-url/route.ts
+    web/app/api/cron/retry-crm/route.ts
+  OR: add `export const createClient = createServerClient` alias to server.ts
+  before merging if you want a no-conflict merge.
 
-Files to create (paths relative to web/):
-  - lib/supabase/client.ts          Browser Supabase client
-  - lib/supabase/server.ts          Server Supabase client (for RSC/API)
-  - app/(public)/layout.tsx         Persistent nav + Lenis smooth scroll init
-                                    + GSAP ScrollTrigger connected to Lenis
-  - app/(public)/page.tsx           Landing — hero video + MapLibre map (SSR+ISR 60s)
-  - components/nav/Navbar.tsx       Public navbar
-  - components/map/MaplibreMap.tsx  MapLibre GL JS map, project pins, click handler
-  - components/map/ProjectPin.tsx   Custom DOM marker element
-  - components/map/SidePanel.tsx    Desktop: slides from right on pin click
-  - components/map/BottomSheet.tsx  Mobile: slides from bottom on pin click
-  - components/map/LandmarkRoute.tsx Maptiler Directions route GeoJSON overlay
-  - components/forms/PhoneInput.tsx  E.164 phone input with country code
-  - components/forms/OtpField.tsx    Full OTP UX — IDLE/SENDING/SENT/VERIFYING/
-                                     VERIFIED states, calls Supabase Auth directly
-  - components/forms/EntryPopup.tsx  Session-gated modal (sessionStorage flag),
-                                     appears 1.5s after mount, uses OtpField
+⚠️  NOTE FOR ORCHESTRATOR — accidental cross-branch commit:
+  Due to git branch state not persisting between shell sessions, the public-site
+  commit was accidentally made on feat/admin-core first (commit 5d1e22e appears in
+  feat/admin-core history). It was then cherry-picked correctly onto feat/public-site.
+  When merging, feat/admin-core will include the public-site files; that's fine —
+  they merge cleanly. The canonical source of truth is feat/public-site.
 
-Do NOT build:
-  - Site plan, plot detail, or any /project/* pages
-  - Any /admin/* pages
+⚠️  NOTE FOR SITE PLAN AGENT (Phase 3 — feat/site-plan):
+  OtpField in components/forms/OtpField.tsx is ready to reuse for SiteVisitForm.
+  Interface: onVerified(accessToken: string, phone: string) => void
+  Just wrap it the same way EntryPopup does — POST to /api/leads/site-visit instead.
+  PhoneInput is also reusable as-is.
+
+⚠️  PREREQUISITE FOR OTP TO WORK:
+  Twilio must be enabled in Supabase dashboard before testing:
+  Authentication → Providers → Phone → enable → enter Twilio Account SID + Token
+  Without this, supabase.auth.signInWithOtp({ phone }) will return an error.
 
 ────────────────────────────────────────
 Terminal 3 — Admin Core agent

@@ -1,0 +1,68 @@
+.project-pin-wrapper {
+  cursor: pointer;
+  position: relative;
+}
+
+.project-pin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.project-pin--unavailable {
+  opacity: 0.5;
+}
+
+.project-pin__bubble {
+  background: #18181b; /* zinc-900 */
+  color: #fff;
+  font-size: 11px;
+  font-family: system-ui, sans-serif;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  padding: 4px 10px;
+  border-radius: 20px;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  line-height: 1.4;
+}
+
+.project-pin__bubble--unavailable {
+  background: #9ca3af; /* gray-400 */
+}
+
+.project-pin__count-badge {
+  display: inline-block;
+  margin-left: 6px;
+  background: #22c55e; /* green-500 — locked status color per CLAUDE.md */
+  color: #fff;
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 10px;
+}
+
+.project-pin__stem {
+  width: 2px;
+  height: 8px;
+  background: #18181b;
+  border-radius: 1px;
+}
+
+.project-pin__stem--unavailable {
+  background: #9ca3af;
+}
+
+.project-pin__dot {
+  width: 8px;
+  height: 8px;
+  background: #18181b;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px rgba(24, 24, 27, 0.15);
+}
+
+.project-pin__dot--unavailable {
+  background: #9ca3af;
+  box-shadow: 0 0 0 3px rgba(156, 163, 175, 0.15);
+}

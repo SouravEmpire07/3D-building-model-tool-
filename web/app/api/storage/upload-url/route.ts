@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
-import { createClient as createSessionClient } from '@/lib/supabase/server'
+import { createServerClient as createSessionClient } from '@/lib/supabase/server'
 import type { Database } from '@/types/database'
 
 const ALLOWED_BUCKETS = [

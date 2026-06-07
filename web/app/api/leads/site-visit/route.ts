@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
-import { createClient as createAnonClient } from '@/lib/supabase/server'
+import { createServerClient as createAnonClient } from '@/lib/supabase/server'
 import { pushLeadToCRM } from '@/lib/crm'
 import type { Database } from '@/types/database'
 
