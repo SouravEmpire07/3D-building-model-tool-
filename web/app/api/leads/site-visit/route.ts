@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import { createClient as createAnonClient } from '@/lib/supabase/server'
 import { pushLeadToCRM } from '@/lib/crm'
 import type { Database } from '@/types/database'
 
@@ -42,13 +43,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: 'invalid_request' }, { status: 400 })
   }
 
-  const supabase = createServiceClient()
-
-  // Validate the Supabase access token from OTP verification
+  // Validate the Supabase access token with anon client (minimal privilege)
+  const anonClient = await createAnonClient()
   const {
     data: { user },
     error: authError,
-  } = await supabase.auth.getUser(verification_token)
+  } = await anonClient.auth.getUser(verification_token)
 
   if (authError || !user) {
     return NextResponse.json({ success: false, error: 'invalid_token' }, { status: 401 })
@@ -58,6 +58,9 @@ export async function POST(request: NextRequest) {
   if (user.phone !== phone) {
     return NextResponse.json({ success: false, error: 'phone_mismatch' }, { status: 401 })
   }
+
+  // DB reads and writes use service role client
+  const supabase = createServiceClient()
 
   // Resolve names for CRM payload (denormalized for CRM readability)
   let projectName: string | null = null

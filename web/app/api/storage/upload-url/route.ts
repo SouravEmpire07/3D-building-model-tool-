@@ -60,6 +60,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'storage_error' }, { status: 500 })
   }
 
+  // plot-docs is a private bucket — callers must request signed read URLs separately
+  if (bucket === 'plot-docs') {
+    return NextResponse.json({ upload_url: data.signedUrl })
+  }
+
   const { data: publicData } = serviceClient.storage.from(bucket).getPublicUrl(path)
 
   return NextResponse.json({
