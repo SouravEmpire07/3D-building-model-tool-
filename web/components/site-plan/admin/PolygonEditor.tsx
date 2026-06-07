@@ -4,7 +4,7 @@ import 'leaflet/dist/leaflet.css'
 import L from 'leaflet'
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { createBrowserClient } from '@/lib/supabase/client'
-import { toLeafletCoords } from '@/lib/leaflet-coords'
+import { toLeafletCoords, fromLeafletCoords } from '@/lib/leaflet-coords'
 import type { Database } from '@/types/database'
 
 type PlotStatus = Database['public']['Enums']['plot_status']
@@ -177,8 +177,7 @@ export default function PolygonEditor({
 
     function onMapClick(e: L.LeafletMouseEvent) {
       if (mode !== 'DRAW') return
-      const { lat, lng } = e.latlng
-      setDrawVertices((prev) => [...prev, [Math.round(lng), Math.round(lat)]])
+      setDrawVertices((prev) => [...prev, fromLeafletCoords([e.latlng])[0] as [number, number]])
     }
 
     map.on('click', onMapClick)
@@ -245,29 +244,56 @@ export default function PolygonEditor({
     editCoordsRef.current = coords.map(([x, y]) => [x, y] as [number, number])
 
     const plotId = selectedPlotId
+    const currentMap = mapRef.current!
+    // dragState tracks which vertex index is being dragged (-1 = none)
+    const dragState = { idx: -1 }
+    const handles: L.CircleMarker[] = []
 
     coords.forEach(([x, y], idx) => {
-      const handle = L.marker([y, x], {
-        draggable: true,
-        icon: L.divIcon({
-          className: 'vertex-handle',
-          iconSize: [12, 12],
-          iconAnchor: [6, 6],
-        }),
+      const handle = L.circleMarker(toLeafletCoords([[x, y]])[0] as L.LatLngExpression, {
+        radius: 6,
+        color: '#1d4ed8',
+        fillColor: '#3b82f6',
+        fillOpacity: 1,
+        weight: 2,
+        bubblingMouseEvents: false,
       })
 
-      handle.on('drag', (e: L.LeafletEvent) => {
-        const m = e.target as L.Marker
-        const { lat, lng } = m.getLatLng()
-        editCoordsRef.current[idx] = [Math.round(lng), Math.round(lat)]
-        const polygon = polygonLayerRef.current.get(plotId)
-        if (polygon) {
-          polygon.setLatLngs(editCoordsRef.current.map(([cx, cy]) => L.latLng(cy, cx)))
-        }
+      handle.on('mousedown', (e: L.LeafletMouseEvent) => {
+        L.DomEvent.stopPropagation(e)
+        dragState.idx = idx
+        currentMap.dragging.disable()
       })
 
       handle.addTo(group)
+      handles.push(handle)
     })
+
+    function onMouseMove(e: L.LeafletMouseEvent) {
+      if (dragState.idx === -1) return
+      handles[dragState.idx].setLatLng(e.latlng)
+      editCoordsRef.current[dragState.idx] = fromLeafletCoords([e.latlng])[0] as [number, number]
+      const polygon = polygonLayerRef.current.get(plotId)
+      if (polygon) {
+        polygon.setLatLngs(editCoordsRef.current.map(([cx, cy]) => L.latLng(cy, cx)))
+      }
+    }
+
+    function onMouseUp() {
+      if (dragState.idx !== -1) {
+        dragState.idx = -1
+        currentMap.dragging.enable()
+      }
+    }
+
+    currentMap.on('mousemove', onMouseMove)
+    currentMap.on('mouseup', onMouseUp)
+
+    return () => {
+      currentMap.off('mousemove', onMouseMove)
+      currentMap.off('mouseup', onMouseUp)
+      currentMap.dragging.enable()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, selectedPlotId])
 
