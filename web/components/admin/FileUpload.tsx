@@ -8,7 +8,10 @@ interface FileUploadProps {
   storagePath: string
   accept?: string
   currentUrl?: string | null
-  onUpload: (publicUrl: string) => void
+  /** Set true for private buckets (e.g. plot-docs). onUpload receives the
+   *  storage path instead of a public URL; the "View" link is hidden. */
+  isPrivate?: boolean
+  onUpload: (urlOrPath: string) => void
 }
 
 export default function FileUpload({
@@ -17,11 +20,12 @@ export default function FileUpload({
   storagePath,
   accept,
   currentUrl,
+  isPrivate = false,
   onUpload,
 }: FileUploadProps) {
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [uploadedUrl, setUploadedUrl] = useState<string | null>(currentUrl ?? null)
+  const [uploadedValue, setUploadedValue] = useState<string | null>(currentUrl ?? null)
   const inputRef = useRef<HTMLInputElement>(null)
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -58,8 +62,10 @@ export default function FileUpload({
 
       if (!putRes.ok) throw new Error('Upload to storage failed')
 
-      setUploadedUrl(public_url)
-      onUpload(public_url)
+      // Private buckets have no public_url — store the storage path instead
+      const result = isPrivate ? storagePath : (public_url as string)
+      setUploadedValue(result)
+      onUpload(result)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Upload failed')
     } finally {
@@ -68,23 +74,25 @@ export default function FileUpload({
     }
   }
 
+  const displayName = uploadedValue ? uploadedValue.split('/').pop() : null
+
   return (
     <div>
       <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
 
-      {uploadedUrl && (
+      {uploadedValue && (
         <div className="mb-2 flex items-center gap-2 px-3 py-2 bg-gray-50 border border-gray-200 rounded-md">
-          <span className="text-xs text-gray-500 truncate flex-1">
-            {uploadedUrl.split('/').pop()}
-          </span>
-          <a
-            href={uploadedUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-xs font-medium text-gray-900 hover:underline shrink-0"
-          >
-            View
-          </a>
+          <span className="text-xs text-gray-500 truncate flex-1">{displayName}</span>
+          {!isPrivate && (
+            <a
+              href={uploadedValue}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs font-medium text-gray-900 hover:underline shrink-0"
+            >
+              View
+            </a>
+          )}
         </div>
       )}
 
@@ -94,7 +102,7 @@ export default function FileUpload({
         disabled={uploading}
         className="flex items-center justify-center w-full px-4 py-3 border-2 border-dashed border-gray-300 rounded-md text-sm text-gray-500 hover:border-gray-400 hover:text-gray-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
       >
-        {uploading ? 'Uploading…' : uploadedUrl ? 'Replace file' : 'Click to upload'}
+        {uploading ? 'Uploading…' : uploadedValue ? 'Replace file' : 'Click to upload'}
       </button>
 
       <input

@@ -467,7 +467,13 @@ export default function PlotForm({
             onUpload={(url) => {
               setTour360Url(url)
               const supabase = createBrowserClient()
-              supabase.from('plots').update({ tour_360_url: url }).eq('id', plot!.id)
+              supabase
+                .from('plots')
+                .update({ tour_360_url: url })
+                .eq('id', plot!.id)
+                .then(({ error }) => {
+                  if (error) setTour360Url(plot?.tour_360_url ?? '')
+                })
             }}
           />
         )}
@@ -513,7 +519,8 @@ export default function PlotForm({
                 bucket="plot-docs"
                 storagePath={`${projectId}/${phaseId}/${plot!.id}/${Date.now()}.pdf`}
                 accept=".pdf"
-                onUpload={(url) => setPendingDocUrl(url)}
+                isPrivate
+                onUpload={(path) => setPendingDocUrl(path)}
               />
               {pendingDocUrl && (
                 <button
