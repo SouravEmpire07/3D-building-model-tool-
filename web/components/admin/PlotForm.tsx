@@ -1,0 +1,563 @@
+'use client'
+
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { createBrowserClient } from '@/lib/supabase/client'
+import FileUpload from '@/components/admin/FileUpload'
+import type { Tables, Enums } from '@/types/database'
+
+type Plot = Tables<'plots'>
+type PlotImage = Tables<'plot_images'>
+type PlotDocument = Tables<'plot_documents'>
+type PlotCharge = Tables<'plot_charges'>
+type PlotFacing = Enums<'plot_facing'>
+
+const FACING_OPTIONS = [
+  'North', 'South', 'East', 'West',
+  'North-East', 'North-West', 'South-East', 'South-West',
+] as const
+
+interface PlotFormProps {
+  plot?: Plot
+  images?: PlotImage[]
+  documents?: PlotDocument[]
+  charges?: PlotCharge[]
+  phaseId: string
+  projectId: string
+}
+
+interface ChargeRow {
+  id?: string
+  label: string
+  charge_type: 'percentage' | 'flat'
+  value: string
+  display_order: number
+}
+
+export default function PlotForm({
+  plot,
+  images: initialImages = [],
+  documents: initialDocs = [],
+  charges: initialCharges = [],
+  phaseId,
+  projectId,
+}: PlotFormProps) {
+  const router = useRouter()
+  const isEdit = !!plot
+
+  const [identifier, setIdentifier] = useState(plot?.plot_identifier ?? '')
+  const [widthFt, setWidthFt] = useState(plot?.width_ft?.toString() ?? '')
+  const [depthFt, setDepthFt] = useState(plot?.depth_ft?.toString() ?? '')
+  const [areaSqft, setAreaSqft] = useState(plot?.area_sqft?.toString() ?? '')
+  const [facing, setFacing] = useState<PlotFacing | ''>(plot?.facing ?? '')
+  const [surveyNumber, setSurveyNumber] = useState(plot?.survey_number ?? '')
+  const [boundaries, setBoundaries] = useState(plot?.boundaries_description ?? '')
+  const [costPerSqft, setCostPerSqft] = useState(plot?.cost_per_sqft?.toString() ?? '')
+  const [totalPrice, setTotalPrice] = useState(plot?.total_price?.toString() ?? '')
+  const [tour360Url, setTour360Url] = useState(plot?.tour_360_url ?? '')
+
+  const [charges, setCharges] = useState<ChargeRow[]>(
+    initialCharges.map((c) => ({
+      id: c.id,
+      label: c.label,
+      charge_type: c.charge_type,
+      value: c.value.toString(),
+      display_order: c.display_order,
+    }))
+  )
+
+  const [images, setImages] = useState<PlotImage[]>(initialImages)
+  const [documents, setDocuments] = useState<PlotDocument[]>(initialDocs)
+  const [newDocName, setNewDocName] = useState('')
+  const [pendingDocUrl, setPendingDocUrl] = useState<string | null>(null)
+
+  const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
+
+  function showToast(msg: string) {
+    setToast(msg)
+    setTimeout(() => setToast(null), 3000)
+  }
+
+  function addCharge() {
+    setCharges((prev) => [
+      ...prev,
+      { label: '', charge_type: 'percentage', value: '', display_order: prev.length },
+    ])
+  }
+
+  function removeCharge(i: number) {
+    setCharges((prev) => prev.filter((_, idx) => idx !== i))
+  }
+
+  function updateCharge(i: number, field: keyof ChargeRow, val: string) {
+    setCharges((prev) =>
+      prev.map((c, idx) => (idx === i ? { ...c, [field]: val } : c))
+    )
+  }
+
+  async function handleSave() {
+    if (!identifier.trim()) {
+      setError('Plot identifier is required.')
+      return
+    }
+    if (!/^[a-zA-Z0-9-]+$/.test(identifier.trim())) {
+      setError('Identifier can only contain letters, numbers, and hyphens.')
+      return
+    }
+
+    setSaving(true)
+    setError(null)
+
+    const supabase = createBrowserClient()
+
+    const payload = {
+      plot_identifier: identifier.trim(),
+      phase_id: phaseId,
+      width_ft: widthFt ? parseInt(widthFt) : null,
+      depth_ft: depthFt ? parseInt(depthFt) : null,
+      area_sqft: areaSqft ? parseFloat(areaSqft) : null,
+      facing: (facing || null) as PlotFacing | null,
+      survey_number: surveyNumber || null,
+      boundaries_description: boundaries || null,
+      cost_per_sqft: costPerSqft ? parseFloat(costPerSqft) : null,
+      total_price: totalPrice ? parseFloat(totalPrice) : null,
+      tour_360_url: tour360Url || null,
+    }
+
+    let plotId = plot?.id
+
+    if (isEdit) {
+      const { error: updateError } = await supabase
+        .from('plots')
+        .update(payload)
+        .eq('id', plot!.id)
+
+      if (updateError) {
+        setSaving(false)
+        setError(updateError.message)
+        return
+      }
+    } else {
+      const { data: newPlot, error: insertError } = await supabase
+        .from('plots')
+        .insert({ ...payload, status: 'available' })
+        .select()
+        .single()
+
+      if (insertError || !newPlot) {
+        setSaving(false)
+        setError(insertError?.message ?? 'Failed to create plot.')
+        return
+      }
+      plotId = newPlot.id
+    }
+
+    if (plotId) {
+      await supabase.from('plot_charges').delete().eq('plot_id', plotId)
+
+      if (charges.length > 0) {
+        const chargeRows = charges
+          .filter((c) => c.label.trim())
+          .map((c, idx) => ({
+            plot_id: plotId!,
+            label: c.label.trim(),
+            charge_type: c.charge_type,
+            value: parseFloat(c.value) || 0,
+            display_order: idx,
+          }))
+
+        if (chargeRows.length > 0) {
+          await supabase.from('plot_charges').insert(chargeRows)
+        }
+      }
+    }
+
+    setSaving(false)
+    showToast(isEdit ? 'Plot saved.' : 'Plot created.')
+
+    if (!isEdit && plotId) {
+      router.push(`/admin/projects/${projectId}/phases/${phaseId}/plots/${plotId}`)
+    }
+  }
+
+  async function handleDelete() {
+    if (!plot) return
+    if (!confirm(`Delete plot "${plot.plot_identifier}"? This cannot be undone.`)) return
+
+    setDeleting(true)
+    const supabase = createBrowserClient()
+    await supabase.from('plots').delete().eq('id', plot.id)
+    router.push(`/admin/projects/${projectId}/phases/${phaseId}/plots`)
+  }
+
+  async function handleAddImage(publicUrl: string) {
+    if (!plot) return
+    const supabase = createBrowserClient()
+    const { data } = await supabase
+      .from('plot_images')
+      .insert({ plot_id: plot.id, image_url: publicUrl, display_order: images.length })
+      .select()
+      .single()
+
+    if (data) setImages((prev) => [...prev, data])
+  }
+
+  async function handleRemoveImage(imageId: string) {
+    if (!plot) return
+    const supabase = createBrowserClient()
+    await supabase.from('plot_images').delete().eq('id', imageId)
+    setImages((prev) => prev.filter((img) => img.id !== imageId))
+  }
+
+  async function handleAddDocument() {
+    if (!plot || !newDocName.trim() || !pendingDocUrl) return
+    const supabase = createBrowserClient()
+    const { data } = await supabase
+      .from('plot_documents')
+      .insert({ plot_id: plot.id, display_name: newDocName.trim(), file_url: pendingDocUrl })
+      .select()
+      .single()
+
+    if (data) {
+      setDocuments((prev) => [...prev, data])
+      setNewDocName('')
+      setPendingDocUrl(null)
+    }
+  }
+
+  async function handleRemoveDocument(docId: string) {
+    if (!plot) return
+    const supabase = createBrowserClient()
+    await supabase.from('plot_documents').delete().eq('id', docId)
+    setDocuments((prev) => prev.filter((d) => d.id !== docId))
+  }
+
+  return (
+    <div className="space-y-8">
+      {toast && (
+        <div className="fixed bottom-6 right-6 z-50 px-4 py-3 rounded-lg text-sm text-white bg-gray-900 shadow-lg">
+          {toast}
+        </div>
+      )}
+
+      {/* Core details */}
+      <section className="bg-white rounded-lg border border-gray-200 p-6 space-y-5">
+        <h2 className="text-sm font-semibold text-gray-900 uppercase tracking-wide">Details</h2>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Plot Identifier <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
+              placeholder="e.g. P1-01"
+              className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+            />
+            <p className="mt-1 text-xs text-gray-400">Alphanumeric and hyphens only. Unique per phase.</p>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Facing</label>
+            <select
+              value={facing}
+              onChange={(e) => setFacing(e.target.value as PlotFacing | '')}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+            >
+              <option value="">— Select —</option>
+              {FACING_OPTIONS.map((f) => (
+                <option key={f} value={f}>{f}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Width (ft)</label>
+            <input
+              type="number"
+              min="0"
+              value={widthFt}
+              onChange={(e) => setWidthFt(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Depth (ft)</label>
+            <input
+              type="number"
+              min="0"
+              value={depthFt}
+              onChange={(e) => setDepthFt(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Area (sqft)</label>
+            <input
+              type="number"
+              min="0"
+              value={areaSqft}
+              onChange={(e) => setAreaSqft(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Survey Number</label>
+            <input
+              type="text"
+              value={surveyNumber}
+              onChange={(e) => setSurveyNumber(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Boundaries Description</label>
+            <input
+              type="text"
+              value={boundaries}
+              onChange={(e) => setBoundaries(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Pricing */}
+      <section className="bg-white rounded-lg border border-gray-200 p-6 space-y-5">
+        <h2 className="text-sm font-semibold text-gray-900 uppercase tracking-wide">Pricing</h2>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Cost per sqft (₹)</label>
+            <input
+              type="number"
+              min="0"
+              value={costPerSqft}
+              onChange={(e) => setCostPerSqft(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Total Price (₹)</label>
+            <input
+              type="number"
+              min="0"
+              value={totalPrice}
+              onChange={(e) => setTotalPrice(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+            />
+          </div>
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between mb-3">
+            <label className="text-sm font-medium text-gray-700">Additional Charges</label>
+            <button
+              type="button"
+              onClick={addCharge}
+              className="text-xs text-gray-500 hover:text-gray-900 underline"
+            >
+              + Add charge
+            </button>
+          </div>
+
+          {charges.length === 0 ? (
+            <p className="text-xs text-gray-400">No additional charges.</p>
+          ) : (
+            <div className="space-y-2">
+              {charges.map((charge, i) => (
+                <div key={i} className="flex gap-2 items-center">
+                  <input
+                    type="text"
+                    placeholder="Label"
+                    value={charge.label}
+                    onChange={(e) => updateCharge(i, 'label', e.target.value)}
+                    className="flex-1 px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+                  />
+                  <select
+                    value={charge.charge_type}
+                    onChange={(e) => updateCharge(i, 'charge_type', e.target.value)}
+                    className="px-2 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+                  >
+                    <option value="percentage">%</option>
+                    <option value="flat">₹</option>
+                  </select>
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="Value"
+                    value={charge.value}
+                    onChange={(e) => updateCharge(i, 'value', e.target.value)}
+                    className="w-24 px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeCharge(i)}
+                    className="text-gray-400 hover:text-red-600 transition-colors text-sm"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Gallery — only available after plot is created */}
+      <section className="bg-white rounded-lg border border-gray-200 p-6 space-y-4">
+        <h2 className="text-sm font-semibold text-gray-900 uppercase tracking-wide">Gallery</h2>
+
+        {!isEdit ? (
+          <p className="text-sm text-gray-400">Save the plot first to upload images.</p>
+        ) : (
+          <>
+            {images.length > 0 && (
+              <div className="grid grid-cols-4 gap-3 mb-4">
+                {images.map((img) => (
+                  <div key={img.id} className="relative group rounded-lg overflow-hidden border border-gray-200 aspect-square bg-gray-50">
+                    <img
+                      src={img.image_url}
+                      alt=""
+                      className="w-full h-full object-cover"
+                    />
+                    <button
+                      onClick={() => handleRemoveImage(img.id)}
+                      className="absolute top-1 right-1 w-6 h-6 rounded-full bg-red-600 text-white text-xs opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <FileUpload
+              label="Add image"
+              bucket="plot-gallery"
+              storagePath={`${projectId}/${phaseId}/${plot!.id}/${Date.now()}.jpg`}
+              accept="image/*"
+              onUpload={handleAddImage}
+            />
+          </>
+        )}
+      </section>
+
+      {/* 360 Tour */}
+      <section className="bg-white rounded-lg border border-gray-200 p-6 space-y-4">
+        <h2 className="text-sm font-semibold text-gray-900 uppercase tracking-wide">360° Tour</h2>
+
+        {!isEdit ? (
+          <p className="text-sm text-gray-400">Save the plot first to upload a 360° image.</p>
+        ) : (
+          <FileUpload
+            label="360° panorama image"
+            bucket="plot-360"
+            storagePath={`${projectId}/${phaseId}/${plot!.id}/tour.jpg`}
+            accept="image/*"
+            currentUrl={tour360Url || null}
+            onUpload={(url) => {
+              setTour360Url(url)
+              const supabase = createBrowserClient()
+              supabase.from('plots').update({ tour_360_url: url }).eq('id', plot!.id)
+            }}
+          />
+        )}
+      </section>
+
+      {/* Documents */}
+      <section className="bg-white rounded-lg border border-gray-200 p-6 space-y-4">
+        <h2 className="text-sm font-semibold text-gray-900 uppercase tracking-wide">Documents</h2>
+
+        {!isEdit ? (
+          <p className="text-sm text-gray-400">Save the plot first to attach documents.</p>
+        ) : (
+          <>
+            {documents.length > 0 && (
+              <div className="space-y-2 mb-4">
+                {documents.map((doc) => (
+                  <div
+                    key={doc.id}
+                    className="flex items-center justify-between px-3 py-2 bg-gray-50 border border-gray-200 rounded-md"
+                  >
+                    <span className="text-sm text-gray-700">{doc.display_name}</span>
+                    <button
+                      onClick={() => handleRemoveDocument(doc.id)}
+                      className="text-xs text-gray-400 hover:text-red-600 transition-colors"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="space-y-3">
+              <input
+                type="text"
+                placeholder="Document display name (e.g. Title Deed)"
+                value={newDocName}
+                onChange={(e) => setNewDocName(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+              />
+              <FileUpload
+                label="Upload document (PDF)"
+                bucket="plot-docs"
+                storagePath={`${projectId}/${phaseId}/${plot!.id}/${Date.now()}.pdf`}
+                accept=".pdf"
+                onUpload={(url) => setPendingDocUrl(url)}
+              />
+              {pendingDocUrl && (
+                <button
+                  type="button"
+                  onClick={handleAddDocument}
+                  disabled={!newDocName.trim()}
+                  className="px-4 py-2 text-sm font-medium text-white bg-gray-900 rounded-md hover:bg-gray-800 transition-colors disabled:opacity-50"
+                >
+                  Attach Document
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </section>
+
+      {error && (
+        <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-4 py-3">
+          {error}
+        </p>
+      )}
+
+      <div className="flex items-center justify-between pb-8">
+        {isEdit ? (
+          <button
+            type="button"
+            onClick={handleDelete}
+            disabled={deleting}
+            className="px-4 py-2 text-sm font-medium text-red-600 border border-red-200 rounded-md hover:bg-red-50 transition-colors disabled:opacity-50"
+          >
+            {deleting ? 'Deleting…' : 'Delete Plot'}
+          </button>
+        ) : (
+          <div />
+        )}
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={saving}
+          className="px-6 py-2 text-sm font-medium text-white bg-gray-900 rounded-md hover:bg-gray-800 transition-colors disabled:opacity-50"
+        >
+          {saving ? 'Saving…' : isEdit ? 'Save Changes' : 'Create Plot'}
+        </button>
+      </div>
+    </div>
+  )
+}
