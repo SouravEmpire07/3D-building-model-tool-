@@ -1,20 +1,8 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
-import dynamic from 'next/dynamic'
 import { createServerClient } from '@/lib/supabase/server'
 import type { PlotRecord } from '@/components/site-plan/admin/PolygonEditor'
-
-const PolygonEditor = dynamic(
-  () => import('@/components/site-plan/admin/PolygonEditor'),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="flex items-center justify-center h-full text-sm text-gray-400 bg-gray-50">
-        Loading editor…
-      </div>
-    ),
-  }
-)
+import PolygonEditorWrapper from '@/components/site-plan/admin/PolygonEditorWrapper'
 
 interface PageProps {
   params: Promise<{ id: string; phase_id: string }>
@@ -120,7 +108,7 @@ export default async function MappingPage({ params }: PageProps) {
             </Link>
           </div>
         ) : (
-          <PolygonEditor
+          <PolygonEditorWrapper
             phaseId={phase_id}
             sitePlanImageUrl={phase.site_plan_image_url!}
             sitePlanWidth={phase.site_plan_width!}
