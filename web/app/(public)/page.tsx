@@ -1,11 +1,11 @@
-import { createClient } from '@/lib/supabase/server'
+import { createServerClient } from '@/lib/supabase/server'
 import MaplibreMap from '@/components/map/MaplibreMap'
 import type { MapProject } from '@/components/map/MaplibreMap'
 
 export const revalidate = 60
 
 export default async function LandingPage() {
-  const supabase = await createClient()
+  const supabase = await createServerClient()
 
   const { data: projects } = await supabase
     .from('projects')
