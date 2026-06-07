@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NAVA — A new ground</title>
+<link rel="stylesheet" href="../assets/nava.css">
+<style>
+  html,body { margin:0; }
+  body { background: var(--paper); color: var(--ink); overflow-x:hidden; }
+  ::selection { background: var(--indian-red); color:#fff; }
+
+  /* warm ambient wash on the paper */
+  .ambient { position:fixed; inset:0; z-index:0; pointer-events:none;
+    background:
+      radial-gradient(60% 50% at 50% 38%, color-mix(in srgb, var(--brick-grey) 18%, transparent), transparent 70%),
+      radial-gradient(40% 40% at 82% 88%, color-mix(in srgb, var(--forest-green) 8%, transparent), transparent 70%); }
+
+  /* ---- minimal top nav ---- */
+  .b-nav { position:fixed; top:0; left:0; right:0; z-index:60; display:flex; align-items:center; justify-content:space-between; padding:20px 34px; }
+  .b-nav .brand { display:flex; align-items:center; gap:11px; }
+  .b-nav .brand img { height:28px; }
+  .b-nav .brand .by { font-size:10px; letter-spacing:.22em; text-transform:uppercase; color:var(--n-500); border-left:1px solid var(--n-300); padding-left:10px; }
+  .b-nav .skip { font-family:var(--font-body); font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--n-600); text-decoration:none; opacity:.8; }
+  .b-nav .skip:hover { opacity:1; color:var(--forest-deep); }
+
+  /* ============== STICKY CINEMATIC STAGE ============== */
+  .stage-wrap { position:relative; height: 520vh; z-index:1; }
+  .stage { position:sticky; top:0; height:100vh; overflow:hidden; perspective:1700px; }
+
+  /* surrounding zoom tiles */
+  .ztile { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; transform-origin:center center; will-change:transform,opacity; }
+  .ztile .inner { position:relative; height:25vh; width:25vw; overflow:hidden; border-radius:3px; background:#cfc7b8; box-shadow:0 26px 60px rgba(22,19,15,.28); }
+  .ztile .inner img { width:100%; height:100%; object-fit:cover; display:block; }
+  .ztile.t1 .inner { top:-30vh; left:5vw;     height:30vh; width:35vw; }
+  .ztile.t2 .inner { top:-10vh; left:-25vw;    height:45vh; width:20vw; }
+  .ztile.t3 .inner { left:27.5vw;              height:25vh; width:25vw; }
+  .ztile.t4 .inner { top:27.5vh; left:5vw;     height:25vh; width:20vw; }
+  .ztile.t5 .inner { top:27.5vh; left:-22.5vw; height:25vh; width:30vw; }
+  .ztile.t6 .inner { top:22.5vh; left:25vw;    height:15vh; width:15vw; }
+
+  /* the hero plane = the image that fills, then docks under the logo as the site plan */
+  .hero-plane { position:absolute; inset:0; transform-origin:center center; transform-style:preserve-3d; will-change:transform; z-index:5; }
+  .plane-3d { position:absolute; inset:0; transform-style:preserve-3d; }
+  .plane-face { position:absolute; inset:0; overflow:hidden; }
+  .plane-photo img { width:100%; height:100%; object-fit:cover; display:block; }
+  .plane-site { background:#EFEAE0; opacity:0; }
+  .plane-site svg { width:100%; height:100%; display:block; }
+  .plane-shadow { position:absolute; left:50%; top:50%; width:46vw; height:46vh; transform:translate(-50%,-50%) translateY(7vh) rotateX(78deg) scale(.9);
+    background:radial-gradient(ellipse at center, rgba(22,19,15,.30), transparent 68%); filter:blur(14px); opacity:0; z-index:4; }
+  .plane-frame { position:absolute; inset:0; border:1px solid rgba(255,255,255,.5); box-shadow:0 40px 90px rgba(22,19,15,.30); pointer-events:none; opacity:0; }
+  /* black topo contour spirals around the tilted plane (co-rotate with it) */
+  .hero-contours { position:absolute; width:260%; height:260%; left:-80%; top:-80%; pointer-events:none; transform:translateZ(-55px); opacity:0;
+    background-image: repeating-radial-gradient(circle at 50% 50%, transparent 0, transparent 40px, rgba(20,17,13,.16) 41px, transparent 43px); }
+
+  /* NAVA page UI (fades in as the plane docks) */
+  .nava-ui { position:absolute; inset:0; z-index:8; pointer-events:none; }
+  /* HARIHARA-style lockup at the top: MANCHANBALLE caps over BY ನಾವಾ */
+  .proj-lockup { position:absolute; left:50%; top:8.5vh; transform:translateX(-50%) translateY(16px); text-align:center; opacity:0; transition:none; }
+  .proj-name { font-family:var(--font-body); font-weight:300; text-transform:uppercase; letter-spacing:.32em; font-size:clamp(34px,5.2vw,76px); color:#BF9871; line-height:1; margin-left:.32em; }
+  .proj-by { display:flex; align-items:center; justify-content:center; gap:11px; margin-top:16px; }
+  .proj-by span { font-family:var(--font-body); font-weight:500; letter-spacing:.22em; font-size:clamp(13px,1.5vw,19px); color:var(--pickle-red); }
+  .proj-by img { height:clamp(20px,2.3vw,30px); }
+  .nava-cta { position:absolute; left:50%; bottom:7vh; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:14px; opacity:0; pointer-events:auto; }
+  .nava-cta .eyebrow { color:var(--indian-red); white-space:nowrap; }
+  .nava-cta .xplore { display:inline-flex; align-items:center; gap:12px; font-family:var(--font-display); font-weight:700; text-transform:uppercase; letter-spacing:.04em; font-size:20px;
+    background:var(--forest-deep); color:#fff; text-decoration:none; padding:16px 38px; border-radius:4px; box-shadow:var(--shadow-md); transition:background .25s, transform .25s, box-shadow .25s; white-space:nowrap; }
+  .nava-cta .xplore:hover { background:var(--indian-red); transform:translateY(-3px); box-shadow:var(--shadow-lg); }
+  .nava-cta .xplore .arr { transition:transform .25s; }
+  .nava-cta .xplore:hover .arr { transform:translateX(5px); }
+
+  /* scroll hint at very start */
+  .scroll-hint { position:absolute; left:50%; bottom:30px; transform:translateX(-50%); z-index:9; display:flex; flex-direction:column; align-items:center; gap:9px;
+    font-family:var(--font-body); font-size:10px; letter-spacing:.24em; text-transform:uppercase; color:var(--n-500); transition:opacity .3s; }
+  .scroll-hint .bar { width:1px; height:46px; background:linear-gradient(to bottom, var(--n-400), transparent); animation:flow 2.1s infinite ease-in-out; }
+  @keyframes flow { 0%,100%{transform:scaleY(.12); transform-origin:top;} 50%{transform:scaleY(1); transform-origin:top;} 51%{transform:scaleY(1); transform-origin:bottom;} }
+  .stage-cap { position:absolute; left:0; right:0; bottom:13%; text-align:center; z-index:6; pointer-events:none; transition:opacity .3s; }
+  .stage-cap .eyebrow { color:var(--pickle-red); }
+
+  /* ============== CLOSING ============== */
+  .closing { position:relative; z-index:1; background:var(--surface); border-top:1px solid var(--n-100); padding:13vh 8vw; text-align:center; }
+  .closing .spectrum-bar { max-width:200px; margin:0 auto 34px; }
+  .closing h2 { font-family:var(--font-display); font-weight:700; text-transform:uppercase; font-size:clamp(32px,5vw,64px); line-height:.95; margin:0 0 16px; }
+  .closing p { max-width:50ch; margin:0 auto 28px; color:var(--n-600); font-weight:300; }
+  .closing .meta { display:flex; gap:36px; justify-content:center; flex-wrap:wrap; margin-top:34px; }
+  .closing .meta .k { font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--n-500); }
+  .closing .meta .v { font-family:var(--font-display); font-weight:700; font-size:26px; }
+
+  @media (max-width:720px){
+    .b-nav { padding:14px 18px; }
+    .ztile .inner { box-shadow:0 16px 36px rgba(22,19,15,.25); }
+  }
+</style>
+</head>
+<body data-screen-label="Brochure Landing">
+<div class="ambient"></div>
+
+<header class="b-nav">
+  <div class="brand" id="navBrand"><img src="../assets/logo-ink.png" alt="NAVA"><span class="by">by XSquared</span></div>
+  <a class="skip" href="Landing Map.html">Skip to map →</a>
+</header>
+
+<!-- ===== STICKY STAGE: zoom parallax → fill → dock into NAVA page ===== -->
+<section class="stage-wrap" id="stageWrap">
+  <div class="stage" id="stage">
+
+    <!-- surrounding photo tiles (zoom phase only) -->
+    <div class="ztile t1" data-scale="5"><div class="inner"><img src="https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1200&q=70"></div></div>
+    <div class="ztile t2" data-scale="6"><div class="inner"><img src="https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=900&q=70"></div></div>
+    <div class="ztile t3" data-scale="5"><div class="inner"><img src="https://images.unsplash.com/photo-1472214103451-9374bd1c798e?auto=format&fit=crop&w=1200&q=70"></div></div>
+    <div class="ztile t4" data-scale="6"><div class="inner"><img src="https://images.unsplash.com/photo-1426604966848-d7adac402bff?auto=format&fit=crop&w=1000&q=70"></div></div>
+    <div class="ztile t5" data-scale="8"><div class="inner"><img src="https://images.unsplash.com/photo-1439066615861-d1af74d74000?auto=format&fit=crop&w=1200&q=70"></div></div>
+    <div class="ztile t6" data-scale="9"><div class="inner"><img src="https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=900&q=70"></div></div>
+
+    <!-- shadow under the docked plane -->
+    <div class="plane-shadow" id="planeShadow"></div>
+
+    <!-- hero plane: aerial photo that crossfades to the site plan, then docks under the logo -->
+    <div class="hero-plane" id="heroPlane">
+      <div class="plane-3d" id="plane3d">
+        <div class="hero-contours" id="heroContours"></div>
+        <div class="plane-face plane-photo"><img src="https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1600&q=72" alt="Aerial land"></div>
+        <div class="plane-face plane-site" id="planeSite">
+          <svg viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice" id="planSvg"></svg>
+        </div>
+        <div class="plane-frame" id="planeFrame"></div>
+      </div>
+    </div>
+
+    <!-- NAVA page overlay -->
+    <div class="nava-ui">
+      <div class="proj-lockup" id="projLockup">
+        <div class="proj-name">Manchanballe</div>
+        <div class="proj-by"><span>BY</span><img src="../assets/logo-ink.png" alt="NAVA"></div>
+      </div>
+      <div class="nava-cta" id="navaCta">
+        <div class="eyebrow">Phase 1 · Live</div>
+        <a class="xplore" href="Landing Map.html">XPLORE THE MAP <span class="arr">→</span></a>
+      </div>
+    </div>
+
+    <div class="scroll-hint" id="scrollHint"><div class="bar"></div></div>
+  </div>
+</section>
+
+<!-- ===== CLOSING removed — the NAVA page is the end; XPLORE goes to the map ===== -->
+
+<script src="https://cdn.jsdelivr.net/npm/@studio-freight/lenis@1.0.42/dist/lenis.min.js"></script>
+<script>
+// ---------- build the master plan SVG (the dock target) ----------
+(function(){
+  const svg=document.getElementById('planSvg'); const colors={available:'#35898D',booked:'#9F2E19',blocked:'#B5B1A7'};
+  let html=`<rect x="0" y="0" width="800" height="450" fill="#EFEAE0"/>`;
+  html+=`<rect x="0" y="206" width="800" height="34" fill="#E3DBCB"/>`;
+  html+=`<rect x="376" y="0" width="30" height="450" fill="#E3DBCB"/>`;
+  const statuses=['available','available','booked','available','blocked','available','available','booked','available','available'];
+  let si=0;
+  function block(ox,oy,cols,rows){const pw=44,ph=30,gx=6,gy=7;
+    for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const x=ox+c*(pw+gx),y=oy+r*(ph+gy);const st=statuses[si++%statuses.length];
+      html+=`<rect x="${x}" y="${y}" width="${pw}" height="${ph}" rx="2" fill="${colors[st]}" opacity="${st==='blocked'?0.6:0.92}"/>`;}}
+  block(34,28,3,3); block(440,22,5,3); block(34,260,3,2); block(440,260,5,2);
+  html+=`<g stroke="#B5B1A7" stroke-opacity=".5" fill="none" stroke-width="1"><path d="M0,120 C200,90 360,140 800,110"/><path d="M0,348 C220,320 420,360 800,330"/></g>`;
+  html+=`<text x="20" y="30" font-family="Barlow Semi Condensed, sans-serif" font-weight="700" font-size="17" letter-spacing="1.5" fill="#891311">MANCHANBALLE · PHASE 1 · MASTER PLAN</text>`;
+  html+=`<text x="770" y="30" text-anchor="end" font-family="Barlow Semi Condensed, sans-serif" font-size="16" fill="#524C42">N ↑</text>`;
+  svg.innerHTML=html;
+})();
+
+// ---------- elements ----------
+const stageWrap=document.getElementById('stageWrap');
+const tiles=[...document.querySelectorAll('.ztile')];
+const heroPlane=document.getElementById('heroPlane');
+const plane3d=document.getElementById('plane3d');
+const planeSite=document.getElementById('planeSite');
+const planeShadow=document.getElementById('planeShadow');
+const planeFrame=document.getElementById('planeFrame');
+const navaCta=document.getElementById('navaCta');
+const projLockup=document.getElementById('projLockup');
+const heroContours=document.getElementById('heroContours');
+const scrollHint=document.getElementById('scrollHint');
+
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;   // easeInOutQuad
+const getScroll=()=>window.scrollY||document.documentElement.scrollTop||0;
+let mx=0,my=0, lastP=0;
+
+function update(){
+  const vh=window.innerHeight;
+  const range=stageWrap.offsetHeight - vh;
+  const p=clamp((getScroll()-stageWrap.offsetTop)/range);
+  lastP=p;
+
+  const zoomP = ease(clamp(p/0.50));                 // 0..1 fill
+  const handoff = clamp((p-0.42)/0.16);              // photo -> siteplan
+  const dock = ease(clamp((p-0.50)/0.42));           // fill -> docked plane (ends ~0.92)
+  const na = ease(clamp((p-0.62)/0.30));             // nava UI in
+
+  // surrounding tiles fly out & fade
+  const tFade = 1-clamp((p-0.40)/0.12);
+  tiles.forEach(t=>{
+    const target=parseFloat(t.dataset.scale||'5');
+    t.style.transform=`scale(${lerp(1,target,zoomP)})`;
+    t.style.opacity=tFade.toFixed(3);
+  });
+
+  // hero plane: scale 0.25 -> 1 (fill) -> docked at the Halide photo axis (rotateX 55 / rotateZ -25)
+  const scale = dock>0 ? lerp(1,0.60,dock) : lerp(0.25,1,zoomP);
+  const rotX = lerp(0,55,dock);
+  const rotZ = lerp(0,-25,dock);
+  const ty = lerp(0,10,dock);
+  heroPlane.style.transform=`translateY(${ty}vh) rotateX(${rotX}deg) rotateZ(${rotZ}deg) scale(${scale})`;
+  heroContours.style.opacity=(dock*0.9).toFixed(3);
+
+  // crossfade aerial -> site plan
+  planeSite.style.opacity = handoff.toFixed(3);
+  // framing + shadow appear as it docks
+  planeFrame.style.opacity=(dock*0.9).toFixed(3);
+  planeShadow.style.opacity=(dock*0.85).toFixed(3);
+
+  // (mouse parallax + continuous hover handled by floatLoop below)
+
+  // NAVA page lockup fade/rise
+  projLockup.style.opacity=na.toFixed(3);
+  projLockup.style.transform=`translateX(-50%) translateY(${lerp(16,0,na)}px)`;
+  navaCta.style.opacity=(clamp((p-0.80)/0.18)).toFixed(3);
+
+  scrollHint.style.opacity = p>0.04 ? 0 : 1;
+}
+
+// ---------- scroll wiring (Lenis smooths native scroll) ----------
+window.addEventListener('scroll', update, {passive:true});
+window.addEventListener('resize', update);
+if(window.Lenis){
+  const lenis=new Lenis({lerp:0.09}); window.__lenis=lenis;
+  function raf(t){ lenis.raf(t); requestAnimationFrame(raf); } requestAnimationFrame(raf);
+  lenis.on('scroll', update);
+}
+window.addEventListener('mousemove',e=>{
+  mx=(e.clientX/window.innerWidth-0.5)*7; my=-(e.clientY/window.innerHeight-0.5)*5;
+});
+
+// ---------- continuous 3D hover (float + mouse parallax) once docked ----------
+const _t0=performance.now();
+function floatLoop(now){
+  const settle=clamp((lastP-0.7)/0.18);            // ramps in as the plane docks
+  const tt=(now-_t0)/1000;
+  const fX=Math.sin(tt*0.85)*1.4*settle;            // gentle bob (deg)
+  const fY=Math.cos(tt*0.6)*1.0*settle;
+  const fz=Math.sin(tt*0.85)*12*settle;             // float toward viewer (px)
+  plane3d.style.transform=`translateZ(${fz}px) rotateX(${my*settle+fX}deg) rotateY(${mx*settle+fY}deg)`;
+  requestAnimationFrame(floatLoop);
+}
+requestAnimationFrame(floatLoop);
+update();
+</script>
+</body>
+</html>

@@ -1,0 +1,596 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.5"
+  }
+  public: {
+    Tables: {
+      admins: {
+        Row: {
+          created_at: string | null
+          email: string
+          full_name: string | null
+          id: string
+          is_active: boolean | null
+        }
+        Insert: {
+          created_at?: string | null
+          email: string
+          full_name?: string | null
+          id: string
+          is_active?: boolean | null
+        }
+        Update: {
+          created_at?: string | null
+          email?: string
+          full_name?: string | null
+          id?: string
+          is_active?: boolean | null
+        }
+        Relationships: []
+      }
+      callback_leads: {
+        Row: {
+          created_at: string | null
+          id: string
+          job_title: string | null
+          name: string
+          phone: string
+          preferred_date: Json | null
+          preferred_time_slot: Database["public"]["Enums"]["time_slot"] | null
+          pushed_at: string | null
+          pushed_to_crm: boolean | null
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          job_title?: string | null
+          name: string
+          phone: string
+          preferred_date?: Json | null
+          preferred_time_slot?: Database["public"]["Enums"]["time_slot"] | null
+          pushed_at?: string | null
+          pushed_to_crm?: boolean | null
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          job_title?: string | null
+          name?: string
+          phone?: string
+          preferred_date?: Json | null
+          preferred_time_slot?: Database["public"]["Enums"]["time_slot"] | null
+          pushed_at?: string | null
+          pushed_to_crm?: boolean | null
+        }
+        Relationships: []
+      }
+      landmarks: {
+        Row: {
+          created_at: string | null
+          id: string
+          latitude: number
+          longitude: number
+          name: string
+          project_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          latitude: number
+          longitude: number
+          name: string
+          project_id: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          latitude?: number
+          longitude?: number
+          name?: string
+          project_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "landmarks_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      phases: {
+        Row: {
+          brochure_url: string | null
+          created_at: string | null
+          display_order: number
+          id: string
+          name: string
+          project_id: string
+          site_plan_height: number | null
+          site_plan_image_url: string | null
+          site_plan_width: number | null
+        }
+        Insert: {
+          brochure_url?: string | null
+          created_at?: string | null
+          display_order: number
+          id?: string
+          name: string
+          project_id: string
+          site_plan_height?: number | null
+          site_plan_image_url?: string | null
+          site_plan_width?: number | null
+        }
+        Update: {
+          brochure_url?: string | null
+          created_at?: string | null
+          display_order?: number
+          id?: string
+          name?: string
+          project_id?: string
+          site_plan_height?: number | null
+          site_plan_image_url?: string | null
+          site_plan_width?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "phases_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      plot_charges: {
+        Row: {
+          charge_type: Database["public"]["Enums"]["charge_type"]
+          created_at: string | null
+          display_order: number
+          id: string
+          label: string
+          plot_id: string
+          value: number
+        }
+        Insert: {
+          charge_type: Database["public"]["Enums"]["charge_type"]
+          created_at?: string | null
+          display_order?: number
+          id?: string
+          label: string
+          plot_id: string
+          value: number
+        }
+        Update: {
+          charge_type?: Database["public"]["Enums"]["charge_type"]
+          created_at?: string | null
+          display_order?: number
+          id?: string
+          label?: string
+          plot_id?: string
+          value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plot_charges_plot_id_fkey"
+            columns: ["plot_id"]
+            isOneToOne: false
+            referencedRelation: "plots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      plot_documents: {
+        Row: {
+          created_at: string | null
+          display_name: string
+          file_url: string
+          id: string
+          plot_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          display_name: string
+          file_url: string
+          id?: string
+          plot_id: string
+        }
+        Update: {
+          created_at?: string | null
+          display_name?: string
+          file_url?: string
+          id?: string
+          plot_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plot_documents_plot_id_fkey"
+            columns: ["plot_id"]
+            isOneToOne: false
+            referencedRelation: "plots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      plot_images: {
+        Row: {
+          created_at: string | null
+          display_order: number
+          id: string
+          image_url: string
+          plot_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          display_order?: number
+          id?: string
+          image_url: string
+          plot_id: string
+        }
+        Update: {
+          created_at?: string | null
+          display_order?: number
+          id?: string
+          image_url?: string
+          plot_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plot_images_plot_id_fkey"
+            columns: ["plot_id"]
+            isOneToOne: false
+            referencedRelation: "plots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      plots: {
+        Row: {
+          area_sqft: number | null
+          boundaries_description: string | null
+          cost_per_sqft: number | null
+          created_at: string | null
+          depth_ft: number | null
+          facing: Database["public"]["Enums"]["plot_facing"] | null
+          id: string
+          phase_id: string
+          plot_identifier: string
+          polygon_coordinates: Json | null
+          status: Database["public"]["Enums"]["plot_status"]
+          status_changed_at: string | null
+          survey_number: string | null
+          total_price: number | null
+          tour_360_url: string | null
+          updated_at: string | null
+          width_ft: number | null
+        }
+        Insert: {
+          area_sqft?: number | null
+          boundaries_description?: string | null
+          cost_per_sqft?: number | null
+          created_at?: string | null
+          depth_ft?: number | null
+          facing?: Database["public"]["Enums"]["plot_facing"] | null
+          id?: string
+          phase_id: string
+          plot_identifier: string
+          polygon_coordinates?: Json | null
+          status?: Database["public"]["Enums"]["plot_status"]
+          status_changed_at?: string | null
+          survey_number?: string | null
+          total_price?: number | null
+          tour_360_url?: string | null
+          updated_at?: string | null
+          width_ft?: number | null
+        }
+        Update: {
+          area_sqft?: number | null
+          boundaries_description?: string | null
+          cost_per_sqft?: number | null
+          created_at?: string | null
+          depth_ft?: number | null
+          facing?: Database["public"]["Enums"]["plot_facing"] | null
+          id?: string
+          phase_id?: string
+          plot_identifier?: string
+          polygon_coordinates?: Json | null
+          status?: Database["public"]["Enums"]["plot_status"]
+          status_changed_at?: string | null
+          survey_number?: string | null
+          total_price?: number | null
+          tour_360_url?: string | null
+          updated_at?: string | null
+          width_ft?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plots_phase_id_fkey"
+            columns: ["phase_id"]
+            isOneToOne: false
+            referencedRelation: "phases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      projects: {
+        Row: {
+          brochure_url: string | null
+          created_at: string | null
+          id: string
+          is_published: boolean | null
+          latitude: number | null
+          longitude: number | null
+          name: string
+          slug: string
+          thumbnail_url: string | null
+        }
+        Insert: {
+          brochure_url?: string | null
+          created_at?: string | null
+          id?: string
+          is_published?: boolean | null
+          latitude?: number | null
+          longitude?: number | null
+          name: string
+          slug: string
+          thumbnail_url?: string | null
+        }
+        Update: {
+          brochure_url?: string | null
+          created_at?: string | null
+          id?: string
+          is_published?: boolean | null
+          latitude?: number | null
+          longitude?: number | null
+          name?: string
+          slug?: string
+          thumbnail_url?: string | null
+        }
+        Relationships: []
+      }
+      site_visit_bookings: {
+        Row: {
+          created_at: string | null
+          id: string
+          name: string
+          phase_id: string | null
+          phone: string
+          plot_id: string | null
+          preferred_date: string | null
+          preferred_time_slot: Database["public"]["Enums"]["time_slot"] | null
+          project_id: string | null
+          pushed_at: string | null
+          pushed_to_crm: boolean | null
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          name: string
+          phase_id?: string | null
+          phone: string
+          plot_id?: string | null
+          preferred_date?: string | null
+          preferred_time_slot?: Database["public"]["Enums"]["time_slot"] | null
+          project_id?: string | null
+          pushed_at?: string | null
+          pushed_to_crm?: boolean | null
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          name?: string
+          phase_id?: string | null
+          phone?: string
+          plot_id?: string | null
+          preferred_date?: string | null
+          preferred_time_slot?: Database["public"]["Enums"]["time_slot"] | null
+          project_id?: string | null
+          pushed_at?: string | null
+          pushed_to_crm?: boolean | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_visit_bookings_phase_id_fkey"
+            columns: ["phase_id"]
+            isOneToOne: false
+            referencedRelation: "phases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "site_visit_bookings_plot_id_fkey"
+            columns: ["plot_id"]
+            isOneToOne: false
+            referencedRelation: "plots"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "site_visit_bookings_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      apply_bulk_pricing: {
+        Args: {
+          p_charges: Json
+          p_cost_per_sqft: number
+          p_total_price: number
+          plot_ids: string[]
+        }
+        Returns: undefined
+      }
+    }
+    Enums: {
+      charge_type: "percentage" | "flat"
+      plot_facing:
+        | "North"
+        | "South"
+        | "East"
+        | "West"
+        | "North-East"
+        | "North-West"
+        | "South-East"
+        | "South-West"
+      plot_status: "available" | "booked" | "blocked"
+      time_slot: "morning" | "afternoon" | "evening"
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {
+      charge_type: ["percentage", "flat"],
+      plot_facing: [
+        "North",
+        "South",
+        "East",
+        "West",
+        "North-East",
+        "North-West",
+        "South-East",
+        "South-West",
+      ],
+      plot_status: ["available", "booked", "blocked"],
+      time_slot: ["morning", "afternoon", "evening"],
+    },
+  },
+} as const

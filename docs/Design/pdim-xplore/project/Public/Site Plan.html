@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>P3 · Site Plan — Manchanballe, Phase 1</title>
+<link rel="stylesheet" href="../assets/nava.css">
+<style>
+  html,body { height:100%; }
+  body { overflow:hidden; }
+  .app { height:100vh; display:flex; flex-direction:column; }
+
+  .topbar { flex:0 0 auto; height:64px; display:flex; align-items:center; justify-content:space-between; padding:0 24px; background:var(--surface); border-bottom:1px solid var(--n-100); z-index:30; }
+  .topbar .left { display:flex; align-items:center; gap:18px; }
+  .topbar .logo img { height:24px; display:block; }
+  .crumb { display:flex; align-items:center; gap:9px; font-size:var(--t-small); color:var(--n-500); border-left:1px solid var(--n-200); padding-left:18px; }
+  .crumb a { color:var(--n-500); text-decoration:none; } .crumb a:hover { color:var(--forest-green); }
+  .crumb .cur { color:var(--ink); font-weight:500; }
+  .phase-tabs { display:flex; gap:4px; }
+  .phase-tabs button { font-family:var(--font-body); font-weight:500; font-size:var(--t-small); background:none; border:1px solid transparent; padding:7px 14px; border-radius:999px; cursor:pointer; color:var(--n-500); }
+  .phase-tabs button.active { background:var(--forest-green); color:#fff; }
+  .topbar .back { display:inline-flex; align-items:center; gap:7px; font-size:var(--t-small); color:var(--ink); text-decoration:none; font-weight:500; }
+  .topbar .back:hover { color:var(--forest-green); }
+
+  .filterbar { flex:0 0 auto; display:flex; align-items:center; gap:16px; row-gap:10px; padding:11px 24px; background:var(--paper); border-bottom:1px solid var(--n-100); z-index:20; flex-wrap:wrap; }
+  .fgroup { display:flex; align-items:center; gap:8px; }
+  .fgroup .flabel { font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--n-500); margin-right:2px; }
+  .fchips { display:flex; gap:7px; flex-wrap:wrap; }
+  .fchips .chip { padding:6px 13px; font-size:13px; }
+  .filterbar .clear { font-size:var(--t-small); color:var(--n-500); background:none; border:none; cursor:pointer; text-decoration:underline; }
+  .filterbar .count { margin-left:auto; font-size:13px; color:var(--n-600); white-space:nowrap; }
+  .filterbar .count b { font-family:var(--font-display); font-size:var(--t-body); color:var(--ink); }
+
+  .stage { position:relative; flex:1; overflow:hidden; background:#EDE3D2; }
+  .stage svg { position:absolute; inset:0; width:100%; height:100%; cursor:grab; touch-action:none; }
+  .stage svg.grabbing { cursor:grabbing; }
+
+  /* plot overlay — kept almost invisible over the render; revealed on hover/state */
+  .plot { cursor:pointer; }
+  .plot polygon { fill:var(--forest-green); fill-opacity:0; stroke:#ffffff; stroke-opacity:0; stroke-width:1.4; transition:fill-opacity .16s, stroke-opacity .16s; }
+  .plot.booked  polygon { fill:var(--indian-red);  fill-opacity:.34; }
+  .plot.blocked polygon { fill:var(--n-700);       fill-opacity:.30; }
+  .plot:hover polygon { fill-opacity:.34; stroke-opacity:.95; stroke-width:2; }
+  .plot.booked:hover polygon, .plot.blocked:hover polygon { fill-opacity:.5; stroke-opacity:.95; }
+  .plot.sel polygon { stroke:var(--ink); stroke-opacity:1; stroke-width:2.6; fill-opacity:.42; }
+  .plot.dim polygon { fill:#16130F; fill-opacity:.5; stroke-opacity:0; }
+  .plabel { font-family:'Barlow Semi Condensed',sans-serif; font-size:11px; fill:#3a332a; font-weight:600; pointer-events:none; text-anchor:middle; opacity:0; transition:opacity .16s; }
+  .plot:hover .plabel, .plot.sel .plabel { opacity:1; fill:#16130F; }
+  .plot.booked .plabel, .plot.blocked .plabel { opacity:.9; fill:#fff; }
+  .plot.dim .plabel { opacity:0; }
+
+  .legend { position:absolute; top:16px; left:16px; background:color-mix(in srgb,var(--surface) 92%,transparent); backdrop-filter:blur(6px); border:1px solid var(--n-100); border-radius:var(--radius-lg); padding:13px 15px; box-shadow:var(--shadow-sm); display:flex; flex-direction:column; gap:8px; z-index:5; }
+  .legend .li { display:flex; align-items:center; gap:9px; font-size:12px; color:var(--n-600); }
+  .legend .sw { width:13px; height:13px; border-radius:3px; }
+
+  .zoomctl { position:absolute; right:16px; bottom:16px; display:flex; flex-direction:column; gap:6px; z-index:5; }
+  .zoomctl button { width:40px; height:40px; border-radius:8px; border:1px solid var(--n-200); background:var(--surface); font-size:20px; cursor:pointer; color:var(--ink); box-shadow:var(--shadow-sm); display:flex; align-items:center; justify-content:center; }
+  .zoomctl button:hover { border-color:var(--forest-green); color:var(--forest-green); }
+  .zoomctl button:last-child { font-size:12px; font-family:var(--font-display); }
+
+  .tooltip { position:absolute; z-index:8; transform:translate(-50%,-130%); background:var(--ink); color:#fff; font-size:12px; padding:6px 10px; border-radius:6px; pointer-events:none; opacity:0; transition:opacity .12s; white-space:nowrap; }
+  .tooltip.show { opacity:1; }
+  .tooltip b { font-family:var(--font-display); }
+
+  .scrim { position:absolute; inset:0; background:rgba(22,19,15,.12); opacity:0; pointer-events:none; transition:opacity .25s; z-index:18; }
+  .scrim.show { opacity:1; pointer-events:auto; }
+  .drawer { position:absolute; top:0; right:0; height:100%; width:380px; max-width:90vw; background:var(--surface); box-shadow:var(--shadow-lg); z-index:19; transform:translateX(100%); transition:transform .3s cubic-bezier(.22,.61,.36,1); display:flex; flex-direction:column; }
+  .drawer.show { transform:none; }
+  .drawer .dhero { position:relative; }
+  .drawer .dhero .ph { aspect-ratio:1.618; border-radius:0; border:none; }
+  .drawer .dclose { position:absolute; top:12px; right:12px; width:34px; height:34px; border-radius:50%; border:none; background:color-mix(in srgb, var(--paper) 86%, transparent); cursor:pointer; font-size:16px; }
+  .drawer .dbody { padding:22px; overflow-y:auto; flex:1; }
+  .drawer .pid { font-family:var(--font-display); font-weight:700; font-size:var(--t-h1); line-height:.95; white-space:nowrap; }
+  .drawer .specs { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:18px 0; }
+  .drawer .spec { background:var(--n-50); border-radius:8px; padding:12px; }
+  .drawer .spec .k { font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--n-500); }
+  .drawer .spec .v { font-family:var(--font-display); font-weight:700; font-size:var(--t-h3); margin-top:4px; }
+  .drawer .pricerow { display:flex; align-items:baseline; justify-content:space-between; padding:16px 0; border-top:1px solid var(--n-100); border-bottom:1px solid var(--n-100); }
+  .drawer .pricerow .tp { font-family:var(--font-display); font-weight:700; font-size:var(--t-h1); }
+  .drawer .dfoot { padding:18px 22px; border-top:1px solid var(--n-100); display:flex; gap:10px; }
+  .toast { position:absolute; bottom:24px; left:50%; transform:translateX(-50%) translateY(20px); background:var(--ink); color:#fff; padding:11px 18px; border-radius:999px; font-size:var(--t-small); z-index:40; opacity:0; transition:all .25s; }
+  .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+  @media (max-width:720px){
+    .crumb,.topbar .back span { display:none; }
+    .drawer { width:100%; top:auto; bottom:0; height:auto; max-height:80%; transform:translateY(100%); }
+    .drawer.show { transform:none; }
+  }
+</style>
+</head>
+<body>
+<div class="app" data-screen-label="P3 Site Plan">
+  <div class="topbar">
+    <div class="left">
+      <a class="logo" href="Brochure.html"><img src="../assets/logo-ink.png" alt="NAVA"></a>
+      <nav class="crumb">
+        <a href="Landing Map.html">Map</a> <span>›</span>
+        <a href="#">Manchanballe</a> <span>›</span>
+        <span class="cur">Phase 1</span>
+      </nav>
+    </div>
+    <div class="left">
+      <div class="phase-tabs">
+        <button class="active">Phase 1</button>
+        <button onclick="toast('Loads Phase 2 plots (re-fetch)')">Phase 2</button>
+      </div>
+      <a class="back" href="Landing Map.html">← <span>Back to map</span></a>
+    </div>
+  </div>
+
+  <div class="filterbar">
+    <div class="fgroup"><span class="flabel">Size</span><div class="fchips" id="sizeChips"></div></div>
+    <div class="fgroup"><span class="flabel">Facing</span><div class="fchips" id="faceChips"></div></div>
+    <button class="clear" id="clearBtn" style="display:none" onclick="clearFilters()">Clear</button>
+    <div class="count"><b id="visCount">0</b> of <span id="totCount">0</span> plots shown</div>
+  </div>
+
+  <div class="stage" id="stage">
+    <svg id="plan" viewBox="0 0 1096 1436" preserveAspectRatio="xMidYMid meet">
+      <image href="../assets/plotmap.jpeg" x="0" y="0" width="1096" height="1436"></image>
+      <g id="plotG"></g>
+    </svg>
+
+    <div class="legend">
+      <div class="li"><span class="sw" style="background:var(--forest-green)"></span> Available</div>
+      <div class="li"><span class="sw" style="background:var(--indian-red)"></span> Booked</div>
+      <div class="li"><span class="sw" style="background:var(--n-700)"></span> Blocked</div>
+      <div class="li" style="color:var(--n-400); font-size:11px; margin-top:2px;">Hover a plot to reveal it</div>
+    </div>
+
+    <div class="zoomctl">
+      <button onclick="zoomBy(1.25)">+</button>
+      <button onclick="zoomBy(0.8)">−</button>
+      <button onclick="resetView()">FIT</button>
+    </div>
+
+    <div class="tooltip" id="tip"></div>
+
+    <div class="scrim" id="scrim" onclick="closeDrawer()"></div>
+    <aside class="drawer" id="drawer" data-screen-label="Plot drawer">
+      <div class="dhero"><div class="ph" id="dHero">PLOT IMAGE</div><button class="dclose" onclick="closeDrawer()">✕</button></div>
+      <div class="dbody">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
+          <div class="pid" id="dId">Plot 00</div>
+          <span class="status" id="dStatus">Available</span>
+        </div>
+        <div class="specs">
+          <div class="spec"><div class="k">Dimensions</div><div class="v" id="dDim">30×40</div></div>
+          <div class="spec"><div class="k">Area</div><div class="v" id="dArea">1200 sqft</div></div>
+          <div class="spec"><div class="k">Facing</div><div class="v" id="dFace">East</div></div>
+          <div class="spec"><div class="k">Rate / sqft</div><div class="v" id="dRate">₹3,500</div></div>
+        </div>
+        <div class="pricerow"><span class="caption">Total price</span><span class="tp" id="dPrice">₹42.0 L</span></div>
+        <p class="caption" style="margin-top:14px; color:var(--n-400)">Dimensions &amp; pricing shown are placeholders — wired to live plot data via the admin tools.</p>
+      </div>
+      <div class="dfoot">
+        <button class="btn btn-outline" style="flex:1" onclick="toast('Opens P6 · Site Visit Booking')">Book visit</button>
+        <button class="btn btn-primary" style="flex:1.4" onclick="toast('Navigates to P4 · Plot Detail')">View full details →</button>
+      </div>
+    </aside>
+
+    <div class="toast" id="toast"></div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+//  BLOCKS — each is a parallelogram (4 corners in image px:
+//  1096×1436) sliced into a rows×cols grid. colNums gives the
+//  plot number for each column, listed top→bottom. This matches
+//  the slight tilt of the real render via bilinear interpolation.
+// ============================================================
+const BLOCKS = [
+  // A — far-left single column 48..39
+  { id:'A', TL:[152,460], TR:[214,462], BL:[112,856], BR:[174,858],
+    colNums:[[48,47,46,45,44,43,42,41,40,39]] },
+  // B — 29..38 | 28..19
+  { id:'B', TL:[262,460], TR:[405,462], BL:[222,858], BR:[365,860],
+    colNums:[[29,30,31,32,33,34,35,36,37,38],[28,27,26,25,24,23,22,21,20,19]] },
+  // C top row 4 3 2 1
+  { id:'Ctop', TL:[416,481], TR:[588,483], BL:[413,524], BR:[585,526],
+    colNums:[[4],[3],[2],[1]] },
+  // C left column 5..12
+  { id:'Ccol', TL:[411,529], TR:[461,531], BL:[389,878], BR:[439,880],
+    colNums:[[5,6,7,8,9,10,11,12]] },
+  // C premium yellow plot "1"
+  { id:'Cy', TL:[452,832], TR:[529,833], BL:[450,879], BR:[527,880],
+    colNums:[[1]], status:'booked' },
+  // D — 77..87
+  { id:'D', TL:[136,872], TR:[199,874], BL:[72,1300], BR:[135,1302],
+    colNums:[[77,78,79,80,81,82,83,84,85,86,87]] },
+  // E — 76..66 | 55..65
+  { id:'E', TL:[218,874], TR:[360,876], BL:[190,1302], BR:[332,1304],
+    colNums:[[76,75,74,73,72,71,70,69,68,67,66],[55,56,57,58,59,60,61,62,63,64,65]] },
+  // F — 13..18 (larger plots)
+  { id:'F', TL:[386,888], TR:[461,890], BL:[373,1186], BR:[448,1188],
+    colNums:[[13,14,15,16,17,18]] },
+  // G — 2..12 | 23..13
+  { id:'G', TL:[626,862], TR:[771,863], BL:[623,1290], BR:[768,1291],
+    colNums:[[2,3,4,5,6,7,8,9,10,11,12],[23,22,21,20,19,18,17,16,15,14,13]] },
+  // H — 24..34 | 45..35
+  { id:'H', TL:[813,862], TR:[959,863], BL:[811,1290], BR:[957,1291],
+    colNums:[[24,25,26,27,28,29,30,31,32,33,34],[45,44,43,42,41,40,39,38,37,36,35]] },
+  // I — far-right single column 46..54
+  { id:'I', TL:[983,853], TR:[1053,854], BL:[979,1248], BR:[1049,1249],
+    colNums:[[46,47,48,49,50,51,52,53,54]] },
+];
+
+// ---- deterministic helpers ----
+function lerp2(a,b,t){ return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t]; }
+function bilinear(TL,TR,BL,BR,u,v){ return lerp2(lerp2(TL,TR,u), lerp2(BL,BR,u), v); }
+function seeded(n){ let s=Math.sin(n*97.13)*43758.5453; return s-Math.floor(s); }
+
+const SIZE_OPTS=[[30,40],[30,50],[40,60],[40,50]];
+const FACE_NAMES={N:'North',E:'East',S:'South',W:'West'};
+const RATE=3400;
+
+// ---- build plot list with interpolated polygons ----
+const plots=[];
+BLOCKS.forEach(B=>{
+  const cols=B.colNums.length;
+  const rows=B.colNums[0].length;
+  const gx=0.06, gy=0.10;               // inset gap (fraction of a cell)
+  for(let c=0;c<cols;c++){
+    for(let r=0;r<rows;r++){
+      const num=B.colNums[c][r];
+      if(num==null) continue;
+      const u0=(c+gx)/cols, u1=(c+1-gx)/cols, v0=(r+gy)/rows, v1=(r+1-gy)/rows;
+      const p1=bilinear(B.TL,B.TR,B.BL,B.BR,u0,v0);
+      const p2=bilinear(B.TL,B.TR,B.BL,B.BR,u1,v0);
+      const p3=bilinear(B.TL,B.TR,B.BL,B.BR,u1,v1);
+      const p4=bilinear(B.TL,B.TR,B.BL,B.BR,u0,v1);
+      const cx=(p1[0]+p2[0]+p3[0]+p4[0])/4, cy=(p1[1]+p2[1]+p3[1]+p4[1])/4;
+      const seed=B.id.charCodeAt(0)*131+num*7+c*3;
+      // status: mostly available, deterministic scattering of booked/blocked
+      let status=B.status||'available';
+      if(!B.status){ const roll=seeded(seed); status= roll>0.88?'booked': roll>0.80?'blocked':'available'; }
+      const size=SIZE_OPTS[Math.floor(seeded(seed+1)*SIZE_OPTS.length)];
+      const facing=['N','E','S','W'][Math.floor(seeded(seed+2)*4)];
+      const area=size[0]*size[1];
+      plots.push({
+        uid:`${B.id}-${num}-${c}`, num, status, size, facing, area, price:area*RATE,
+        cx, cy,
+        points:`${p1[0].toFixed(1)},${p1[1].toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)} ${p3[0].toFixed(1)},${p3[1].toFixed(1)} ${p4[0].toFixed(1)},${p4[1].toFixed(1)}`
+      });
+    }
+  }
+});
+
+// ---- render ----
+const SVGNS='http://www.w3.org/2000/svg';
+const plotG=document.getElementById('plotG');
+const tip=document.getElementById('tip');
+plots.forEach(p=>{
+  const g=document.createElementNS(SVGNS,'g');
+  g.setAttribute('class','plot '+p.status); g.dataset.uid=p.uid;
+  const poly=document.createElementNS(SVGNS,'polygon'); poly.setAttribute('points',p.points);
+  const t=document.createElementNS(SVGNS,'text'); t.setAttribute('class','plabel');
+  t.setAttribute('x',p.cx.toFixed(1)); t.setAttribute('y',(p.cy+4).toFixed(1)); t.textContent=p.num;
+  g.appendChild(poly); g.appendChild(t);
+  g.addEventListener('mouseenter',()=>showTip(p));
+  g.addEventListener('mousemove',moveTip);
+  g.addEventListener('mouseleave',hideTip);
+  g.addEventListener('click',e=>{ e.stopPropagation(); openDrawer(p,g); });
+  plotG.appendChild(g);
+});
+document.getElementById('totCount').textContent=plots.length;
+
+// ---- filters (derived) ----
+const sizeSet=[...new Set(plots.map(p=>`${p.size[0]}x${p.size[1]}`))].sort();
+const faceSet=[...new Set(plots.map(p=>p.facing))];
+const filters={sizes:new Set(),faces:new Set()};
+const chip=(label,val,kind)=>`<span class="chip" data-kind="${kind}" data-val="${val}" onclick="toggleFilter('${kind}','${val}',this)">${label}</span>`;
+document.getElementById('sizeChips').innerHTML=sizeSet.map(s=>chip(s,s,'size')).join('');
+document.getElementById('faceChips').innerHTML=faceSet.map(f=>chip(FACE_NAMES[f],f,'face')).join('');
+function toggleFilter(kind,val,el){
+  const set=kind==='size'?filters.sizes:filters.faces;
+  set.has(val)?(set.delete(val),el.classList.remove('is-active')):(set.add(val),el.classList.add('is-active'));
+  applyFilters();
+}
+function clearFilters(){ filters.sizes.clear(); filters.faces.clear(); document.querySelectorAll('.fchips .chip').forEach(c=>c.classList.remove('is-active')); applyFilters(); }
+function applyFilters(){
+  let vis=0;
+  document.querySelectorAll('.plot').forEach(g=>{
+    const p=plots.find(x=>x.uid===g.dataset.uid);
+    const sizeOk=filters.sizes.size===0||filters.sizes.has(`${p.size[0]}x${p.size[1]}`);
+    const faceOk=filters.faces.size===0||filters.faces.has(p.facing);
+    const ok=sizeOk&&faceOk;
+    g.classList.toggle('dim',!ok);
+    if(ok) vis++;
+  });
+  document.getElementById('visCount').textContent=vis;
+  document.getElementById('clearBtn').style.display=(filters.sizes.size||filters.faces.size)?'inline':'none';
+}
+applyFilters();
+
+// ---- tooltip ----
+const stage=document.getElementById('stage');
+function showTip(p){ tip.innerHTML=`<b>Plot ${p.num}</b> · ${p.size[0]}×${p.size[1]} · ${FACE_NAMES[p.facing]}`; tip.classList.add('show'); }
+function moveTip(e){ const r=stage.getBoundingClientRect(); tip.style.left=(e.clientX-r.left)+'px'; tip.style.top=(e.clientY-r.top)+'px'; }
+function hideTip(){ tip.classList.remove('show'); }
+
+// ---- drawer ----
+function openDrawer(p,g){
+  document.querySelectorAll('.plot').forEach(e=>e.classList.remove('sel'));
+  g.classList.add('sel');
+  document.getElementById('dId').textContent='Plot '+p.num;
+  document.getElementById('dHero').textContent='PLOT '+p.num+' · IMAGE';
+  document.getElementById('dDim').textContent=`${p.size[0]}×${p.size[1]}`;
+  document.getElementById('dArea').textContent=p.area.toLocaleString('en-IN')+' sqft';
+  document.getElementById('dFace').textContent=FACE_NAMES[p.facing];
+  document.getElementById('dRate').textContent='₹'+RATE.toLocaleString('en-IN');
+  document.getElementById('dPrice').textContent='₹'+(p.price/100000).toFixed(1)+' L';
+  const st=document.getElementById('dStatus'); st.className='status status-'+p.status; st.textContent=p.status[0].toUpperCase()+p.status.slice(1);
+  document.getElementById('drawer').classList.add('show');
+  document.getElementById('scrim').classList.add('show');
+}
+function closeDrawer(){
+  document.getElementById('drawer').classList.remove('show');
+  document.getElementById('scrim').classList.remove('show');
+  document.querySelectorAll('.plot').forEach(e=>e.classList.remove('sel'));
+}
+
+// ---- pan + zoom via viewBox ----
+const svg=document.getElementById('plan');
+const VB0={x:0,y:0,w:1096,h:1436}; let vb={...VB0};
+function setVB(){ svg.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`); }
+function zoomBy(f,cx,cy){
+  const nw=Math.min(VB0.w, vb.w/f), nh=Math.min(VB0.h, vb.h/f);
+  const ratio=nw/vb.w; cx=cx??vb.x+vb.w/2; cy=cy??vb.y+vb.h/2;
+  vb.x=cx-(cx-vb.x)*ratio; vb.y=cy-(cy-vb.y)*ratio; vb.w=nw; vb.h=nh; clampVB(); setVB();
+}
+function clampVB(){ vb.x=Math.max(0,Math.min(vb.x,VB0.w-vb.w)); vb.y=Math.max(0,Math.min(vb.y,VB0.h-vb.h)); }
+function resetView(){ vb={...VB0}; setVB(); }
+svg.addEventListener('wheel',e=>{ e.preventDefault(); const r=svg.getBoundingClientRect();
+  const cx=vb.x+(e.clientX-r.left)/r.width*vb.w, cy=vb.y+(e.clientY-r.top)/r.height*vb.h;
+  zoomBy(e.deltaY<0?1.12:0.9,cx,cy);
+},{passive:false});
+let drag=null;
+svg.addEventListener('pointerdown',e=>{ drag={x:e.clientX,y:e.clientY,vx:vb.x,vy:vb.y}; svg.classList.add('grabbing'); svg.setPointerCapture(e.pointerId); });
+svg.addEventListener('pointermove',e=>{ if(!drag)return; const r=svg.getBoundingClientRect(); vb.x=drag.vx-(e.clientX-drag.x)/r.width*vb.w; vb.y=drag.vy-(e.clientY-drag.y)/r.height*vb.h; clampVB(); setVB(); });
+svg.addEventListener('pointerup',()=>{ drag=null; svg.classList.remove('grabbing'); });
+svg.addEventListener('pointerleave',()=>{ drag=null; svg.classList.remove('grabbing'); });
+
+// ---- toast ----
+let tt; function toast(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('show'),2200); }
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeDrawer(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>P1 · Landing Map — PDIM XPLORE</title>
+<link rel="stylesheet" href="../assets/nava.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Kannada:wght@600;700&display=swap">
+<style>
+  html,body { height:100%; }
+  body { overflow:hidden; }
+  .app { height:100vh; display:flex; flex-direction:column; }
+
+  /* ---- Top bar ---- */
+  .topbar {
+    height: 68px; flex:0 0 auto; display:flex; align-items:center; justify-content:space-between;
+    padding: 0 var(--s-5); background: var(--paper); border-bottom: 1px solid var(--n-100); z-index: 40;
+  }
+  .logo { display:flex; align-items:center; gap:10px; }
+  .logo img { height:30px; width:auto; display:block; }
+  .logo .by { font-family:var(--font-body); font-size:10px; letter-spacing:.22em; text-transform:uppercase; color:var(--n-500); border-left:1px solid var(--n-300); padding-left:10px; }
+  .topbar .right { display:flex; align-items:center; gap: var(--s-4); }
+  .topbar .count { font-size: var(--t-small); color: var(--n-500); }
+  .topbar .count b { font-family: var(--font-display); color: var(--ink); font-size: var(--t-h3); }
+  @media (max-width:720px){ .topbar .count { display:none; } }
+
+  /* ---- Map ---- */
+  .map { position: relative; flex:1; overflow:hidden; background: #EAE2D5; }
+  .world { position:absolute; inset:0; transform-origin:center center; transition: transform .55s cubic-bezier(.22,.61,.36,1); will-change: transform; }
+  .map svg.terrain { position:absolute; inset:0; width:100%; height:100%; }
+  .map .maplabel { position:absolute; bottom:14px; right:16px; font-size: 11px; letter-spacing:.14em; text-transform:uppercase; color: var(--n-500); background: color-mix(in srgb, var(--paper) 70%, transparent); padding:5px 10px; border-radius: 999px; }
+  .map .legend { position:absolute; top:16px; left:16px; background: var(--surface); border:1px solid var(--n-100); border-radius: var(--radius-lg); padding: var(--s-3); box-shadow: var(--shadow-sm); display:flex; flex-direction:column; gap:8px; }
+  .map .legend .li { display:flex; align-items:center; gap:8px; font-size:12px; color: var(--n-600); }
+  .map .legend .dot { width:10px; height:10px; border-radius:3px; }
+
+  /* ---- Pins ---- */
+  .pinwrap { position:absolute; transform: translate(-50%,-100%); cursor:pointer; z-index: 10; }
+  .pinwrap .pin { position: relative; width: 46px; height: 56px; transition: transform .15s; }
+  .pinwrap:hover .pin, .pinwrap.active .pin { transform: scale(1.12); }
+  .pin .head { width:46px; height:46px; border-radius:50% 50% 50% 4px; transform:rotate(45deg); background: var(--forest-green); box-shadow: var(--shadow-md); display:flex; align-items:center; justify-content:center; }
+  .pinwrap.active .pin .head { background: var(--pickle-red); }
+  .pin .head img.pinlogo { transform:rotate(-45deg); width:30px; height:auto; display:block; }
+  .pin .badge { position:absolute; top:-7px; right:-9px; background: var(--indian-red); color:#fff; font-size:11px; font-weight:700; min-width:22px; height:22px; border-radius:999px; display:flex;align-items:center;justify-content:center; padding:0 6px; border:2px solid var(--paper); }
+  .pinwrap.zero .pin .head { background: var(--n-400); opacity:.75; }
+  .pinwrap.zero .pin .badge { background: var(--n-400); }
+
+  /* ---- Hover tooltip (desktop) ---- */
+  .tooltip {
+    position:absolute; transform: translate(-50%, calc(-100% - 64px)); z-index: 30;
+    width: 230px; background: var(--surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);
+    overflow:hidden; opacity:0; pointer-events:none; transition: opacity .14s; border:1px solid var(--n-100);
+  }
+  .tooltip.show { opacity:1; }
+  .tooltip .ph { aspect-ratio: 1.9; border-radius:0; border:none; border-bottom:1px solid var(--n-100); font-size:11px; }
+  .tooltip .tt-body { padding: 10px 12px; }
+  .tooltip .tt-name { font-family:var(--font-display); font-weight:700; font-size: var(--t-h3); line-height:1; }
+  .tooltip .tt-sub { font-size:12px; color:var(--n-500); margin-top:4px; }
+  @media (max-width:720px){ .tooltip { display:none; } }
+
+  /* ---- Route line + distance ---- */
+  .routeLine { stroke: var(--pickle-red); stroke-width:3; stroke-dasharray: 7 6; fill:none; opacity:0; transition:opacity .25s; }
+  .routeLine.show { opacity:.9; }
+  .distChip { position:absolute; transform:translate(-50%,-50%); background: var(--pickle-red); color:#fff; font-size:12px; font-weight:600; padding:4px 10px; border-radius:999px; z-index:25; opacity:0; transition:opacity .2s; pointer-events:none; box-shadow:var(--shadow-md);}
+  .distChip.show { opacity:1; }
+
+  /* ---- Side panel / bottom sheet (P2) ---- */
+  .scrim { position:fixed; inset:0; background: rgba(22,19,15,.10); opacity:0; pointer-events:none; transition:opacity .25s; z-index: 45; }
+  .scrim.show { opacity:1; pointer-events:auto; }
+  .panel {
+    position:fixed; top:0; right:0; height:100vh; width: 416px; max-width: 92vw;
+    background: var(--surface); box-shadow: var(--shadow-lg); z-index: 46;
+    transform: translateX(100%); transition: transform .32s cubic-bezier(.22,.61,.36,1);
+    display:flex; flex-direction:column;
+  }
+  .panel.show { transform: translateX(0); }
+  .panel .phero { position:relative; }
+  .panel .phero .ph { aspect-ratio: 1.618; border-radius:0; border:none; }
+  .panel .pclose { position:absolute; top:14px; right:14px; width:38px; height:38px; border-radius:50%; border:none; background: color-mix(in srgb, var(--paper) 88%, transparent); cursor:pointer; font-size:18px; color:var(--ink); display:flex; align-items:center; justify-content:center; }
+  .panel .pbody { padding: var(--s-5); overflow-y:auto; flex:1; }
+  .panel .lockup .by { font-size:11px; letter-spacing:.22em; text-transform:uppercase; color: var(--indian-red); font-weight:700; }
+  .panel .lockup .pname { font-family:var(--font-display); font-weight:700; font-size: var(--t-h1); line-height:.96; text-transform:uppercase; margin-top:4px; }
+  .panel .loc { font-size: var(--t-small); color:var(--n-500); margin-top:8px; }
+
+  .tabs { display:flex; gap:4px; margin: var(--s-4) 0; border-bottom:1px solid var(--n-100); }
+  .tabs button { font-family:var(--font-body); font-weight:500; font-size:var(--t-small); background:none; border:none; padding:10px 14px; cursor:pointer; color:var(--n-500); border-bottom:2px solid transparent; margin-bottom:-1px; }
+  .tabs button.active { color:var(--forest-green); border-bottom-color:var(--forest-green); }
+
+  .stats { display:grid; grid-template-columns:1fr 1fr; gap: var(--s-3); margin-bottom: var(--s-4); }
+  .stat { background: var(--n-50); border-radius: var(--radius-lg); padding: var(--s-3); }
+  .stat .k { font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--n-500); }
+  .stat .v { font-family:var(--font-display); font-weight:700; font-size: var(--t-h2); line-height:1; margin-top:6px; }
+  .stat .v small { font-size:14px; font-weight:500; color:var(--n-500); }
+
+  .lm-title { font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--n-500); margin: var(--s-4) 0 var(--s-2); }
+  .landmarks { display:flex; flex-wrap:wrap; gap:8px; }
+  .skel { background: linear-gradient(90deg,var(--n-50),var(--n-100),var(--n-50)); background-size:200% 100%; animation: sh 1.3s infinite; border-radius: var(--radius); }
+  @keyframes sh { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+  .panel .pfoot { padding: var(--s-4) var(--s-5); border-top:1px solid var(--n-100); display:flex; gap: var(--s-3); }
+
+  /* ---- Entry popup (P5) ---- */
+  .pop { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; z-index:60; opacity:0; pointer-events:none; transition:opacity .3s; }
+  .pop.show { opacity:1; pointer-events:auto; }
+  .pop .card { width: 420px; max-width:92vw; background:var(--surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); overflow:hidden; transform: translateY(14px) scale(.98); transition: transform .3s; }
+  .pop.show .card { transform: translateY(0) scale(1); }
+  .pop .top { background: var(--forest-green); color:#fff; padding: var(--s-5); position:relative; }
+  .pop .top .spectrum-bar { position:absolute; left:0; right:0; bottom:0; border-radius:0; height:5px; }
+  .pop .top h3 { font-family:var(--font-display); font-weight:700; font-size: var(--t-h1); line-height:.98; margin:0; text-transform:uppercase; }
+  .pop .top p { margin:8px 0 0; opacity:.85; font-size:var(--t-small); }
+  .pop .pbody2 { padding: var(--s-5); }
+  .pop .x { position:absolute; top:14px; right:14px; background:rgba(255,255,255,.18); border:none; color:#fff; width:34px; height:34px; border-radius:50%; cursor:pointer; font-size:16px; }
+  .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(20px); background:var(--ink); color:#fff; padding:12px 20px; border-radius:999px; font-size:var(--t-small); z-index:70; opacity:0; transition:all .25s; }
+  .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="app" data-screen-label="P1 Landing Map">
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="logo"><img src="../assets/logo-ink.png" alt="NAVA"><span class="by">by XSquared</span></div>
+    <div class="right">
+      <div class="count"><b id="projCount">3</b> projects · <b id="availTotal">36</b> plots available</div>
+      <button class="btn btn-accent" onclick="openPopup()">Request callback</button>
+    </div>
+  </div>
+
+  <!-- MAP -->
+  <div class="map" id="map">
+   <div class="world" id="world">
+    <svg class="terrain" viewBox="0 0 1200 720" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <linearGradient id="water" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#35898D" stop-opacity=".18"/>
+          <stop offset="1" stop-color="#35898D" stop-opacity=".08"/>
+        </linearGradient>
+      </defs>
+      <!-- parks / green -->
+      <path d="M-40,520 C180,470 260,560 420,540 C600,515 640,640 520,720 L-40,760 Z" fill="#35898D" opacity=".12"/>
+      <path d="M900,-30 C1010,60 980,180 1080,240 C1200,300 1240,140 1260,-40 Z" fill="#35898D" opacity=".10"/>
+      <!-- water curve -->
+      <path d="M-20,150 C220,120 360,260 600,250 C880,238 980,120 1240,170 L1240,250 C980,210 880,330 600,330 C360,340 220,210 -20,240 Z" fill="url(#water)"/>
+      <!-- contour topo lines -->
+      <g stroke="#B5B1A7" stroke-opacity=".45" fill="none" stroke-width="1.2">
+        <path d="M120,360 C260,300 420,330 560,300 C720,266 880,300 1080,260"/>
+        <path d="M120,400 C260,344 430,372 560,344 C720,310 880,344 1080,306"/>
+        <path d="M160,440 C300,392 440,414 560,392 C700,366 860,392 1040,356"/>
+      </g>
+      <!-- roads -->
+      <g stroke="#fff" stroke-width="7" stroke-opacity=".7" fill="none" stroke-linecap="round">
+        <path d="M0,300 C300,300 360,420 640,420 C920,420 980,520 1200,520"/>
+        <path d="M420,0 C420,200 520,260 520,720"/>
+        <path d="M840,80 C820,300 900,360 880,720"/>
+      </g>
+      <g stroke="#D8CEBE" stroke-width="2.5" fill="none" stroke-linecap="round">
+        <path d="M0,300 C300,300 360,420 640,420 C920,420 980,520 1200,520"/>
+        <path d="M420,0 C420,200 520,260 520,720"/>
+        <path d="M840,80 C820,300 900,360 880,720"/>
+      </g>
+      <!-- route overlay -->
+      <path id="routeLine" class="routeLine" d=""/>
+    </svg>
+
+    <!-- pins injected -->
+    <div id="pins"></div>
+    <div class="distChip" id="distChip"></div>
+   </div><!-- /world -->
+
+    <div class="legend">
+      <div class="li"><span class="dot" style="background:var(--forest-green)"></span> Available</div>
+      <div class="li"><span class="dot" style="background:var(--indian-red)"></span> Booked</div>
+      <div class="li"><span class="dot" style="background:var(--n-400)"></span> Blocked / sold out</div>
+    </div>
+
+    <div class="tooltip" id="tooltip">
+      <div class="ph">PROJECT THUMBNAIL</div>
+      <div class="tt-body"><div class="tt-name" id="ttName"></div><div class="tt-sub" id="ttSub"></div></div>
+    </div>
+    <div class="maplabel">Map · stylised Mapbox tiles (placeholder)</div>
+  </div>
+</div>
+
+<!-- SIDE PANEL / BOTTOM SHEET (P2) -->
+<div class="scrim" id="scrim" onclick="closePanel()"></div>
+<aside class="panel" id="panel" aria-label="Project panel" data-screen-label="P2 Side Panel">
+  <div class="phero">
+    <div class="ph" id="panelHero">PROJECT IMAGE · 1.618:1</div>
+    <button class="pclose" onclick="closePanel()">✕</button>
+  </div>
+  <div class="pbody" id="panelBody"></div>
+  <div class="pfoot">
+    <button class="btn btn-outline" style="flex:1" onclick="toast('Opens P6 · Site Visit Booking')">Book visit</button>
+    <button class="btn btn-primary" style="flex:1.618" onclick="location.href='Site Plan.html'">View site plan ›</button>
+  </div>
+</aside>
+
+<!-- ENTRY POPUP (P5) -->
+<div class="pop" id="pop">
+  <div class="card">
+    <div class="top">
+      <button class="x" onclick="closePopup()">✕</button>
+      <h3>Talk to a<br>plot advisor</h3>
+      <p>Leave your number — we'll call back within the hour. No spam, ever.</p>
+      <div class="spectrum-bar"></div>
+    </div>
+    <div class="pbody2">
+      <div class="field"><label>Name</label><input class="input" placeholder="Your name"></div>
+      <div class="field" style="margin-top:var(--s-3)"><label>Phone</label><input class="input" placeholder="+91 00000 00000"></div>
+      <button class="btn btn-primary btn-block btn-lg" style="margin-top:var(--s-4)" onclick="toast('Sends OTP · IDLE → SENT (Twilio Verify)'); closePopup()">Verify &amp; request callback</button>
+      <p class="caption" style="text-align:center; margin-top:var(--s-3)">6-digit OTP verification · session-gated, shows once</p>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const projects = [
+  { id:'aranya', name:'Aranya', loc:'Devanahalli · 28 km from MG Road', x:34, y:46, avail:18, price:'₹38.5 L',
+    phases:['Phase 1','Phase 2'], landmarks:[['Intl. Airport','12 km'],['NH-44','3 km'],['Tech Park','9 km'],['School','2 km']] },
+  { id:'taru', name:'Taru Vana', loc:'Sarjapur · 6 km from Wipro Gate', x:62, y:62, avail:12, price:'₹52.0 L',
+    phases:['Phase 1','Phase 2','Phase 3'], landmarks:[['Outer Ring Rd','4 km'],['Metro (u/c)','5 km'],['Hospital','3 km']] },
+  { id:'nira', name:'Nira', loc:'Doddaballapur · Highway facing', x:74, y:30, avail:6, price:'₹29.9 L',
+    phases:['Phase 1'], landmarks:[['NH-648','1 km'],['Railway Stn','7 km'],['Lake','2 km']] },
+  { id:'sold', name:'Vana Estate', loc:'Hoskote · Fully booked', x:22, y:24, avail:0, price:'—',
+    phases:['Phase 1'], landmarks:[['NH-75','2 km'],['School','4 km']] },
+];
+
+const map = document.getElementById('map');
+const world = document.getElementById('world');
+const pinsEl = document.getElementById('pins');
+const tooltip = document.getElementById('tooltip');
+let activeId = null, routeShown = false;
+const PANEL_W = 416;
+
+// Pan + slight zoom so the active pin sits centred in the area NOT covered by the panel
+function recenterOn(p){
+  const r = map.getBoundingClientRect();
+  const panelW = window.innerWidth > 720 ? PANEL_W : 0;
+  const scale = 1.22;
+  const pinX = p.x/100 * r.width, pinY = p.y/100 * r.height;
+  const cx = r.width/2, cy = r.height/2;
+  const visX = (r.width - panelW)/2;                 // centre of visible region
+  const visY = r.height/2 - (window.innerWidth>720 ? 0 : r.height*0.18); // lift up on mobile (sheet)
+  const tx = visX - (cx + (pinX - cx)*scale);
+  const ty = visY - (cy + (pinY - cy)*scale);
+  world.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
+}
+function resetWorld(){ world.style.transform = ''; }
+
+// render pins
+projects.forEach(p => {
+  const w = document.createElement('div');
+  w.className = 'pinwrap' + (p.avail===0?' zero':'');
+  w.style.left = p.x + '%'; w.style.top = p.y + '%';
+  w.dataset.id = p.id;
+  w.innerHTML = `<div class="pin"><div class="head"><img class="pinlogo" src="../assets/logo-white.png" alt="nava"></div><div class="badge">${p.avail}</div></div>`;
+  w.addEventListener('mouseenter', () => showTip(p, w));
+  w.addEventListener('mouseleave', hideTip);
+  w.addEventListener('click', () => openPanel(p, w));
+  pinsEl.appendChild(w);
+});
+
+function showTip(p, w){
+  tooltip.style.left = w.style.left;
+  tooltip.style.top = w.style.top;
+  document.getElementById('ttName').textContent = p.name;
+  document.getElementById('ttSub').textContent = p.avail>0 ? `${p.avail} available · from ${p.price}` : 'Fully booked';
+  tooltip.classList.add('show');
+}
+function hideTip(){ tooltip.classList.remove('show'); }
+
+function openPanel(p, w){
+  hideTip();
+  document.querySelectorAll('.pinwrap').forEach(e=>e.classList.remove('active'));
+  w.classList.add('active'); activeId = p.id;
+  document.getElementById('panelHero').textContent = p.name.toUpperCase() + ' · IMAGE';
+  renderPanel(p, 0, true);
+  document.getElementById('panel').classList.add('show');
+  document.getElementById('scrim').classList.add('show');
+  recenterOn(p);
+}
+function closePanel(){
+  document.getElementById('panel').classList.remove('show');
+  document.getElementById('scrim').classList.remove('show');
+  document.querySelectorAll('.pinwrap').forEach(e=>e.classList.remove('active'));
+  hideRoute();
+  resetWorld();
+}
+
+function renderPanel(p, tabIdx, withSkeleton){
+  const body = document.getElementById('panelBody');
+  body.innerHTML = `
+    <div class="lockup"><div class="by">By Nava</div><div class="pname">${p.name}</div></div>
+    <div class="loc">${p.loc}</div>
+    <div class="tabs">${p.phases.map((ph,i)=>`<button class="${i===tabIdx?'active':''}" onclick="switchTab('${p.id}',${i})">${ph}</button>`).join('')}</div>
+    <div id="phaseContent"></div>`;
+  const pc = document.getElementById('phaseContent');
+  if(withSkeleton){
+    pc.innerHTML = `<div class="stats"><div class="skel" style="height:74px"></div><div class="skel" style="height:74px"></div></div>
+      <div class="skel" style="height:14px;width:40%;margin-bottom:10px"></div>
+      <div class="landmarks">${'<div class="skel" style="height:34px;width:90px"></div>'.repeat(3)}</div>`;
+    setTimeout(()=>fillPhase(p, tabIdx), 650);
+  } else { fillPhase(p, tabIdx); }
+}
+function fillPhase(p, tabIdx){
+  const pc = document.getElementById('phaseContent');
+  if(!pc) return;
+  // simulate per-phase variation
+  const avail = Math.max(0, p.avail - tabIdx*4);
+  pc.innerHTML = `
+    <div class="stats">
+      <div class="stat"><div class="k">Available</div><div class="v">${avail} <small>plots</small></div></div>
+      <div class="stat"><div class="k">Starting price</div><div class="v">${p.price}</div></div>
+    </div>
+    <div class="lm-title">Nearby landmarks · tap for route</div>
+    <div class="landmarks">
+      ${p.landmarks.map((l,i)=>`<span class="chip" data-lm="${i}" onclick="toggleRoute(this,'${p.id}',${i})">${l[0]} · ${l[1]}</span>`).join('')}
+    </div>`;
+}
+function switchTab(id, i){
+  const p = projects.find(x=>x.id===id);
+  hideRoute();
+  renderPanel(p, i, true);
+}
+
+// route line between active pin and a synthetic landmark point
+function toggleRoute(chip, id, i){
+  const active = chip.classList.contains('is-active');
+  document.querySelectorAll('.landmarks .chip').forEach(c=>c.classList.remove('is-active'));
+  if(active){ hideRoute(); return; }
+  chip.classList.add('is-active');
+  const p = projects.find(x=>x.id===id);
+  // landmark synthetic position offset from pin
+  const angles=[20,80,150,220,300]; const ang=(angles[i%angles.length])*Math.PI/180;
+  const lx = p.x + Math.cos(ang)*16, ly = p.y + Math.sin(ang)*14;
+  const vb = 1200, vbh = 720;
+  const x1=p.x/100*vb, y1=p.y/100*vbh, x2=lx/100*vb, y2=ly/100*vbh;
+  const mx=(x1+x2)/2 + (y2-y1)*0.18, my=(y1+y2)/2 - (x2-x1)*0.18;
+  const line=document.getElementById('routeLine');
+  line.setAttribute('d',`M${x1},${y1} Q${mx},${my} ${x2},${y2}`);
+  line.classList.add('show');
+  const dc=document.getElementById('distChip');
+  dc.style.left=lx+'%'; dc.style.top=ly+'%'; dc.textContent=p.landmarks[i][1]+' drive';
+  dc.classList.add('show'); routeShown=true;
+}
+function hideRoute(){
+  document.getElementById('routeLine').classList.remove('show');
+  document.getElementById('distChip').classList.remove('show');
+  document.querySelectorAll('.landmarks .chip').forEach(c=>c.classList.remove('is-active'));
+  routeShown=false;
+}
+
+// totals
+document.getElementById('projCount').textContent = projects.filter(p=>p.avail>0).length;
+document.getElementById('availTotal').textContent = projects.reduce((s,p)=>s+p.avail,0);
+
+// entry popup (P5) — session-gated
+function openPopup(){ document.getElementById('pop').classList.add('show'); }
+function closePopup(){ document.getElementById('pop').classList.remove('show'); sessionStorage.setItem('popup_shown','true'); }
+if(!sessionStorage.getItem('popup_shown')){ setTimeout(openPopup, 1500); }
+
+// toast
+let tt;
+function toast(msg){
+  const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('show'),2200);
+}
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closePanel(); closePopup(); }});
+</script>
+</body>
+</html>
