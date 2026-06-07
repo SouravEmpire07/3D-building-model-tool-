@@ -1,0 +1,232 @@
+'use client'
+
+import { useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
+import dynamic from 'next/dynamic'
+import FileUpload from './FileUpload'
+import { createBrowserClient } from '@/lib/supabase/client'
+import type { Tables } from '@/types/database'
+
+const MapPinPicker = dynamic(() => import('./MapPinPicker'), { ssr: false })
+
+type Project = Tables<'projects'>
+
+interface ProjectFormProps {
+  project?: Project
+}
+
+function slugify(text: string) {
+  return text
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+}
+
+export default function ProjectForm({ project }: ProjectFormProps) {
+  const isEdit = !!project
+  const router = useRouter()
+
+  const [formId] = useState(() =>
+    isEdit ? project!.id : crypto.randomUUID()
+  )
+  const [name, setName] = useState(project?.name ?? '')
+  const [slug, setSlug] = useState(project?.slug ?? '')
+  const [slugManuallyEdited, setSlugManuallyEdited] = useState(isEdit)
+  const [latitude, setLatitude] = useState(project?.latitude?.toString() ?? '')
+  const [longitude, setLongitude] = useState(project?.longitude?.toString() ?? '')
+  const [isPublished, setIsPublished] = useState(project?.is_published ?? false)
+  const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(project?.thumbnail_url ?? null)
+  const [brochureUrl, setBrochureUrl] = useState<string | null>(project?.brochure_url ?? null)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!slugManuallyEdited) {
+      setSlug(slugify(name))
+    }
+  }, [name, slugManuallyEdited])
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    setError(null)
+    setSaving(true)
+
+    const supabase = createBrowserClient()
+    const lat = latitude ? parseFloat(latitude) : null
+    const lng = longitude ? parseFloat(longitude) : null
+
+    const payload = {
+      name: name.trim(),
+      slug: slug.trim(),
+      latitude: lat,
+      longitude: lng,
+      is_published: isPublished,
+      thumbnail_url: thumbnailUrl,
+      brochure_url: brochureUrl,
+    }
+
+    try {
+      if (isEdit) {
+        const { error: err } = await supabase
+          .from('projects')
+          .update(payload)
+          .eq('id', formId)
+        if (err) throw err
+        router.refresh()
+      } else {
+        const { error: err } = await supabase
+          .from('projects')
+          .insert({ id: formId, ...payload })
+        if (err) throw err
+        router.push(`/admin/projects/${formId}`)
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Something went wrong')
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-6 max-w-2xl">
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">
+          Project Name
+        </label>
+        <input
+          type="text"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          required
+          placeholder="e.g. Nava Meadows Phase 1"
+          className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent"
+        />
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">
+          Slug{' '}
+          <span className="font-normal text-gray-400">(used in public URL)</span>
+        </label>
+        <input
+          type="text"
+          value={slug}
+          onChange={(e) => {
+            setSlugManuallyEdited(true)
+            setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))
+          }}
+          required
+          pattern="[a-z0-9][a-z0-9-]*[a-z0-9]"
+          title="Lowercase letters, numbers, and hyphens only"
+          className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm font-mono focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent"
+        />
+        <p className="mt-1 text-xs text-gray-400">
+          Public URL: /project/<span className="font-medium">{slug || '…'}</span>
+        </p>
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-2">
+          Map Location{' '}
+          <span className="font-normal text-gray-400">— click the map to set pin</span>
+        </label>
+        <MapPinPicker
+          latitude={latitude ? parseFloat(latitude) : null}
+          longitude={longitude ? parseFloat(longitude) : null}
+          onPinChange={(lat, lng) => {
+            setLatitude(lat.toFixed(6))
+            setLongitude(lng.toFixed(6))
+          }}
+        />
+        <div className="grid grid-cols-2 gap-3 mt-2">
+          <div>
+            <label className="block text-xs text-gray-500 mb-1">Latitude</label>
+            <input
+              type="text"
+              value={latitude}
+              onChange={(e) => setLatitude(e.target.value)}
+              placeholder="12.971600"
+              className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm font-mono focus:outline-none focus:ring-2 focus:ring-gray-900"
+            />
+          </div>
+          <div>
+            <label className="block text-xs text-gray-500 mb-1">Longitude</label>
+            <input
+              type="text"
+              value={longitude}
+              onChange={(e) => setLongitude(e.target.value)}
+              placeholder="77.594600"
+              className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm font-mono focus:outline-none focus:ring-2 focus:ring-gray-900"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={isPublished}
+          onClick={() => setIsPublished((v) => !v)}
+          className="flex items-center gap-3 group"
+        >
+          <span
+            className={`relative inline-flex h-6 w-10 rounded-full transition-colors ${
+              isPublished ? 'bg-gray-900' : 'bg-gray-300'
+            }`}
+          >
+            <span
+              className={`absolute top-1 left-1 h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                isPublished ? 'translate-x-4' : 'translate-x-0'
+              }`}
+            />
+          </span>
+          <span className="text-sm font-medium text-gray-700">
+            {isPublished ? 'Published' : 'Draft'}
+          </span>
+        </button>
+      </div>
+
+      <FileUpload
+        label="Thumbnail"
+        bucket="thumbnails"
+        storagePath={`${formId}/thumbnail.jpg`}
+        accept="image/*"
+        currentUrl={thumbnailUrl}
+        onUpload={setThumbnailUrl}
+      />
+
+      <FileUpload
+        label="Brochure (PDF)"
+        bucket="brochures"
+        storagePath={`${formId}/${slug || 'brochure'}.pdf`}
+        accept=".pdf,application/pdf"
+        currentUrl={brochureUrl}
+        onUpload={setBrochureUrl}
+      />
+
+      {error && (
+        <p className="text-sm text-red-600">{error}</p>
+      )}
+
+      <div className="flex gap-3 pt-2">
+        <button
+          type="submit"
+          disabled={saving}
+          className="px-5 py-2 bg-gray-900 text-white text-sm font-medium rounded-md hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        >
+          {saving ? 'Saving…' : isEdit ? 'Save Changes' : 'Create Project'}
+        </button>
+        <button
+          type="button"
+          onClick={() => router.back()}
+          className="px-5 py-2 border border-gray-300 text-gray-700 text-sm font-medium rounded-md hover:bg-gray-50 transition-colors"
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
+  )
+}

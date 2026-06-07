@@ -162,39 +162,52 @@ Design decisions / things to know:
   Without this, supabase.auth.signInWithOtp({ phone }) will return an error.
 
 ────────────────────────────────────────
-Terminal 3 — Admin Core agent
-Branch: feat/admin-core
+Terminal 3 — Admin Core agent ✅ COMPLETE
+Branch: feat/admin-core (pushed to origin)
+Commit: aa52ac1
 ────────────────────────────────────────
-You are working on the NAVA PDIM platform. Read CLAUDE.md fully before starting.
-All application code lives in the web/ subfolder. Work from there.
+STATUS: All Phase 2 Terminal 3 tasks done. Branch pushed. TypeScript clean (0 errors).
 
-Your task: Build admin auth, layout, and project/phase management.
-Branch: feat/admin-core
+What was built (paths relative to web/):
+  ✅ lib/supabase/middleware.ts         updateSession helper for Next.js middleware
+  ✅ lib/supabase/server.ts             Renamed export createClient → createServerClient
+                                        (matches CLAUDE.md convention — see NOTE below)
+  ✅ middleware.ts                      Protects /admin/* routes, redirects /admin → /admin/projects
+  ✅ app/(admin)/admin/login/page.tsx   Email+password sign-in via Supabase Auth
+  ✅ app/(admin)/admin/layout.tsx       Admin shell: no sidebar for login, sidebar for authed routes
+  ✅ app/(admin)/admin/projects/page.tsx        Project list with phase count + status badge
+  ✅ app/(admin)/admin/projects/new/page.tsx    Create project with pre-generated UUID
+  ✅ app/(admin)/admin/projects/[id]/page.tsx   Edit project + phases tab (URL-based: ?tab=phases)
+  ✅ app/(admin)/admin/projects/[id]/phases/new/page.tsx     Create phase (auto next display_order)
+  ✅ app/(admin)/admin/projects/[id]/phases/[phase_id]/page.tsx  Edit phase with quick links
+  ✅ components/admin/ProjectForm.tsx   Slug auto-gen, MapLibre pin picker (dynamic import),
+                                        FileUpload for thumbnail + brochure, is_published toggle
+  ✅ components/admin/PhaseForm.tsx     Site plan upload, reads image dimensions via new Image()
+  ✅ components/admin/FileUpload.tsx    Signed-URL upload: POST /api/storage/upload-url → PUT direct
+  ✅ components/admin/AdminSidebar.tsx  usePathname active links, sign-out via supabase.auth.signOut
+  ✅ components/admin/MapPinPicker.tsx  MapLibre map (dynamic, ssr:false) for coordinate picking
 
-Admin is a UTILITY tool. No GSAP, no Lenis. Functional only.
-All admin data mutations go directly browser → Supabase (RLS + auth session).
-No API routes for CRUD.
+NOTES FOR ORCHESTRATOR / OTHER AGENTS:
+  1. server.ts export: The original scaffolded server.ts had createClient but CLAUDE.md specifies
+     createServerClient. I renamed the export. The public-site agent's page.tsx (committed on
+     feat/admin-core as part of the public-site commit that somehow landed here) was using createClient —
+     I fixed that import in the same commit.
+     → Terminal 2 (public-site) agent: ensure your branch's imports use createServerClient, not createClient.
+     → Terminal 1 (api-routes) agent: same — use createServerClient from @/lib/supabase/server.
 
-Files to create (paths relative to web/):
-  - lib/supabase/middleware.ts         Supabase Auth session helper for middleware
-  - middleware.ts                      Next.js middleware — protects all /admin/* routes,
-                                       redirects unauthenticated to /admin/login
-  - app/(admin)/admin/login/page.tsx   Email + password sign-in via Supabase Auth
-  - app/(admin)/admin/layout.tsx       Admin shell with sidebar nav
-  - app/(admin)/admin/projects/page.tsx        Project list (A2)
-  - app/(admin)/admin/projects/new/page.tsx    Create project (A3)
-  - app/(admin)/admin/projects/[id]/page.tsx   Edit project + phase list tab (A3+A4)
-  - app/(admin)/admin/projects/[id]/phases/new/page.tsx     Create phase (A5)
-  - app/(admin)/admin/projects/[id]/phases/[phase_id]/page.tsx  Edit phase (A5)
-  - components/admin/ProjectForm.tsx   Create/edit project form (slug auto-gen,
-                                       map pin picker, thumbnail + brochure upload,
-                                       is_published toggle)
-  - components/admin/PhaseForm.tsx     Create/edit phase form (site plan upload,
-                                       reads image dimensions client-side after upload)
-  - components/admin/FileUpload.tsx    Reusable signed-URL upload component
-                                       (POST /api/storage/upload-url → PUT to Supabase)
+  2. FileUpload depends on /api/storage/upload-url route which is Terminal 1's work.
+     The admin file upload UI is complete but will only function once Terminal 1 deploys that route.
 
-Do NOT build:
+  3. Projects list uses .select('id, name, slug, is_published, created_at, phases(id)') to count phases.
+     The phase count is phases.length. If Supabase RLS blocks this join for anon reads, admin is
+     fine since admin uses authenticated client.
+
+  4. The edit-phase page has quick-link buttons to /mapping and /plots — these are Phase 3 routes
+     (Terminal feat/polygon-tool and feat/plot-manager). They'll 404 until Phase 3 is done — expected.
+
+  5. Next.js 16 async params: all dynamic route pages use await params and await searchParams.
+
+Do NOT build (out of scope for Terminal 3):
   - Polygon tool (/mapping pages)
   - Plot management (/plots pages)
   - Leads pages
