@@ -1,11 +1,15 @@
-import type { LatLngExpression } from 'leaflet'
+import type L from 'leaflet'
+
+// DB stores polygon_coordinates as [[x, y], ...] where x = pixels from left edge,
+// y = pixels from top edge of the site plan image.
+// Leaflet CRS.Simple maps: lat = y (vertical), lng = x (horizontal).
 
 export type PixelCoord = [number, number]
 
-export function toLeafletCoords(dbCoords: PixelCoord[]): LatLngExpression[] {
+export function toLeafletCoords(dbCoords: PixelCoord[]): [number, number][] {
   return dbCoords.map(([x, y]) => [y, x] as [number, number])
 }
 
-export function fromLeafletCoords(latlngs: { lat: number; lng: number }[]): PixelCoord[] {
-  return latlngs.map((ll) => [Math.round(ll.lng), Math.round(ll.lat)])
+export function fromLeafletCoords(latLngs: L.LatLng[]): PixelCoord[] {
+  return latLngs.map((ll) => [Math.round(ll.lng), Math.round(ll.lat)])
 }

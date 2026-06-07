@@ -254,16 +254,30 @@ NOTES FOR ORCHESTRATOR:
   3. The Supabase Realtime subscription in SitePlanViewer.tsx uses the channel name
      `phase-plots-${phaseId}` to avoid collision with the admin polygon tool channel.
 
-feat/polygon-tool agent:
+feat/polygon-tool agent ✅ COMPLETE
+Branch: feat/polygon-tool (pushed, commit 30f4bf8)
   Admin polygon mapping tool — VIEW / DRAW / EDIT modes
   Leaflet CRS.Simple with site plan image overlay
   Draw mode: click-to-add vertices, close+save, identifier input
-  Edit mode: draggable vertex handles (L.CircleMarker), save/delete
-  Escape cancels DRAW mode, delete requires confirmation
-  Supabase Realtime: concurrent admins see each other's changes
-  Files (relative to web/):
-    app/(admin)/admin/projects/[id]/phases/[phase_id]/mapping/page.tsx
-    components/site-plan/admin/PolygonEditor.tsx
+  Edit mode: draggable L.Marker vertex handles, save/delete with confirmation
+  Escape cancels DRAW/CLOSING mode and discards all vertices
+  Delete requires two-step confirmation before hitting DB
+  Supabase Realtime channel per phase: concurrent admins see INSERT/UPDATE/DELETE
+  Files created (relative to web/):
+  ✅ app/(admin)/admin/projects/[id]/phases/[phase_id]/mapping/page.tsx
+       SSR fetches phase + plots. Guards missing site plan with CTA.
+       dynamic import PolygonEditor with ssr:false (Leaflet is browser-only).
+  ✅ components/site-plan/admin/PolygonEditor.tsx
+       Full VIEW/DRAW/CLOSING/EDIT state machine.
+       Sidebar: mode controls, plot list with status colour dots.
+       Polygon click → EDIT; plot list click → pans map to polygon.
+       toLeafletCoords used for all coord conversion; never inline.
+  ✅ lib/leaflet-coords.ts
+       toLeafletCoords([[x,y]]) → [[y,x]] for Leaflet
+       fromLeafletCoords(L.LatLng[]) → [[x,y]] for DB storage
+  ✅ app/globals.css (modified)
+       .plot-label: permanent identifier tooltip (transparent bg, text-shadow)
+       .vertex-handle: circular drag marker style
 
 feat/plot-manager agent:
   Plot list with inline status change (optimistic UI + PATCH to Supabase)
