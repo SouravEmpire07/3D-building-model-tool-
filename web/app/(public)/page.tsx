@@ -1,6 +1,6 @@
 import { createServerClient } from '@/lib/supabase/server'
 import MaplibreMap from '@/components/map/MaplibreMap'
-import HeroSection from '@/components/map/HeroSection'
+import BrochureSection from '@/components/map/BrochureSection'
 import type { MapProject } from '@/components/map/MaplibreMap'
 
 export const revalidate = 60
@@ -13,6 +13,7 @@ export default async function LandingPage() {
     .select(`
       id, name, slug, latitude, longitude, thumbnail_url,
       phases(
+        id, display_order, site_plan_image_url,
         plots(status, total_price)
       )
     `)
@@ -20,7 +21,7 @@ export default async function LandingPage() {
 
   const mapProjects: MapProject[] = (projects ?? []).map((p) => {
     const allPlots = (p.phases ?? []).flatMap(
-      (ph: { plots?: { status: string; total_price: number | null }[] }) => ph.plots ?? []
+      (ph: { id: string; display_order: number; site_plan_image_url: string | null; plots?: { status: string; total_price: number | null }[] }) => ph.plots ?? []
     )
     const availableCount = allPlots.filter((pl) => pl.status === 'available').length
     const prices = allPlots.map((pl) => pl.total_price).filter((v): v is number => v !== null)
@@ -36,23 +37,17 @@ export default async function LandingPage() {
     }
   })
 
+  const featuredProject = (projects ?? [])[0] ?? null
+  const featuredPhases = (featuredProject?.phases ?? []) as { id: string; display_order: number; site_plan_image_url: string | null }[]
+  const firstPhase = featuredPhases.sort((a, b) => a.display_order - b.display_order)[0] ?? null
+
   return (
     <>
-      <section className="relative h-screen overflow-hidden">
-        <video
-          className="absolute inset-0 w-full h-full object-cover"
-          autoPlay
-          muted
-          loop
-          playsInline
-        >
-          <source src="/hero.mp4" type="video/mp4" />
-        </video>
-        <div className="absolute inset-0 bg-black/50" />
-        <HeroSection />
-      </section>
-
-      <section id="discover" className="h-screen">
+      <BrochureSection
+        projectName={featuredProject?.name ?? 'NAVA'}
+        sitePlanImageUrl={firstPhase?.site_plan_image_url ?? undefined}
+      />
+      <section id="map" style={{ height: '100vh' }}>
         <MaplibreMap projects={mapProjects} />
       </section>
     </>

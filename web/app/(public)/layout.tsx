@@ -4,7 +4,6 @@ import { useEffect } from 'react'
 import Lenis from '@studio-freight/lenis'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import Navbar from '@/components/nav/Navbar'
 import EntryPopup from '@/components/forms/EntryPopup'
 
 gsap.registerPlugin(ScrollTrigger)
@@ -27,7 +26,6 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
 
   return (
     <>
-      <Navbar />
       <main>{children}</main>
       <EntryPopup />
     </>

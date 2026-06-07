@@ -37,15 +37,13 @@ export default function BottomSheet({
       gsap.fromTo(
         sheetRef.current,
         { y: '100%', opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.35, ease: 'power2.out' }
+        { y: 0, opacity: 1, duration: 0.32, ease: 'power2.out' }
       )
     }
   }, [project])
 
   useEffect(() => {
-    if (data?.phases?.[0]) {
-      setActivePhaseId(data.phases[0].id)
-    }
+    if (data?.phases?.[0]) setActivePhaseId(data.phases[0].id)
   }, [data])
 
   if (!project) return null
@@ -55,79 +53,99 @@ export default function BottomSheet({
   return (
     <div
       ref={sheetRef}
-      className="absolute left-0 right-0 bottom-0 bg-white rounded-t-2xl shadow-2xl z-30 max-h-[70vh] flex flex-col"
-      style={{ transform: 'translateY(100%)' }}
+      style={{
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        bottom: 0,
+        background: 'var(--surface)',
+        borderRadius: '8px 8px 0 0',
+        boxShadow: 'var(--shadow-lg)',
+        zIndex: 30,
+        maxHeight: '70vh',
+        display: 'flex',
+        flexDirection: 'column',
+        transform: 'translateY(100%)',
+      }}
     >
       {/* Drag handle */}
-      <div className="flex justify-center pt-3 pb-1">
-        <div className="w-10 h-1 bg-neutral-200 rounded-full" />
+      <div style={{ display: 'flex', justifyContent: 'center', padding: '12px 0 4px' }}>
+        <div style={{ width: 40, height: 4, background: 'var(--n-200)', borderRadius: 999 }} />
       </div>
 
       {/* Header */}
-      <div className="flex items-start justify-between px-5 pt-2 pb-3 border-b border-neutral-100">
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', padding: '8px 21px 12px', borderBottom: '1px solid var(--n-100)' }}>
         <div>
-          <p className="text-xs text-neutral-400 tracking-wider uppercase mb-0.5">Project</p>
-          <h2 className="text-base font-medium text-neutral-900">{project.name}</h2>
+          <div style={{ fontSize: 11, letterSpacing: '0.22em', textTransform: 'uppercase', color: 'var(--indian-red)', fontWeight: 700, fontFamily: 'var(--font-body)' }}>
+            By Nava
+          </div>
+          <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--t-h3)', lineHeight: 1, textTransform: 'uppercase', margin: '2px 0 0', color: 'var(--ink)' }}>
+            {project.name}
+          </h2>
         </div>
         <button
           onClick={onClose}
-          className="p-1.5 rounded-full text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition-colors"
           aria-label="Close"
+          style={{ padding: '6px', borderRadius: '50%', border: 'none', background: 'none', color: 'var(--n-400)', cursor: 'pointer' }}
         >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
           </svg>
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+      <div style={{ flex: 1, overflowY: 'auto', padding: '16px 21px' }}>
         {loading ? (
-          <div className="space-y-3">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {[1, 2].map((i) => (
-              <div key={i} className="h-4 bg-neutral-100 rounded animate-pulse" />
+              <div key={i} style={{ height: 16, borderRadius: 4, background: 'var(--n-100)', animation: 'pulse 1.5s infinite' }} />
             ))}
           </div>
         ) : (
           <>
             {/* Phase tabs */}
             {data && data.phases.length > 0 && (
-              <div>
-                <p className="text-xs text-neutral-400 tracking-wider uppercase mb-2">Phase</p>
-                <div className="flex gap-2 flex-wrap">
-                  {data.phases.map((phase) => (
+              <div style={{ display: 'flex', gap: 4, borderBottom: '1px solid var(--n-100)', marginBottom: 16 }}>
+                {data.phases.map((phase) => {
+                  const isActive = activePhaseId === phase.id
+                  return (
                     <button
                       key={phase.id}
                       onClick={() => setActivePhaseId(phase.id)}
-                      className={`text-xs px-3 py-1.5 rounded-full border transition-colors ${
-                        activePhaseId === phase.id
-                          ? 'bg-neutral-900 text-white border-neutral-900'
-                          : 'text-neutral-600 border-neutral-200 hover:border-neutral-400'
-                      }`}
+                      style={{
+                        fontFamily: 'var(--font-body)',
+                        fontWeight: 500,
+                        fontSize: 13,
+                        background: 'none',
+                        border: 'none',
+                        padding: '8px 12px',
+                        cursor: 'pointer',
+                        color: isActive ? 'var(--forest-green)' : 'var(--n-500)',
+                        borderBottom: `2px solid ${isActive ? 'var(--forest-green)' : 'transparent'}`,
+                        marginBottom: -1,
+                      }}
                     >
                       {phase.name}
                     </button>
-                  ))}
-                </div>
+                  )
+                })}
               </div>
             )}
 
             {/* Stats */}
             {activePhase && (
-              <div className="grid grid-cols-2 gap-3">
-                <div className="bg-neutral-50 rounded-lg p-3">
-                  <p className="text-xs text-neutral-400 mb-1">Available</p>
-                  <p className="text-lg font-medium text-neutral-900">
-                    {activePhase.available_count}
-                    <span className="text-xs text-neutral-400 ml-1">plots</span>
-                  </p>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
+                <div style={{ background: 'var(--n-50)', borderRadius: 8, padding: 13 }}>
+                  <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--n-500)', fontFamily: 'var(--font-body)' }}>Available</div>
+                  <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--t-h3)', lineHeight: 1, marginTop: 4, color: 'var(--ink)' }}>
+                    {activePhase.available_count} <small style={{ fontSize: 12, color: 'var(--n-500)' }}>plots</small>
+                  </div>
                 </div>
-                <div className="bg-neutral-50 rounded-lg p-3">
-                  <p className="text-xs text-neutral-400 mb-1">Starting from</p>
-                  <p className="text-sm font-medium text-neutral-900">
-                    {activePhase.starting_price
-                      ? formatPrice(activePhase.starting_price)
-                      : '—'}
-                  </p>
+                <div style={{ background: 'var(--n-50)', borderRadius: 8, padding: 13 }}>
+                  <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--n-500)', fontFamily: 'var(--font-body)' }}>Starting price</div>
+                  <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--t-h3)', lineHeight: 1, marginTop: 4, color: 'var(--ink)' }}>
+                    {activePhase.starting_price ? formatPrice(activePhase.starting_price) : '—'}
+                  </div>
                 </div>
               </div>
             )}
@@ -135,25 +153,28 @@ export default function BottomSheet({
             {/* Landmarks */}
             {data && data.landmarks.length > 0 && (
               <div>
-                <p className="text-xs text-neutral-400 tracking-wider uppercase mb-2">
+                <div style={{ fontSize: 11, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--n-500)', fontFamily: 'var(--font-body)', marginBottom: 8 }}>
                   Nearby landmarks
-                </p>
-                <div className="flex flex-wrap gap-2">
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   {data.landmarks.map((lm) => {
                     const isActive = activeLandmark?.id === lm.id
                     return (
                       <button
                         key={lm.id}
                         onClick={() => onLandmarkSelect(isActive ? null : lm)}
-                        className={`text-xs px-3 py-1.5 rounded-full border transition-colors flex items-center gap-1.5 ${
-                          isActive
-                            ? 'bg-blue-600 text-white border-blue-600'
-                            : 'text-neutral-600 border-neutral-200 hover:border-blue-300'
-                        }`}
+                        style={{
+                          fontFamily: 'var(--font-body)',
+                          fontSize: 12,
+                          fontWeight: 500,
+                          padding: '6px 12px',
+                          borderRadius: 999,
+                          border: `1px solid ${isActive ? 'var(--forest-green)' : 'var(--n-300)'}`,
+                          background: isActive ? 'var(--forest-green)' : 'var(--surface)',
+                          color: isActive ? '#fff' : 'var(--n-600)',
+                          cursor: 'pointer',
+                        }}
                       >
-                        <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                        </svg>
                         {lm.name}
                       </button>
                     )
@@ -167,12 +188,26 @@ export default function BottomSheet({
 
       {/* CTA */}
       {!loading && (
-        <div className="px-5 py-4 border-t border-neutral-100">
+        <div style={{ padding: '16px 21px', borderTop: '1px solid var(--n-100)', flexShrink: 0 }}>
           <Link
             href={`/project/${project.slug}`}
-            className="block w-full text-center bg-neutral-900 text-white text-sm py-3 rounded-lg hover:bg-neutral-700 transition-colors"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '100%',
+              padding: '13px 24px',
+              background: 'var(--forest-deep)',
+              color: '#fff',
+              border: 'none',
+              borderRadius: 4,
+              fontFamily: 'var(--font-body)',
+              fontWeight: 500,
+              fontSize: 14,
+              textDecoration: 'none',
+            }}
           >
-            View site plan
+            View site plan ›
           </Link>
         </div>
       )}

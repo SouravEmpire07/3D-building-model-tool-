@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import Image from 'next/image'
 import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { createBrowserClient } from '@/lib/supabase/client'
@@ -45,15 +46,15 @@ interface Props {
   projects: MapProject[]
 }
 
-const MAPTILER_KEY = process.env.NEXT_PUBLIC_MAPTILER_KEY
+// Strip BOM character if accidentally included in env var
+const MAPTILER_KEY = (process.env.NEXT_PUBLIC_MAPTILER_KEY ?? '').replace(/^﻿/, '')
 
-// Default center: Bangalore
 const DEFAULT_CENTER: [number, number] = [77.5946, 12.9716]
 const DEFAULT_ZOOM = 10
 
 export default function MaplibreMap({ projects }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
-  const markersRef = useRef<maplibregl.Marker[]>([])
+  const markersRef = useRef<Array<{ marker: maplibregl.Marker; el: HTMLElement }>>([])
   const [mapInstance, setMapInstance] = useState<maplibregl.Map | null>(null)
 
   const [selectedProject, setSelectedProject] = useState<MapProject | null>(null)
@@ -61,7 +62,9 @@ export default function MaplibreMap({ projects }: Props) {
   const [isPanelLoading, setIsPanelLoading] = useState(false)
   const [activeLandmark, setActiveLandmark] = useState<Landmark | null>(null)
 
-  // Initialise map once
+  const totalProjects = projects.filter((p) => p.available_count > 0).length
+  const totalAvailable = projects.reduce((s, p) => s + p.available_count, 0)
+
   useEffect(() => {
     if (!containerRef.current) return
 
@@ -73,7 +76,6 @@ export default function MaplibreMap({ projects }: Props) {
     })
 
     map.addControl(new maplibregl.NavigationControl(), 'top-right')
-
     map.on('load', () => setMapInstance(map))
 
     return () => {
@@ -82,11 +84,10 @@ export default function MaplibreMap({ projects }: Props) {
     }
   }, [])
 
-  // Render project pins once the map is loaded
   useEffect(() => {
     if (!mapInstance) return
 
-    markersRef.current.forEach((m) => m.remove())
+    markersRef.current.forEach(({ marker }) => marker.remove())
     markersRef.current = []
 
     const validProjects = projects.filter(
@@ -94,7 +95,6 @@ export default function MaplibreMap({ projects }: Props) {
         p.latitude !== null && p.longitude !== null
     )
 
-    // Fit map to show all pins
     if (validProjects.length > 0) {
       if (validProjects.length === 1) {
         mapInstance.flyTo({ center: [validProjects[0].longitude, validProjects[0].latitude], zoom: 12 })
@@ -107,17 +107,22 @@ export default function MaplibreMap({ projects }: Props) {
 
     validProjects.forEach((project) => {
       const el = createProjectPinElement(project)
-      el.addEventListener('click', () => handlePinClick(project))
+      el.addEventListener('click', () => handlePinClick(project, el))
 
       const marker = new maplibregl.Marker({ element: el })
         .setLngLat([project.longitude, project.latitude])
         .addTo(mapInstance)
 
-      markersRef.current.push(marker)
+      markersRef.current.push({ marker, el })
     })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapInstance, projects])
 
-  async function handlePinClick(project: MapProject) {
+  async function handlePinClick(project: MapProject, clickedEl: HTMLElement) {
+    // Toggle active class on pins
+    markersRef.current.forEach(({ el }) => el.classList.remove('active'))
+    clickedEl.classList.add('active')
+
     setSelectedProject(project)
     setIsPanelLoading(true)
     setPanelData(null)
@@ -128,10 +133,7 @@ export default function MaplibreMap({ projects }: Props) {
     const [phasesRes, landmarksRes] = await Promise.all([
       supabase
         .from('phases')
-        .select(`
-          id, name, display_order, site_plan_image_url,
-          plots(status, total_price)
-        `)
+        .select(`id, name, display_order, site_plan_image_url, plots(status, total_price)`)
         .eq('project_id', project.id)
         .order('display_order'),
       supabase
@@ -154,14 +156,12 @@ export default function MaplibreMap({ projects }: Props) {
       }
     })
 
-    setPanelData({
-      phases,
-      landmarks: (landmarksRes.data ?? []) as Landmark[],
-    })
+    setPanelData({ phases, landmarks: (landmarksRes.data ?? []) as Landmark[] })
     setIsPanelLoading(false)
   }
 
   function handleClose() {
+    markersRef.current.forEach(({ el }) => el.classList.remove('active'))
     setSelectedProject(null)
     setPanelData(null)
     setActiveLandmark(null)
@@ -181,36 +181,104 @@ export default function MaplibreMap({ projects }: Props) {
     : null
 
   return (
-    <div className="relative w-full h-full">
-      <div ref={containerRef} className="w-full h-full" />
+    <div className="flex flex-col h-full">
+      {/* Topbar — 68px */}
+      <div
+        style={{
+          height: 68,
+          flexShrink: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '0 34px',
+          background: 'var(--paper)',
+          borderBottom: '1px solid var(--n-100)',
+          zIndex: 40,
+        }}
+      >
+        {/* Left: logo */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <Image src="/logo-ink.png" alt="NAVA" height={30} width={75} style={{ height: 30, width: 'auto' }} />
+          <span style={{
+            fontFamily: 'var(--font-body)',
+            fontSize: 10,
+            letterSpacing: '0.22em',
+            textTransform: 'uppercase',
+            color: 'var(--n-500)',
+            borderLeft: '1px solid var(--n-300)',
+            paddingLeft: 10,
+          }}>
+            by XSquared
+          </span>
+        </div>
 
-      <LandmarkRoute map={mapInstance} from={routeFrom} to={routeTo} />
-
-      {/* Desktop side panel */}
-      <div className="hidden md:block absolute inset-0 pointer-events-none">
-        <div className="pointer-events-auto h-full">
-          <SidePanel
-            project={selectedProject}
-            data={panelData}
-            loading={isPanelLoading}
-            activeLandmark={activeLandmark}
-            onClose={handleClose}
-            onLandmarkSelect={handleLandmarkSelect}
-          />
+        {/* Right: counts + callback button */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 21 }}>
+          <span style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--n-500)' }}>
+            <strong style={{ fontFamily: 'var(--font-display)', color: 'var(--ink)', fontSize: 23, fontWeight: 700 }}>
+              {totalProjects}
+            </strong>
+            {' '}projects ·{' '}
+            <strong style={{ fontFamily: 'var(--font-display)', color: 'var(--ink)', fontSize: 23, fontWeight: 700 }}>
+              {totalAvailable}
+            </strong>
+            {' '}plots available
+          </span>
+          <button
+            onClick={() => window.dispatchEvent(new CustomEvent('open-entry-popup'))}
+            style={{
+              background: 'var(--indian-red)',
+              color: '#fff',
+              fontFamily: 'var(--font-body)',
+              fontWeight: 500,
+              fontSize: 14,
+              padding: '11px 24px',
+              border: 'none',
+              borderRadius: 4,
+              cursor: 'pointer',
+              transition: 'background .18s',
+              whiteSpace: 'nowrap',
+            }}
+            onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--indian-700)' }}
+            onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--indian-red)' }}
+          >
+            Request callback
+          </button>
         </div>
       </div>
 
-      {/* Mobile bottom sheet */}
-      <div className="md:hidden absolute inset-0 pointer-events-none">
-        <div className="pointer-events-auto h-full relative">
-          <BottomSheet
-            project={selectedProject}
-            data={panelData}
-            loading={isPanelLoading}
-            activeLandmark={activeLandmark}
-            onClose={handleClose}
-            onLandmarkSelect={handleLandmarkSelect}
-          />
+      {/* Map area */}
+      <div className="flex-1 relative overflow-hidden">
+        <div ref={containerRef} className="w-full h-full" />
+
+        <LandmarkRoute map={mapInstance} from={routeFrom} to={routeTo} />
+
+        {/* Desktop side panel */}
+        <div className="hidden md:block absolute inset-0 pointer-events-none">
+          <div className="pointer-events-auto h-full">
+            <SidePanel
+              project={selectedProject}
+              data={panelData}
+              loading={isPanelLoading}
+              activeLandmark={activeLandmark}
+              onClose={handleClose}
+              onLandmarkSelect={handleLandmarkSelect}
+            />
+          </div>
+        </div>
+
+        {/* Mobile bottom sheet */}
+        <div className="md:hidden absolute inset-0 pointer-events-none">
+          <div className="pointer-events-auto h-full relative">
+            <BottomSheet
+              project={selectedProject}
+              data={panelData}
+              loading={isPanelLoading}
+              activeLandmark={activeLandmark}
+              onClose={handleClose}
+              onLandmarkSelect={handleLandmarkSelect}
+            />
+          </div>
         </div>
       </div>
     </div>

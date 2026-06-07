@@ -1,42 +1,139 @@
 @import "tailwindcss";
 
+/* ============================================================
+   NAVA × XSQUARED — PDIM XPLORE
+   Brand design tokens (sourced from docs/Design/pdim-xplore/project/assets/nava.css)
+   ============================================================ */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-  --color-whatsapp: #25d366;
+  /* ---- Brand core ---- */
+  --brick-grey:   #B5B1A7;
+  --indian-red:   #9F2E19;
+  --pickle-red:   #891311;
+  --forest-green: #35898D;
+
+  /* ---- Brand shades ---- */
+  --forest-deep:  #235E62;
+  --forest-700:   #1B4A4D;
+  --forest-300:   #8FBEC0;
+  --indian-700:   #7C2413;
+  --indian-300:   #D69B8C;
+  --pickle-900:   #5C0D0C;
+
+  /* ---- Neutral system (warm, tied to Brick Grey) ---- */
+  --ink:     #16130F;
+  --paper:   #F6F3ED;
+  --surface: #FFFFFF;
+  --n-50:    #F1EDE6;
+  --n-100:   #E6E1D8;
+  --n-200:   #D5CFC4;
+  --n-300:   #BBB5A8;
+  --n-400:   #948D7F;
+  --n-500:   #6F685B;
+  --n-600:   #524C42;
+  --n-700:   #36322B;
+
+  /* ---- Plot status (brand-mapped) ---- */
+  --status-available: var(--forest-green);
+  --status-booked:    var(--indian-red);
+  --status-blocked:   var(--n-400);
+
+  /* ---- Spectrum gradient (approved brand asset) ---- */
+  --spectrum: linear-gradient(90deg,
+    var(--brick-grey) 0%,
+    var(--indian-red) 38%,
+    var(--pickle-red) 66%,
+    var(--forest-green) 100%);
+
+  /* ---- Typography ---- */
+  --font-display: var(--font-display-loaded, 'Barlow Semi Condensed', 'DIN', sans-serif);
+  --font-body:    var(--font-body-loaded, 'Poppins', system-ui, sans-serif);
+
+  /* Golden-ratio modular scale (φ≈1.618), base 18 */
+  --t-caption: 12px;
+  --t-small:   14px;
+  --t-body:    18px;
+  --t-h3:      23px;
+  --t-h2:      29px;
+  --t-h1:      47px;
+  --t-d2:      76px;
+  --t-d1:      clamp(72px, 9vw, 123px);
+
+  /* ---- Golden-ratio spacing ---- */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 13px;
+  --s-4: 21px;
+  --s-5: 34px;
+  --s-6: 55px;
+  --s-7: 89px;
+  --s-8: 144px;
+
+  /* ---- Elevation ---- */
+  --radius:    4px;
+  --radius-lg: 8px;
+  --shadow-sm: 0 1px 2px rgba(22,19,15,.06), 0 1px 3px rgba(22,19,15,.08);
+  --shadow-md: 0 4px 12px rgba(22,19,15,.08), 0 2px 4px rgba(22,19,15,.06);
+  --shadow-lg: 0 18px 48px rgba(22,19,15,.16), 0 6px 16px rgba(22,19,15,.10);
+  --ring:      0 0 0 3px color-mix(in srgb, var(--forest-green) 30%, transparent);
+
+  /* ---- WhatsApp (preserved) ---- */
+  --color-whatsapp:       #25d366;
   --color-whatsapp-hover: #1da851;
 }
 
-.whatsapp-btn {
-  background-color: var(--color-whatsapp);
+* { box-sizing: border-box; }
+html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  font-weight: 300;
+  font-size: var(--t-body);
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--paper);
 }
-.whatsapp-btn:hover {
-  background-color: var(--color-whatsapp-hover);
+
+/* Spectrum bar utility */
+.spectrum-bar {
+  height: 6px;
+  background: var(--spectrum);
+  border-radius: 999px;
 }
+
+/* WhatsApp button */
+.whatsapp-btn { background-color: var(--color-whatsapp); }
+.whatsapp-btn:hover { background-color: var(--color-whatsapp-hover); }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  /* Brand colors as Tailwind utilities */
+  --color-forest:       var(--forest-green);
+  --color-forest-deep:  var(--forest-deep);
+  --color-forest-700:   var(--forest-700);
+  --color-forest-300:   var(--forest-300);
+  --color-indian:       var(--indian-red);
+  --color-indian-700:   var(--indian-700);
+  --color-pickle:       var(--pickle-red);
+  --color-brick:        var(--brick-grey);
+  --color-ink:          var(--ink);
+  --color-paper:        var(--paper);
+  --color-surface:      var(--surface);
+  --color-n-50:         var(--n-50);
+  --color-n-100:        var(--n-100);
+  --color-n-200:        var(--n-200);
+  --color-n-300:        var(--n-300);
+  --color-n-400:        var(--n-400);
+  --color-n-500:        var(--n-500);
+  --color-n-600:        var(--n-600);
+  --color-n-700:        var(--n-700);
+
+  /* Font families */
+  --font-display: var(--font-display);
+  --font-body:    var(--font-body);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
+/* ─── Leaflet polygon editor (admin only — do not touch) ─── */
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-}
-
-/* ─── Leaflet polygon editor ─────────────────────────────────────────────── */
-
-/* Permanent plot identifier tooltip */
 .leaflet-tooltip.plot-label {
   background: transparent;
   border: none;
@@ -57,11 +154,10 @@ body {
   display: none;
 }
 
-/* Vertex drag handle */
 .vertex-handle {
   width: 12px !important;
   height: 12px !important;
-  background: #3b82f6 !important;
+  background: var(--forest-green) !important;
   border: 2px solid #ffffff !important;
   border-radius: 50% !important;
   cursor: grab !important;
@@ -72,10 +168,9 @@ body {
 .vertex-handle:active,
 .leaflet-dragging .vertex-handle {
   cursor: grabbing !important;
-  background: #1d4ed8 !important;
+  background: var(--forest-deep) !important;
 }
 
-/* Remove default Leaflet marker image (we use divIcon everywhere) */
 .vertex-handle img {
   display: none !important;
 }

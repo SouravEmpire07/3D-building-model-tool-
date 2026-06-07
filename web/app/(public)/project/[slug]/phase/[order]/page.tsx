@@ -1,5 +1,6 @@
 import { createServerClient } from '@/lib/supabase/server'
 import { notFound } from 'next/navigation'
+import Image from 'next/image'
 import Link from 'next/link'
 import type { SitePlanPlot } from '@/components/site-plan/PlotPolygon'
 import type { PixelCoord } from '@/lib/leaflet-coords'
@@ -19,7 +20,6 @@ export default async function SitePlanPage({ params }: { params: Promise<Params>
 
   const supabase = await createServerClient()
 
-  // Fetch project
   const { data: project } = await supabase
     .from('projects')
     .select('id, name, slug, brochure_url')
@@ -29,14 +29,12 @@ export default async function SitePlanPage({ params }: { params: Promise<Params>
 
   if (!project) notFound()
 
-  // Fetch all phases for tab navigation
   const { data: allPhases } = await supabase
     .from('phases')
     .select('id, name, display_order')
     .eq('project_id', project.id)
     .order('display_order', { ascending: true })
 
-  // Fetch current phase with plots
   const { data: phase } = await supabase
     .from('phases')
     .select(
@@ -51,7 +49,7 @@ export default async function SitePlanPage({ params }: { params: Promise<Params>
 
   if (!phase.site_plan_image_url || !phase.site_plan_width || !phase.site_plan_height) {
     return (
-      <div className="min-h-screen flex items-center justify-center text-neutral-500 text-sm">
+      <div className="min-h-screen flex items-center justify-center" style={{ color: 'var(--n-500)', fontFamily: 'var(--font-body)', fontSize: 14 }}>
         Site plan not yet available for this phase.
       </div>
     )
@@ -87,29 +85,34 @@ export default async function SitePlanPage({ params }: { params: Promise<Params>
   const phases = allPhases ?? []
 
   return (
-    <div className="flex flex-col" style={{ height: 'calc(100vh - 60px)' }}>
+    <div className="flex flex-col h-screen">
       {/* Header */}
-      <div className="flex-shrink-0 bg-white border-b border-neutral-200">
-        <div className="flex items-center justify-between px-4 md:px-6 py-3">
-          {/* Breadcrumb */}
-          <div className="flex items-center gap-2 text-sm">
-            <Link href="/" className="text-neutral-400 hover:text-neutral-700 transition-colors">
-              Home
+      <div style={{ flexShrink: 0, background: 'var(--surface)', borderBottom: '1px solid var(--n-100)' }}>
+        {/* Row 1: logo + breadcrumb + actions */}
+        <div style={{ height: 56, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 24px' }}>
+          {/* Left: logo + breadcrumb */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
+            <Link href="/#map">
+              <Image src="/logo-ink.png" alt="NAVA" height={24} width={60} style={{ height: 24, width: 'auto', display: 'block' }} />
             </Link>
-            <span className="text-neutral-300">/</span>
-            <span className="text-neutral-700 font-medium">{project.name}</span>
+            <nav style={{ display: 'flex', alignItems: 'center', gap: 9, fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--n-500)', borderLeft: '1px solid var(--n-200)', paddingLeft: 18 }}>
+              <Link href="/#map" style={{ color: 'var(--n-500)', textDecoration: 'none' }}>Map</Link>
+              <span>›</span>
+              <span style={{ color: 'var(--ink)', fontWeight: 500 }}>{project.name}</span>
+            </nav>
           </div>
 
-          {/* Actions */}
-          <div className="flex items-center gap-3">
+          {/* Right: brochure + book visit */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 13 }}>
             {phase.brochure_url && (
               <a
                 href={phase.brochure_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hidden md:inline-flex items-center gap-1.5 text-xs text-neutral-500 hover:text-neutral-800 border border-neutral-200 rounded-lg px-3 py-1.5 transition-colors"
+                style={{ display: 'none', alignItems: 'center', gap: 6, fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--n-500)', border: '1px solid var(--n-200)', borderRadius: 4, padding: '6px 12px', textDecoration: 'none' }}
+                className="md:flex"
               >
-                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                 </svg>
                 Brochure
@@ -120,7 +123,20 @@ export default async function SitePlanPage({ params }: { params: Promise<Params>
               phaseId={phase.id}
               plotId={null}
               trigger={
-                <button className="px-3 py-1.5 bg-neutral-900 text-white text-xs font-medium rounded-lg hover:bg-neutral-700 transition-colors">
+                <button
+                  style={{
+                    background: 'var(--forest-deep)',
+                    color: '#fff',
+                    border: 'none',
+                    borderRadius: 4,
+                    fontFamily: 'var(--font-body)',
+                    fontWeight: 500,
+                    fontSize: 13,
+                    padding: '8px 16px',
+                    cursor: 'pointer',
+                    transition: 'background .18s',
+                  }}
+                >
                   Book Visit
                 </button>
               }
@@ -128,32 +144,44 @@ export default async function SitePlanPage({ params }: { params: Promise<Params>
           </div>
         </div>
 
-        {/* Phase tabs + stats */}
-        <div className="flex items-center justify-between px-4 md:px-6 pb-0">
-          <div className="flex gap-1 overflow-x-auto">
-            {phases.map((ph) => (
-              <Link
-                key={ph.id}
-                href={`/project/${slug}/phase/${ph.display_order}`}
-                className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
-                  ph.display_order === displayOrder
-                    ? 'border-neutral-900 text-neutral-900'
-                    : 'border-transparent text-neutral-400 hover:text-neutral-700'
-                }`}
-              >
-                {ph.name}
-              </Link>
-            ))}
+        {/* Row 2: phase tabs + available count */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 24px 8px' }}>
+          <div style={{ display: 'flex', gap: 6 }}>
+            {phases.map((ph) => {
+              const isActive = ph.display_order === displayOrder
+              return (
+                <Link
+                  key={ph.id}
+                  href={`/project/${slug}/phase/${ph.display_order}`}
+                  style={{
+                    fontFamily: 'var(--font-body)',
+                    fontWeight: 500,
+                    fontSize: 13,
+                    padding: '6px 13px',
+                    borderRadius: 999,
+                    border: 'none',
+                    background: isActive ? 'var(--forest-green)' : 'transparent',
+                    color: isActive ? '#fff' : 'var(--n-500)',
+                    textDecoration: 'none',
+                    transition: 'all .15s',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {ph.name}
+                </Link>
+              )
+            })}
           </div>
 
-          <div className="flex items-center gap-1.5 pb-1 text-xs text-neutral-500 shrink-0">
-            <span className="inline-block w-2 h-2 rounded-full bg-green-500" />
-            <span>{available} available</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--n-600)', flexShrink: 0 }}>
+            <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--forest-green)', display: 'inline-block' }} />
+            <strong style={{ fontFamily: 'var(--font-display)', fontSize: 18, color: 'var(--ink)', fontWeight: 700 }}>{available}</strong>
+            <span>available</span>
           </div>
         </div>
       </div>
 
-      {/* Viewer fills remaining height */}
+      {/* Site plan viewer */}
       <div className="flex-1 min-h-0">
         <SitePlanWrapper
           phaseId={phase.id}

@@ -147,18 +147,18 @@ export default function SitePlanViewer({
         <div ref={containerRef} className="w-full h-full" />
 
         {/* Status legend */}
-        <div className="absolute bottom-4 right-4 bg-white/90 backdrop-blur-sm rounded-lg shadow-md px-3 py-2.5 text-xs space-y-1.5 z-[1000] pointer-events-none">
+        <div className="absolute bottom-4 right-4 backdrop-blur-sm rounded-lg px-3 py-2.5 text-xs space-y-1.5 z-[1000] pointer-events-none" style={{ background: 'color-mix(in srgb, var(--surface) 90%, transparent)', boxShadow: 'var(--shadow-md)' }}>
           {[
-            { label: 'Available', color: '#22c55e' },
-            { label: 'Booked', color: '#ef4444' },
-            { label: 'Blocked', color: '#9ca3af' },
+            { label: 'Available', color: '#35898D' },
+            { label: 'Booked',    color: '#9F2E19' },
+            { label: 'Blocked',   color: '#948D7F' },
           ].map(({ label, color }) => (
             <div key={label} className="flex items-center gap-2">
               <span
                 className="w-3 h-3 rounded-sm inline-block flex-shrink-0"
                 style={{ backgroundColor: color }}
               />
-              <span className="text-neutral-600">{label}</span>
+              <span style={{ color: 'var(--n-600)' }}>{label}</span>
             </div>
           ))}
         </div>
@@ -178,7 +178,7 @@ export default function SitePlanViewer({
       </div>
 
       <style>{`
-        .leaflet-container { background: #f5f5f0; cursor: default; }
+        .leaflet-container { background: var(--paper); cursor: default; }
         .plot-tooltip {
           background: rgba(0,0,0,0.75);
           border: none;

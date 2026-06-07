@@ -5,9 +5,9 @@ import type L from 'leaflet'
 import { toLeafletCoords, type PixelCoord } from '@/lib/leaflet-coords'
 
 export const STATUS_COLORS: Record<string, string> = {
-  available: '#22c55e',
-  booked: '#ef4444',
-  blocked: '#9ca3af',
+  available: '#35898D',
+  booked:    '#9F2E19',
+  blocked:   '#948D7F',
 }
 
 export interface SitePlanPlot {

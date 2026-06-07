@@ -57,55 +57,84 @@ export default function FilterBar({
   if (sizes.length === 0 && facings.length === 0) return null
 
   return (
-    <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 bg-white border-b border-neutral-200 min-h-[44px]">
-      <span className="text-[10px] font-semibold text-neutral-400 uppercase tracking-widest shrink-0">
+    <div
+      className="flex flex-wrap items-center gap-2 px-4 py-2.5 min-h-[44px]"
+      style={{ background: 'var(--paper)', borderBottom: '1px solid var(--n-100)' }}
+    >
+      <span
+        className="shrink-0"
+        style={{ fontSize: 11, fontFamily: 'var(--font-body)', fontWeight: 500, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--n-500)' }}
+      >
         Filter
       </span>
 
       {sizes.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
-          {sizes.map((size) => (
-            <button
-              key={size}
-              onClick={() => toggleSize(size)}
-              className={`px-2.5 py-1 text-xs rounded-full border transition-colors ${
-                selectedSizes.includes(size)
-                  ? 'bg-neutral-900 text-white border-neutral-900'
-                  : 'bg-white text-neutral-600 border-neutral-300 hover:border-neutral-500'
-              }`}
-            >
-              {size} ft
-            </button>
-          ))}
+          {sizes.map((size) => {
+            const active = selectedSizes.includes(size)
+            return (
+              <button
+                key={size}
+                onClick={() => toggleSize(size)}
+                style={{
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 13,
+                  fontWeight: 500,
+                  padding: '6px 13px',
+                  borderRadius: 999,
+                  border: `1px solid ${active ? 'var(--forest-green)' : 'var(--n-300)'}`,
+                  background: active ? 'var(--forest-green)' : 'var(--surface)',
+                  color: active ? '#fff' : 'var(--n-600)',
+                  cursor: 'pointer',
+                  transition: 'all .15s',
+                }}
+              >
+                {size} ft
+              </button>
+            )
+          })}
         </div>
       )}
 
       {sizes.length > 0 && facings.length > 0 && (
-        <span className="text-neutral-300 select-none">|</span>
+        <span style={{ color: 'var(--n-300)', userSelect: 'none' }}>|</span>
       )}
 
       {facings.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
-          {facings.map((facing) => (
-            <button
-              key={facing}
-              onClick={() => toggleFacing(facing)}
-              className={`px-2.5 py-1 text-xs rounded-full border transition-colors ${
-                selectedFacings.includes(facing)
-                  ? 'bg-neutral-900 text-white border-neutral-900'
-                  : 'bg-white text-neutral-600 border-neutral-300 hover:border-neutral-500'
-              }`}
-            >
-              {facing}
-            </button>
-          ))}
+          {facings.map((facing) => {
+            const active = selectedFacings.includes(facing)
+            return (
+              <button
+                key={facing}
+                onClick={() => toggleFacing(facing)}
+                style={{
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 13,
+                  fontWeight: 500,
+                  padding: '6px 13px',
+                  borderRadius: 999,
+                  border: `1px solid ${active ? 'var(--forest-green)' : 'var(--n-300)'}`,
+                  background: active ? 'var(--forest-green)' : 'var(--surface)',
+                  color: active ? '#fff' : 'var(--n-600)',
+                  cursor: 'pointer',
+                  transition: 'all .15s',
+                }}
+              >
+                {facing}
+              </button>
+            )
+          })}
         </div>
       )}
 
       {hasFilters && (
         <button
           onClick={() => { onSizeChange([]); onFacingChange([]) }}
-          className="ml-auto text-xs text-neutral-400 hover:text-neutral-700 underline transition-colors shrink-0"
+          className="ml-auto shrink-0"
+          style={{ fontSize: 12, color: 'var(--n-500)', background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline', transition: 'color .15s' }}
+          onMouseEnter={(e) => { (e.target as HTMLElement).style.color = 'var(--ink)' }}
+          onMouseLeave={(e) => { (e.target as HTMLElement).style.color = 'var(--n-500)' }}
         >
           Clear all
         </button>

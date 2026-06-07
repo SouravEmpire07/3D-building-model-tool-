@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { gsap } from 'gsap'
+import Image from 'next/image'
 import Link from 'next/link'
 import type { MapProject, PanelData, Landmark } from './MaplibreMap'
 
@@ -20,6 +21,16 @@ function formatPrice(price: number) {
   return `₹${price.toLocaleString('en-IN')}`
 }
 
+const Skeleton = ({ h = 74 }: { h?: number }) => (
+  <div style={{
+    height: h,
+    borderRadius: 8,
+    background: 'linear-gradient(90deg, var(--n-50), var(--n-100), var(--n-50))',
+    backgroundSize: '200% 100%',
+    animation: 'shimmer 1.3s infinite',
+  }} />
+)
+
 export default function SidePanel({
   project,
   data,
@@ -37,15 +48,13 @@ export default function SidePanel({
       gsap.fromTo(
         panelRef.current,
         { x: '100%', opacity: 0 },
-        { x: 0, opacity: 1, duration: 0.35, ease: 'power2.out' }
+        { x: 0, opacity: 1, duration: 0.32, ease: 'power2.out' }
       )
     }
   }, [project])
 
   useEffect(() => {
-    if (data?.phases?.[0]) {
-      setActivePhaseId(data.phases[0].id)
-    }
+    if (data?.phases?.[0]) setActivePhaseId(data.phases[0].id)
   }, [data])
 
   if (!project) return null
@@ -53,125 +62,235 @@ export default function SidePanel({
   const activePhase = data?.phases.find((ph) => ph.id === activePhaseId) ?? data?.phases[0]
 
   return (
-    <div
-      ref={panelRef}
-      className="absolute right-0 top-0 bottom-0 w-80 bg-white shadow-2xl flex flex-col overflow-hidden z-30"
-      style={{ transform: 'translateX(100%)' }}
-    >
-      {/* Header */}
-      <div className="flex items-start justify-between p-5 border-b border-neutral-100">
-        <div>
-          <p className="text-xs text-neutral-400 tracking-wider uppercase mb-1">Project</p>
-          <h2 className="text-lg font-medium text-neutral-900 leading-tight">{project.name}</h2>
+    <>
+      <style>{`@keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }`}</style>
+      <div
+        ref={panelRef}
+        style={{
+          position: 'absolute',
+          right: 0,
+          top: 0,
+          bottom: 0,
+          width: 416,
+          maxWidth: '92vw',
+          background: 'var(--surface)',
+          boxShadow: 'var(--shadow-lg)',
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+          zIndex: 30,
+          transform: 'translateX(100%)',
+        }}
+      >
+        {/* Hero image */}
+        <div style={{ position: 'relative', aspectRatio: '1.618', flexShrink: 0, background: 'var(--n-100)' }}>
+          {project.thumbnail_url ? (
+            <Image
+              src={project.thumbnail_url}
+              alt={project.name}
+              fill
+              style={{ objectFit: 'cover' }}
+              unoptimized
+            />
+          ) : (
+            <div style={{ width: '100%', height: '100%', background: 'var(--n-100)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <span style={{ fontFamily: 'var(--font-display)', fontSize: 11, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--n-500)' }}>
+                {project.name}
+              </span>
+            </div>
+          )}
+          <button
+            onClick={onClose}
+            aria-label="Close"
+            style={{
+              position: 'absolute', top: 14, right: 14,
+              width: 38, height: 38, borderRadius: '50%', border: 'none',
+              background: 'color-mix(in srgb, var(--paper) 88%, transparent)',
+              cursor: 'pointer', fontSize: 18, color: 'var(--ink)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+            }}
+          >
+            ✕
+          </button>
         </div>
-        <button
-          onClick={onClose}
-          className="p-1.5 rounded-full text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition-colors"
-          aria-label="Close"
-        >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
 
-      <div className="flex-1 overflow-y-auto">
-        {loading ? (
-          <div className="p-5 space-y-4">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="h-4 bg-neutral-100 rounded animate-pulse" />
-            ))}
+        {/* Scrollable body */}
+        <div style={{ flex: 1, overflowY: 'auto' }}>
+          {/* Project lockup */}
+          <div style={{ padding: '21px 34px 0' }}>
+            <div style={{
+              fontFamily: 'var(--font-body)',
+              fontSize: 11,
+              letterSpacing: '0.22em',
+              textTransform: 'uppercase',
+              color: 'var(--indian-red)',
+              fontWeight: 700,
+            }}>
+              By Nava
+            </div>
+            <h2 style={{
+              fontFamily: 'var(--font-display)',
+              fontWeight: 700,
+              fontSize: 'var(--t-h1)',
+              lineHeight: 0.96,
+              textTransform: 'uppercase',
+              margin: '4px 0 8px',
+              color: 'var(--ink)',
+            }}>
+              {project.name}
+            </h2>
           </div>
-        ) : (
-          <>
-            {/* Phase tabs */}
-            {data && data.phases.length > 0 && (
-              <div className="px-5 pt-4">
-                <p className="text-xs text-neutral-400 tracking-wider uppercase mb-2">Phase</p>
-                <div className="flex gap-2 flex-wrap">
-                  {data.phases.map((phase) => (
-                    <button
-                      key={phase.id}
-                      onClick={() => setActivePhaseId(phase.id)}
-                      className={`text-xs px-3 py-1.5 rounded-full border transition-colors ${
-                        activePhaseId === phase.id
-                          ? 'bg-neutral-900 text-white border-neutral-900'
-                          : 'text-neutral-600 border-neutral-200 hover:border-neutral-400'
-                      }`}
-                    >
-                      {phase.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
 
-            {/* Stats */}
-            {activePhase && (
-              <div className="px-5 pt-4 grid grid-cols-2 gap-3">
-                <div className="bg-neutral-50 rounded-lg p-3">
-                  <p className="text-xs text-neutral-400 mb-1">Available</p>
-                  <p className="text-xl font-medium text-neutral-900">
-                    {activePhase.available_count}
-                    <span className="text-xs text-neutral-400 ml-1">plots</span>
-                  </p>
-                </div>
-                <div className="bg-neutral-50 rounded-lg p-3">
-                  <p className="text-xs text-neutral-400 mb-1">Starting from</p>
-                  <p className="text-sm font-medium text-neutral-900">
-                    {activePhase.starting_price
-                      ? formatPrice(activePhase.starting_price)
-                      : '—'}
-                  </p>
-                </div>
+          {loading ? (
+            <div style={{ padding: '21px 34px', display: 'flex', flexDirection: 'column', gap: 13 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 13 }}>
+                <Skeleton /><Skeleton />
               </div>
-            )}
-
-            {/* Landmarks */}
-            {data && data.landmarks.length > 0 && (
-              <div className="px-5 pt-5">
-                <p className="text-xs text-neutral-400 tracking-wider uppercase mb-2">
-                  Nearby landmarks
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {data.landmarks.map((lm) => {
-                    const isActive = activeLandmark?.id === lm.id
+              <Skeleton h={14} />
+              <div style={{ display: 'flex', gap: 8 }}>
+                <Skeleton h={34} /><Skeleton h={34} /><Skeleton h={34} />
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Phase tabs */}
+              {data && data.phases.length > 0 && (
+                <div style={{ display: 'flex', gap: 4, borderBottom: '1px solid var(--n-100)', padding: '16px 34px 0', marginTop: 8 }}>
+                  {data.phases.map((phase) => {
+                    const isActive = activePhaseId === phase.id
                     return (
                       <button
-                        key={lm.id}
-                        onClick={() => onLandmarkSelect(isActive ? null : lm)}
-                        className={`text-xs px-3 py-1.5 rounded-full border transition-colors flex items-center gap-1.5 ${
-                          isActive
-                            ? 'bg-blue-600 text-white border-blue-600'
-                            : 'text-neutral-600 border-neutral-200 hover:border-blue-300 hover:text-blue-600'
-                        }`}
+                        key={phase.id}
+                        onClick={() => setActivePhaseId(phase.id)}
+                        style={{
+                          fontFamily: 'var(--font-body)',
+                          fontWeight: 500,
+                          fontSize: 14,
+                          background: 'none',
+                          border: 'none',
+                          padding: '10px 14px',
+                          cursor: 'pointer',
+                          color: isActive ? 'var(--forest-green)' : 'var(--n-500)',
+                          borderBottom: `2px solid ${isActive ? 'var(--forest-green)' : 'transparent'}`,
+                          marginBottom: -1,
+                          transition: 'color .15s',
+                        }}
                       >
-                        <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                        </svg>
-                        {lm.name}
+                        {phase.name}
                       </button>
                     )
                   })}
                 </div>
-              </div>
-            )}
-          </>
+              )}
+
+              {/* Stats */}
+              {activePhase && (
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 13, padding: '21px 34px 0' }}>
+                  <div style={{ background: 'var(--n-50)', borderRadius: 8, padding: 13 }}>
+                    <div style={{ fontSize: 11, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--n-500)', fontFamily: 'var(--font-body)' }}>Available</div>
+                    <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--t-h2)', lineHeight: 1, marginTop: 6, color: 'var(--ink)' }}>
+                      {activePhase.available_count}{' '}
+                      <small style={{ fontSize: 14, fontWeight: 500, color: 'var(--n-500)' }}>plots</small>
+                    </div>
+                  </div>
+                  <div style={{ background: 'var(--n-50)', borderRadius: 8, padding: 13 }}>
+                    <div style={{ fontSize: 11, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--n-500)', fontFamily: 'var(--font-body)' }}>Starting price</div>
+                    <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--t-h2)', lineHeight: 1, marginTop: 6, color: 'var(--ink)' }}>
+                      {activePhase.starting_price ? formatPrice(activePhase.starting_price) : '—'}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Landmarks */}
+              {data && data.landmarks.length > 0 && (
+                <div style={{ padding: '21px 34px 0' }}>
+                  <div style={{ fontSize: 11, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--n-500)', fontFamily: 'var(--font-body)', marginBottom: 10 }}>
+                    Nearby landmarks · tap for route
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    {data.landmarks.map((lm) => {
+                      const isActive = activeLandmark?.id === lm.id
+                      return (
+                        <button
+                          key={lm.id}
+                          onClick={() => onLandmarkSelect(isActive ? null : lm)}
+                          style={{
+                            fontFamily: 'var(--font-body)',
+                            fontSize: 13,
+                            fontWeight: 500,
+                            padding: '7px 13px',
+                            borderRadius: 999,
+                            border: `1px solid ${isActive ? 'var(--forest-green)' : 'var(--n-300)'}`,
+                            background: isActive ? 'var(--forest-green)' : 'var(--surface)',
+                            color: isActive ? '#fff' : 'var(--n-600)',
+                            cursor: 'pointer',
+                            transition: 'all .15s',
+                          }}
+                        >
+                          {lm.name}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        {/* Footer CTA */}
+        {!loading && (
+          <div style={{
+            padding: '21px 34px',
+            borderTop: '1px solid var(--n-100)',
+            display: 'flex',
+            gap: 13,
+            flexShrink: 0,
+          }}>
+            <button
+              onClick={() => window.dispatchEvent(new CustomEvent('open-entry-popup'))}
+              style={{
+                flex: 1,
+                padding: '13px 16px',
+                background: 'transparent',
+                color: 'var(--ink)',
+                border: '1px solid var(--n-300)',
+                borderRadius: 4,
+                fontFamily: 'var(--font-body)',
+                fontWeight: 500,
+                fontSize: 14,
+                cursor: 'pointer',
+                transition: 'border-color .15s',
+              }}
+            >
+              Book visit
+            </button>
+            <Link
+              href={`/project/${project.slug}`}
+              style={{
+                flex: 1.618,
+                padding: '13px 16px',
+                background: 'var(--forest-deep)',
+                color: '#fff',
+                border: 'none',
+                borderRadius: 4,
+                fontFamily: 'var(--font-body)',
+                fontWeight: 500,
+                fontSize: 14,
+                cursor: 'pointer',
+                textDecoration: 'none',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                transition: 'background .18s',
+              }}
+            >
+              View site plan ›
+            </Link>
+          </div>
         )}
       </div>
-
-      {/* CTA */}
-      {!loading && project && (
-        <div className="p-5 border-t border-neutral-100">
-          <Link
-            href={`/project/${project.slug}`}
-            className="block w-full text-center bg-neutral-900 text-white text-sm py-3 rounded-lg hover:bg-neutral-700 transition-colors"
-          >
-            View site plan
-          </Link>
-        </div>
-      )}
-    </div>
+    </>
   )
 }

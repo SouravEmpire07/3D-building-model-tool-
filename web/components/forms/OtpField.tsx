@@ -88,7 +88,7 @@ export default function OtpField({ onVerified }: Props) {
           <button
             onClick={handleSendOtp}
             disabled={!isPhoneValid || state === 'SENDING'}
-            className="w-full py-2.5 bg-neutral-900 text-white text-sm rounded-lg hover:bg-neutral-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            style={{ width: '100%', padding: '11px 24px', background: 'var(--forest-deep)', color: '#fff', border: 'none', borderRadius: 4, fontFamily: 'var(--font-body)', fontWeight: 500, fontSize: 14, cursor: 'pointer', opacity: (!isPhoneValid || state === 'SENDING') ? 0.4 : 1, transition: 'background .18s' }}
           >
             {state === 'SENDING' ? 'Sending…' : 'Send OTP'}
           </button>
@@ -122,12 +122,15 @@ export default function OtpField({ onVerified }: Props) {
             disabled={state === 'VERIFYING'}
             placeholder="• • • • • •"
             maxLength={6}
-            className="w-full px-4 py-2.5 border border-neutral-300 rounded-lg text-center text-xl tracking-[0.5em] font-mono text-neutral-900 placeholder-neutral-300 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:border-transparent disabled:bg-neutral-50 transition-shadow"
+            className="w-full px-4 py-2.5 rounded-lg text-center text-xl tracking-[0.5em] font-mono disabled:opacity-60 transition-shadow"
+            style={{ border: '1px solid var(--n-300)', color: 'var(--ink)', background: 'var(--surface)' }}
+            onFocus={(e) => { (e.target as HTMLElement).style.outline = 'none'; (e.target as HTMLElement).style.boxShadow = 'var(--ring)'; (e.target as HTMLElement).style.borderColor = 'var(--forest-green)' }}
+            onBlur={(e) => { (e.target as HTMLElement).style.boxShadow = ''; (e.target as HTMLElement).style.borderColor = 'var(--n-300)' }}
           />
           <button
             onClick={handleVerify}
             disabled={code.length !== 6 || state === 'VERIFYING'}
-            className="w-full py-2.5 bg-neutral-900 text-white text-sm rounded-lg hover:bg-neutral-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            style={{ width: '100%', padding: '11px 24px', background: 'var(--forest-deep)', color: '#fff', border: 'none', borderRadius: 4, fontFamily: 'var(--font-body)', fontWeight: 500, fontSize: 14, cursor: 'pointer', opacity: (code.length !== 6 || state === 'VERIFYING') ? 0.4 : 1, transition: 'background .18s' }}
           >
             {state === 'VERIFYING' ? 'Verifying…' : 'Verify'}
           </button>
