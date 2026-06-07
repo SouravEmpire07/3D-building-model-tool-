@@ -44,7 +44,7 @@ export default function SitePlanViewer({
 
     const leafletMap = L.map(containerRef.current, {
       crs: L.CRS.Simple,
-      minZoom: -3,
+      minZoom: -2,
       maxZoom: 3,
       zoomSnap: 0.5,
       attributionControl: false,

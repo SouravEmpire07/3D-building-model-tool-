@@ -46,7 +46,7 @@ export default function WhatsappShare({
   return (
     <button
       onClick={handleShare}
-      className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#25D366] text-white text-sm font-medium rounded-lg hover:bg-[#1da851] transition-colors"
+      className="inline-flex items-center gap-2 px-4 py-2.5 text-white text-sm font-medium rounded-lg transition-colors whatsapp-btn"
     >
       {/* WhatsApp icon */}
       <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">

@@ -147,7 +147,7 @@ export default async function SitePlanPage({ params }: { params: Promise<Params>
           </div>
 
           <div className="flex items-center gap-1.5 pb-1 text-xs text-neutral-500 shrink-0">
-            <span className="inline-block w-2 h-2 rounded-full bg-[#22c55e]" />
+            <span className="inline-block w-2 h-2 rounded-full bg-green-500" />
             <span>{available} available</span>
           </div>
         </div>
