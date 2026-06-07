@@ -4,7 +4,7 @@ import 'leaflet/dist/leaflet.css'
 import L from 'leaflet'
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { createBrowserClient } from '@/lib/supabase/client'
-import { toLeafletCoords, fromLeafletCoords } from '@/lib/leaflet-coords'
+import { toLeafletCoords, fromLeafletCoords, type PixelCoord } from '@/lib/leaflet-coords'
 import type { Database } from '@/types/database'
 
 type PlotStatus = Database['public']['Enums']['plot_status']
@@ -133,7 +133,7 @@ export default function PolygonEditor({
   // ─── Helper: add a polygon to map + register click ──────────────────────────
   function addPolygonToMap(map: L.Map, plot: PlotRecord) {
     if (!plot.polygon_coordinates?.length) return
-    const coords = toLeafletCoords(plot.polygon_coordinates)
+    const coords = toLeafletCoords(plot.polygon_coordinates as PixelCoord[])
     const polygon = L.polygon(coords, polygonStyle(plot.status))
       .addTo(map)
       .bindTooltip(plot.plot_identifier, {
@@ -352,7 +352,7 @@ export default function PolygonEditor({
             const poly = polygonLayerRef.current.get(updated.id)
             if (poly) {
               if (updated.polygon_coordinates?.length) {
-                poly.setLatLngs(toLeafletCoords(updated.polygon_coordinates))
+                poly.setLatLngs(toLeafletCoords(updated.polygon_coordinates as PixelCoord[]))
               }
               poly.setStyle(polygonStyle(updated.status))
               if (updated.plot_identifier) poly.setTooltipContent(updated.plot_identifier)

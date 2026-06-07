@@ -7,6 +7,7 @@ import PricingBreakdown from '@/components/plot/PricingBreakdown'
 import DocumentList from '@/components/plot/DocumentList'
 import WhatsappShare from '@/components/plot/WhatsappShare'
 import SiteVisitForm from '@/components/forms/SiteVisitForm'
+import RevealSection from '@/components/ui/RevealSection'
 
 interface Params {
   slug: string
@@ -129,7 +130,7 @@ export default async function PlotDetailPage({ params }: { params: Promise<Param
           </div>
 
           {/* Key specs */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <RevealSection stagger className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {plot.width_ft && plot.depth_ft && (
               <div className="bg-neutral-50 rounded-xl p-4 space-y-1">
                 <p className="text-[10px] text-neutral-400 uppercase tracking-wider font-semibold">Dimensions</p>
@@ -156,48 +157,62 @@ export default async function PlotDetailPage({ params }: { params: Promise<Param
                 <p className="text-sm font-semibold text-neutral-900">{plot.survey_number}</p>
               </div>
             )}
-          </div>
+          </RevealSection>
         </div>
 
         {/* Gallery */}
-        {images.length > 0 && <Gallery images={images} />}
+        {images.length > 0 && (
+          <RevealSection>
+            <Gallery images={images} />
+          </RevealSection>
+        )}
 
         {/* 360 Tour */}
-        {plot.tour_360_url && <Tour360 tourUrl={plot.tour_360_url} />}
+        {plot.tour_360_url && (
+          <RevealSection>
+            <Tour360 tourUrl={plot.tour_360_url} />
+          </RevealSection>
+        )}
 
         {/* Pricing */}
-        <PricingBreakdown
-          costPerSqft={plot.cost_per_sqft}
-          totalPrice={plot.total_price}
-          areaSqft={plot.area_sqft}
-          charges={charges.map((c) => ({
-            id: c.id,
-            label: c.label,
-            charge_type: c.charge_type as 'percentage' | 'flat',
-            value: Number(c.value),
-            display_order: c.display_order ?? 0,
-          }))}
-        />
+        <RevealSection>
+          <PricingBreakdown
+            costPerSqft={plot.cost_per_sqft}
+            totalPrice={plot.total_price}
+            areaSqft={plot.area_sqft}
+            charges={charges.map((c) => ({
+              id: c.id,
+              label: c.label,
+              charge_type: c.charge_type as 'percentage' | 'flat',
+              value: Number(c.value),
+              display_order: c.display_order ?? 0,
+            }))}
+          />
+        </RevealSection>
 
         {/* Boundaries */}
         {plot.boundaries_description && (
-          <section className="space-y-3">
-            <h2 className="text-lg font-semibold text-neutral-900">Boundaries</h2>
-            <p className="text-sm text-neutral-600 leading-relaxed">{plot.boundaries_description}</p>
-          </section>
+          <RevealSection>
+            <section className="space-y-3">
+              <h2 className="text-lg font-semibold text-neutral-900">Boundaries</h2>
+              <p className="text-sm text-neutral-600 leading-relaxed">{plot.boundaries_description}</p>
+            </section>
+          </RevealSection>
         )}
 
         {/* Documents */}
-        <DocumentList
-          documents={documents.map((d) => ({
-            id: d.id,
-            display_name: d.display_name,
-            file_url: d.file_url,
-          }))}
-        />
+        <RevealSection>
+          <DocumentList
+            documents={documents.map((d) => ({
+              id: d.id,
+              display_name: d.display_name,
+              file_url: d.file_url,
+            }))}
+          />
+        </RevealSection>
 
         {/* CTA row */}
-        <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-neutral-100">
+        <RevealSection className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-neutral-100">
           <SiteVisitForm
             projectId={project.id}
             phaseId={phase.id}
@@ -219,7 +234,7 @@ export default async function PlotDetailPage({ params }: { params: Promise<Param
             projectSlug={slug}
             phaseOrder={displayOrder}
           />
-        </div>
+        </RevealSection>
       </div>
     </div>
   )
