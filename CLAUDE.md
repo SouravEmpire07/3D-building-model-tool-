@@ -1,7 +1,7 @@
 PDIM Platform — Claude Code Reference
 Property inventory website for NAVA by Xsquared.
 Public-facing site (domain.com) + Admin dashboard (admin.domain.com).
-Built with Next.js 14 (App Router), Supabase, Mapbox, Leaflet, GSAP.
+Built with Next.js 16 (App Router), Supabase, MapLibre GL JS, Leaflet, GSAP.
 Full SDLC documentation lives in /docs. Read the relevant doc before
 working on any feature area. This file is the quick-reference layer.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -13,9 +13,9 @@ NEVER use Three.js, WebGL, or canvas-based animation.
 Animation library: GSAP + ScrollTrigger + Lenis. Period.
 NEVER store the OTP JWT token in localStorage or sessionStorage.
 It lives in React state only. It expires in 10 minutes.
-NEVER expose SUPABASE_SERVICE_ROLE_KEY or VERIFICATION_JWT_SECRET
-in any client-side code. These are server-only. Use NEXT_PUBLIC_
-prefix only for SUPABASE_URL, SUPABASE_ANON_KEY, MAPBOX_TOKEN.
+NEVER expose SUPABASE_SERVICE_ROLE_KEY in any client-side code.
+It is server-only. Use NEXT_PUBLIC_ prefix only for SUPABASE_URL,
+SUPABASE_ANON_KEY, MAPTILER_KEY.
 NEVER block lead submission on CRM push failure.
 Save to DB first. CRM push is fire-and-forget with 5s timeout.
 The cron job at /api/cron/retry-crm handles failures.
@@ -40,16 +40,18 @@ only. Admins are power users — performance over aesthetics.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 TECH STACK
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-Framework:      Next.js 14, App Router, TypeScript, Tailwind CSS
+Framework:      Next.js 16, App Router, TypeScript, Tailwind CSS v4
 Database:       Supabase PostgreSQL (with RLS policies)
-Auth:           Supabase Auth (admin only — public is anonymous)
+Auth:           Supabase Auth — admin (email+pw) + public OTP (phone)
 Storage:        Supabase Storage
 Realtime:       Supabase Realtime (site plan plot status + admin tool)
-Public map:     Mapbox GL JS (client-side, NEXT_PUBLIC_MAPBOX_TOKEN)
+Public map:     MapLibre GL JS + Maptiler tiles (NEXT_PUBLIC_MAPTILER_KEY)
+Directions:     Maptiler Directions API (same key, driving route overlay)
 Site plan map:  Leaflet.js with CRS.Simple (image map)
 Animation:      GSAP + @gsap/react + ScrollTrigger + Lenis
 360 tour:       Pannellum.js
-OTP:            Twilio Verify
+OTP:            Supabase Auth phone OTP (Twilio configured in Supabase
+                dashboard — NOT in this codebase as env vars)
 Package mgr:    pnpm
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 FILE STRUCTURE
@@ -101,12 +103,12 @@ FILE STRUCTURE
 │   └── layout.tsx             Root layout (fonts only)
 │
 ├── components/
-│   ├── map/                   Mapbox components (public landing)
-│   │   ├── MapboxMap.tsx
+│   ├── map/                   MapLibre GL JS components (public landing)
+│   │   ├── MaplibreMap.tsx
 │   │   ├── ProjectPin.tsx
 │   │   ├── SidePanel.tsx      Desktop: slides from right
 │   │   ├── BottomSheet.tsx    Mobile: slides from bottom
-│   │   └── LandmarkRoute.tsx  Directions API route overlay
+│   │   └── LandmarkRoute.tsx  Maptiler Directions route overlay
 │   │
 │   ├── site-plan/             Leaflet components
 │   │   ├── SitePlanViewer.tsx Public viewer (read-only polygons)
@@ -148,9 +150,7 @@ FILE STRUCTURE
 │   │   ├── client.ts          Browser client (use in components/hooks)
 │   │   ├── server.ts          Server client (use in API routes/RSC)
 │   │   └── middleware.ts      Auth session helpers
-│   ├── twilio.ts              Twilio Verify wrapper
 │   ├── crm.ts                 CRM push abstraction (stub until creds arrive)
-│   ├── jwt.ts                 Sign/verify short-lived OTP JWT
 │   └── leaflet-coords.ts      Coordinate conversion helpers
 │
 ├── types/
@@ -188,14 +188,18 @@ Created in migration. Do not replicate in application code.
 API ROUTES — QUICK REFERENCE
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Full contracts with request/response shapes: docs/api-design.md
-POST /api/otp/send            { phone: string (E.164) }
-POST /api/otp/verify          { phone, code } → { verified, token }
+OTP is handled entirely client-side via Supabase Auth:
+  supabase.auth.signInWithOtp({ phone })          ← sends SMS
+  supabase.auth.verifyOtp({ phone, token, type:'sms' }) ← returns session
+  session.access_token is the verification_token passed to lead routes
+
 POST /api/leads/callback      { name, phone, verification_token, ...opts }
 POST /api/leads/site-visit    { name, phone, verification_token, date, ...opts }
 POST /api/storage/upload-url  { bucket, path, content_type } → { upload_url, public_url }
 POST /api/cron/retry-crm      Header: Authorization: Bearer CRON_SECRET
 Authentication rules:
-Public routes (/api/otp/, /api/leads/): no session required, JWT validates phone
+Lead routes: verification_token validated via supabase.auth.getUser(token)
+             phone in token must match phone in request body
 Admin routes (/api/storage/): Supabase session required
 Cron route (/api/cron/): CRON_SECRET header required
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -204,16 +208,14 @@ ENVIRONMENT VARIABLES
 Client-safe (NEXT_PUBLIC_ prefix):
 NEXT_PUBLIC_SUPABASE_URL
 NEXT_PUBLIC_SUPABASE_ANON_KEY
-NEXT_PUBLIC_MAPBOX_TOKEN         Set URL restrictions in Mapbox dashboard
+NEXT_PUBLIC_MAPTILER_KEY         Set URL restrictions in Maptiler dashboard
 Server-only (NEVER use in client code):
 SUPABASE_SERVICE_ROLE_KEY        Bypasses RLS. Only in API routes.
-TWILIO_ACCOUNT_SID
-TWILIO_AUTH_TOKEN
-TWILIO_VERIFY_SERVICE_SID
-VERIFICATION_JWT_SECRET          256-bit random secret. Signs OTP tokens.
 CRM_API_BASE_URL                 TBD — stub in crm.ts with TODO
 CRM_API_KEY                      TBD
 CRON_SECRET                      Random string for cron route auth
+Note: Twilio is configured inside the Supabase dashboard
+(Authentication → Providers → Phone) — NOT as env vars here.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 SUPABASE PATTERNS
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -242,6 +244,32 @@ filter: phase_id=eq.${phaseId}
 }, handleUpdate)
 .subscribe()
 // Always return () => supabase.removeChannel(channel) from useEffect
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+MAPLIBRE GL JS PATTERNS (PUBLIC LANDING MAP)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Import: import maplibregl from 'maplibre-gl'
+Tiles:  https://api.maptiler.com/maps/streets-v2/style.json?key={MAPTILER_KEY}
+Always import 'maplibre-gl/dist/maplibre-gl.css' in the map component.
+
+// Map init (MaplibreMap.tsx):
+const map = new maplibregl.Map({
+  container: containerRef.current,
+  style: `https://api.maptiler.com/maps/streets-v2/style.json?key=${process.env.NEXT_PUBLIC_MAPTILER_KEY}`,
+  center: [lng, lat],
+  zoom: 12
+})
+
+// Custom marker (ProjectPin.tsx):
+const el = document.createElement('div')
+el.className = 'project-pin'   // styled in CSS
+new maplibregl.Marker({ element: el }).setLngLat([lng, lat]).addTo(map)
+
+// Directions / route overlay (LandmarkRoute.tsx):
+// Use Maptiler Directions API:
+const url = `https://api.maptiler.com/directions/v2/route?origin=${from.lng},${from.lat}&destination=${to.lng},${to.lat}&profile=driving&key=${MAPTILER_KEY}`
+// Render result as GeoJSON source + line layer on the map.
+// Only one route active at a time — remove previous source before adding new.
+
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 LEAFLET COORDINATE PATTERNS
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -298,15 +326,23 @@ ease: 'power2.inOut'
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 OTP FLOW PATTERN
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-The OtpField component handles the full OTP UX.
-The token returned from /api/otp/verify lives in React state in the
-parent form component (EntryPopup or SiteVisitForm).
-It is passed as verification_token in the lead submission body.
-The API route validates the JWT (phone match, expiry) before inserting.
+OTP is handled via Supabase Auth phone sign-in. No Twilio SDK in code.
+Twilio must be enabled in: Supabase dashboard → Auth → Providers → Phone.
+
+Client flow (OtpField.tsx):
+1. User enters phone → supabase.auth.signInWithOtp({ phone })
+2. User enters 6-digit code → supabase.auth.verifyOtp({ phone, token: code, type: 'sms' })
+3. On success → session.access_token stored in React state (NOT localStorage)
+4. access_token passed as verification_token in lead submission body
+
+Server validation (in /api/leads/* routes):
+  const { data: { user } } = await supabase.auth.getUser(verification_token)
+  if (!user || user.phone !== phone) → reject
+
 OTP state machine:
 IDLE → SENDING → SENT → VERIFYING → VERIFIED → SUBMITTED
-↓             ↓
-ERROR        ERROR (wrong code / expired)
+         ↓              ↓
+       ERROR          ERROR (wrong code / expired)
 Handle all states in OtpField. Do not duplicate logic in parent forms.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 POLYGON EDITOR — ADMIN TOOL
@@ -367,7 +403,7 @@ AGENT RESPONSIBILITIES
 If you are unsure whether a file is in your scope, check this table.
 Do not create files outside your assigned scope without confirmation.
 feat/api-routes:
-app/api/**  lib/twilio.ts  lib/crm.ts  lib/jwt.ts
+app/api/**  lib/crm.ts
 feat/public-site:
 app/(public)/layout.tsx  app/(public)/page.tsx
 components/map/**  components/forms/EntryPopup.tsx
