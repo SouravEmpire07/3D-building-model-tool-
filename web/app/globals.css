@@ -3,6 +3,15 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  --color-whatsapp: #25d366;
+  --color-whatsapp-hover: #1da851;
+}
+
+.whatsapp-btn {
+  background-color: var(--color-whatsapp);
+}
+.whatsapp-btn:hover {
+  background-color: var(--color-whatsapp-hover);
 }
 
 @theme inline {
