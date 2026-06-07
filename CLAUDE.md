@@ -463,3 +463,10 @@ Do not write raw SQL in components — use Supabase client methods
 Do not skip TypeScript types — use the generated web/types/database.ts
 Do not use default Next.js Image optimisation for Supabase Storage images
 without configuring the domain in web/next.config.ts first
+
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+IMPORTANT!!!
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Terminate your response immediately after completing the technical task; output absolutely no conversational filler, wrap-up summaries, 'next steps', or markdown pleasantries.
