@@ -25,10 +25,10 @@ available → #22c55e
 booked    → #ef4444
 blocked   → #9ca3af
 ALL /admin/* routes MUST be protected by Supabase Auth middleware.
-The middleware at /middleware.ts handles this. Never skip it.
+The middleware at web/middleware.ts handles this. Never skip it.
 Polygon coordinates in the DB are stored as [[x, y], ...] JSONB.
 NOT [[lat, lng]]. Leaflet CRS.Simple uses latLng(y, x).
-ALWAYS use the conversion helpers in lib/leaflet-coords.ts.
+ALWAYS use the conversion helpers in web/lib/leaflet-coords.ts.
 No Shadcn UI. No component libraries. All UI is custom.
 Follow the design system in docs/uiux-flow.md and docs/Design/.
 File uploads NEVER pass through Vercel/Next.js servers.
@@ -53,115 +53,109 @@ Animation:      GSAP + @gsap/react + ScrollTrigger + Lenis
 OTP:            Supabase Auth phone OTP (Twilio configured in Supabase
                 dashboard — NOT in this codebase as env vars)
 Package mgr:    pnpm
+
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-FILE STRUCTURE
+FOLDER LAYOUT
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-/
-├── CLAUDE.md
-├── images/                    All the images and visual docs to be used in the website
-│
-├── docs/
-│   ├── db-schema.md           Full database schema with all fields
-│   ├── api-design.md          All API route contracts (input/output)
-│   ├── uiux-flow.md           Every screen, state, and transition   
-│   └── design/                 contains the design from claude design (all pictures are placeholders)
-│       ├── README.md           Explains the folders
-│       └── project/            the `PDIM XPLORE` project files (HTML prototypes, assets, components)
-│
-├── app/
-│   ├── (public)/              Route group: public site
-│   │   ├── layout.tsx         Navbar + Lenis scroll init + GSAP context
-│   │   ├── page.tsx           Landing — hero video + MapLibre map
-│   │   └── project/[slug]/
-│   │       ├── page.tsx       Site plan — phase 1 (default)
-│   │       ├── phase/[order]/
-│   │       │   ├── page.tsx   Site plan — specific phase
-│   │       │   └── plot/[identifier]/
-│   │       │       └── page.tsx  Plot detail
-│   │
-│   ├── (admin)/               Route group: admin dashboard
-│   │   └── admin/
-│   │       ├── login/page.tsx
-│   │       ├── layout.tsx     Admin shell with sidebar
-│   │       ├── projects/page.tsx
-│   │       ├── projects/new/page.tsx
-│   │       ├── projects/[id]/page.tsx
-│   │       ├── projects/[id]/phases/[phase_id]/
-│   │       │   ├── mapping/page.tsx   Polygon tool
-│   │       │   └── plots/page.tsx     Plot management
-│   │       ├── leads/callbacks/page.tsx
-│   │       └── leads/site-visits/page.tsx
-│   │
-│   ├── api/
-│   │   ├── leads/callback/route.ts
-│   │   ├── leads/site-visit/route.ts
-│   │   ├── storage/upload-url/route.ts
-│   │   └── cron/retry-crm/route.ts
-│   │   (OTP is client-side via Supabase Auth — no /api/otp/* routes)
-│   │
-│   └── layout.tsx             Root layout (fonts only)
-│
-├── components/
-│   ├── map/                   MapLibre GL JS components (public landing)
-│   │   ├── MaplibreMap.tsx
-│   │   ├── ProjectPin.tsx
-│   │   ├── SidePanel.tsx      Desktop: slides from right
-│   │   ├── BottomSheet.tsx    Mobile: slides from bottom
-│   │   └── LandmarkRoute.tsx  Maptiler Directions route overlay
-│   │
-│   ├── site-plan/             Leaflet components
-│   │   ├── SitePlanViewer.tsx Public viewer (read-only polygons)
-│   │   ├── PlotPolygon.tsx    Individual polygon with status color
-│   │   ├── FilterBar.tsx      Size + facing filter with dimming
-│   │   └── admin/
-│   │       └── PolygonEditor.tsx Admin draw/edit/view tool
-│   │
-│   ├── plot/                  Plot detail components
-│   │   ├── Gallery.tsx
-│   │   ├── Tour360.tsx        Pannellum wrapper (lazy loaded)
-│   │   ├── PricingBreakdown.tsx  Accordion
-│   │   ├── DocumentList.tsx   PDF viewer + download
-│   │   └── WhatsappShare.tsx
-│   │
-│   ├── forms/                 Shared form components
-│   │   ├── EntryPopup.tsx     Session-gated callback popup
-│   │   ├── SiteVisitForm.tsx
-│   │   ├── OtpField.tsx       Reusable OTP input + verify flow
-│   │   └── PhoneInput.tsx     E.164 formatted phone input
-│   │
-│   ├── admin/                 Admin-only components
-│   │   ├── ProjectForm.tsx
-│   │   ├── PhaseForm.tsx
-│   │   ├── PlotList.tsx
-│   │   ├── PlotForm.tsx
-│   │   ├── BulkPricingModal.tsx
-│   │   ├── LandmarkManager.tsx
-│   │   └── FileUpload.tsx     Signed URL upload component
-│   │
-│   └── ui/                    Base UI primitives
-│       ├── Button.tsx
-│       ├── Input.tsx
-│       ├── Modal.tsx
-│       └── Toast.tsx
-│
-├── lib/
-│   ├── supabase/
-│   │   ├── client.ts          Browser client (use in components/hooks)
-│   │   ├── server.ts          Server client (use in API routes/RSC)
-│   │   └── middleware.ts      Auth session helpers
-│   ├── crm.ts                 CRM push abstraction (stub until creds arrive)
-│   └── leaflet-coords.ts      Coordinate conversion helpers
-│
-├── types/
-│   └── database.ts            Auto-generated from Supabase schema
-│                              Run: supabase gen types typescript > types/database.ts
-│
-└── middleware.ts              Next.js middleware — protects all /admin/* routes
+PDIM XPLORE/              ← git root + Claude workspace (you are here)
+├── CLAUDE.md             ← Claude instructions (this file)
+├── dev_seq.md            ← Development sequence
+├── .gitignore            ← Root gitignore (ignores web/node_modules etc.)
+├── docs/                 ← SDLC reference docs (read before coding)
+│   ├── db-schema.md
+│   ├── api-design.md
+│   ├── uiux-flow.md
+│   └── Design/           ← HTML prototypes + brand assets
+└── images/               ← Project photography + visual assets
+└── web/                  ← ALL application code lives here
+    ├── next.config.ts
+    ├── package.json
+    ├── tsconfig.json
+    ├── postcss.config.mjs
+    ├── pnpm-lock.yaml
+    ├── middleware.ts       Next.js middleware — protects /admin/* routes
+    ├── types/
+    │   └── database.ts     Auto-generated Supabase types
+    ├── public/
+    ├── app/
+    │   ├── layout.tsx      Root layout (fonts only)
+    │   ├── (public)/       Route group: public site
+    │   │   ├── layout.tsx  Navbar + Lenis scroll init + GSAP context
+    │   │   ├── page.tsx    Landing — hero video + MapLibre map
+    │   │   └── project/[slug]/
+    │   │       ├── page.tsx                          Site plan (defaults to phase 1)
+    │   │       └── phase/[order]/
+    │   │           ├── page.tsx                      Site plan — specific phase
+    │   │           └── plot/[identifier]/page.tsx    Plot detail
+    │   ├── (admin)/        Route group: admin dashboard
+    │   │   └── admin/
+    │   │       ├── login/page.tsx
+    │   │       ├── layout.tsx                        Admin shell + sidebar
+    │   │       ├── projects/page.tsx
+    │   │       ├── projects/new/page.tsx
+    │   │       ├── projects/[id]/page.tsx
+    │   │       ├── projects/[id]/phases/new/page.tsx
+    │   │       ├── projects/[id]/phases/[phase_id]/page.tsx
+    │   │       ├── projects/[id]/phases/[phase_id]/mapping/page.tsx
+    │   │       ├── projects/[id]/phases/[phase_id]/plots/page.tsx
+    │   │       ├── projects/[id]/phases/[phase_id]/plots/[plot_id]/page.tsx
+    │   │       ├── leads/callbacks/page.tsx
+    │   │       └── leads/site-visits/page.tsx
+    │   └── api/
+    │       ├── leads/callback/route.ts
+    │       ├── leads/site-visit/route.ts
+    │       ├── storage/upload-url/route.ts
+    │       └── cron/retry-crm/route.ts
+    │       (OTP is client-side via Supabase Auth — no /api/otp/* routes)
+    ├── components/
+    │   ├── map/            MapLibre GL JS (public landing)
+    │   │   ├── MaplibreMap.tsx
+    │   │   ├── ProjectPin.tsx
+    │   │   ├── SidePanel.tsx
+    │   │   ├── BottomSheet.tsx
+    │   │   └── LandmarkRoute.tsx
+    │   ├── site-plan/      Leaflet components
+    │   │   ├── SitePlanViewer.tsx
+    │   │   ├── PlotPolygon.tsx
+    │   │   ├── FilterBar.tsx
+    │   │   └── admin/PolygonEditor.tsx
+    │   ├── plot/
+    │   │   ├── Gallery.tsx
+    │   │   ├── Tour360.tsx
+    │   │   ├── PricingBreakdown.tsx
+    │   │   ├── DocumentList.tsx
+    │   │   └── WhatsappShare.tsx
+    │   ├── forms/
+    │   │   ├── EntryPopup.tsx
+    │   │   ├── SiteVisitForm.tsx
+    │   │   ├── OtpField.tsx
+    │   │   └── PhoneInput.tsx
+    │   ├── admin/
+    │   │   ├── ProjectForm.tsx
+    │   │   ├── PhaseForm.tsx
+    │   │   ├── PlotList.tsx
+    │   │   ├── PlotForm.tsx
+    │   │   ├── BulkPricingModal.tsx
+    │   │   ├── LandmarkManager.tsx
+    │   │   └── FileUpload.tsx
+    │   └── ui/
+    │       ├── Button.tsx
+    │       ├── Input.tsx
+    │       ├── Modal.tsx
+    │       └── Toast.tsx
+    └── lib/
+        ├── supabase/
+        │   ├── client.ts
+        │   ├── server.ts
+        │   └── middleware.ts
+        ├── crm.ts
+        └── leaflet-coords.ts
+
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 DATABASE — QUICK REFERENCE
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Full schema with all fields: docs/db-schema.md
-TypeScript types: types/database.ts (auto-generated)
+TypeScript types: web/types/database.ts (auto-generated)
 Key tables and their primary identifiers:
 projects        id (uuid), slug (unique text), is_published (bool)
 phases          id, project_id FK, display_order (int) ← used in URLs
@@ -183,12 +177,13 @@ x = horizontal pixel from left edge of site plan image
 y = vertical pixel from top edge of site plan image
 Trigger on plots: update status_changed_at whenever status changes.
 Created in migration. Do not replicate in application code.
+
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 API ROUTES — QUICK REFERENCE
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Full contracts with request/response shapes: docs/api-design.md
 OTP is handled entirely client-side via Supabase Auth:
-  supabase.auth.signInWithOtp({ phone })          ← sends SMS
+  supabase.auth.signInWithOtp({ phone })               ← sends SMS
   supabase.auth.verifyOtp({ phone, token, type:'sms' }) ← returns session
   session.access_token is the verification_token passed to lead routes
 
@@ -201,6 +196,7 @@ Lead routes: verification_token validated via supabase.auth.getUser(token)
              phone in token must match phone in request body
 Admin routes (/api/storage/): Supabase session required
 Cron route (/api/cron/): CRON_SECRET header required
+
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ENVIRONMENT VARIABLES
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -210,11 +206,12 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY
 NEXT_PUBLIC_MAPTILER_KEY         Set URL restrictions in Maptiler dashboard
 Server-only (NEVER use in client code):
 SUPABASE_SERVICE_ROLE_KEY        Bypasses RLS. Only in API routes.
-CRM_API_BASE_URL                 TBD — stub in crm.ts with TODO
+CRM_API_BASE_URL                 TBD — stub in web/lib/crm.ts with TODO
 CRM_API_KEY                      TBD
 CRON_SECRET                      Random string for cron route auth
 Note: Twilio is configured inside the Supabase dashboard
 (Authentication → Providers → Phone) — NOT as env vars here.
+
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 SUPABASE PATTERNS
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -234,15 +231,16 @@ const supabase = createBrowserClient()
 // Files NEVER pass through Next.js/Vercel servers
 // Realtime subscription (site plan):
 const channel = supabase
-.channel(phase-${phaseId})
-.on('postgres_changes', {
-event: 'UPDATE',
-schema: 'public',
-table: 'plots',
-filter: phase_id=eq.${phaseId}
-}, handleUpdate)
-.subscribe()
+  .channel(`phase-${phaseId}`)
+  .on('postgres_changes', {
+    event: 'UPDATE',
+    schema: 'public',
+    table: 'plots',
+    filter: `phase_id=eq.${phaseId}`
+  }, handleUpdate)
+  .subscribe()
 // Always return () => supabase.removeChannel(channel) from useEffect
+
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 MAPLIBRE GL JS PATTERNS (PUBLIC LANDING MAP)
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -272,7 +270,7 @@ const url = `https://api.maptiler.com/directions/v2/route?origin=${from.lng},${f
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 LEAFLET COORDINATE PATTERNS
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-Always use lib/leaflet-coords.ts. Never convert inline.
+Always use web/lib/leaflet-coords.ts. Never convert inline.
 // DB format → Leaflet (for rendering)
 import { toLeafletCoords, fromLeafletCoords } from '@/lib/leaflet-coords'
 // Leaflet CRS.Simple map setup (always this config):
@@ -282,13 +280,14 @@ const bounds: L.LatLngBoundsExpression = [[0, 0], [height, width]]
 // With CRS.Simple: lat=y, lng=x
 // So bounds = [[0, 0], [imageHeight, imageWidth]]
 const map = L.map(container, {
-crs,
-minZoom: -2,
-maxZoom: 3,
-zoomSnap: 0.5
+  crs,
+  minZoom: -2,
+  maxZoom: 3,
+  zoomSnap: 0.5
 })
 L.imageOverlay(imageUrl, bounds).addTo(map)
 map.fitBounds(bounds)
+
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 GSAP PATTERNS (PUBLIC SITE ONLY)
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -296,32 +295,33 @@ Never use GSAP in admin pages.
 Always register plugins in the component or a central gsap-config.ts.
 // Standard scroll reveal (use on all public content sections):
 gsap.from(el, {
-opacity: 0,
-y: 24,
-duration: 0.6,
-ease: 'power2.out',
-scrollTrigger: { trigger: el, start: 'top 85%' }
+  opacity: 0,
+  y: 24,
+  duration: 0.6,
+  ease: 'power2.out',
+  scrollTrigger: { trigger: el, start: 'top 85%' }
 })
 // Stagger reveal for lists/grids:
 gsap.from(items, {
-opacity: 0,
-y: 24,
-duration: 0.6,
-stagger: 0.08,
-ease: 'power2.out',
-scrollTrigger: { trigger: parent, start: 'top 85%' }
+  opacity: 0,
+  y: 24,
+  duration: 0.6,
+  stagger: 0.08,
+  ease: 'power2.out',
+  scrollTrigger: { trigger: parent, start: 'top 85%' }
 })
 // Hero text reveal (SplitText, line by line):
-// See components/map/HeroSection.tsx for the reference implementation.
+// See web/components/map/HeroSection.tsx for the reference implementation.
 // Smooth accordion (pricing breakdown):
 gsap.to(panel, {
-height: isOpen ? 'auto' : 0,
-duration: 0.3,
-ease: 'power2.inOut'
+  height: isOpen ? 'auto' : 0,
+  duration: 0.3,
+  ease: 'power2.inOut'
 })
-// Lenis initialisation is in app/(public)/layout.tsx.
+// Lenis initialisation is in web/app/(public)/layout.tsx.
 // Import useLenis() from @studio-freight/lenis/react where needed.
 // GSAP ScrollTrigger is connected to Lenis in layout.tsx.
+
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 OTP FLOW PATTERN
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -343,6 +343,7 @@ IDLE → SENDING → SENT → VERIFYING → VERIFIED → SUBMITTED
          ↓              ↓
        ERROR          ERROR (wrong code / expired)
 Handle all states in OtpField. Do not duplicate logic in parent forms.
+
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 POLYGON EDITOR — ADMIN TOOL
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -350,35 +351,28 @@ Three mutually exclusive modes: VIEW | DRAW | EDIT
 Only one polygon selected at a time in EDIT mode.
 Escape key always cancels DRAW mode and discards vertices.
 Drawing rules:
-
 Minimum 3 vertices before "Close & Save" activates
 Plot identifier: alphanumeric + hyphens only, unique per phase
 Validate identifier uniqueness against local state before saving
 New polygon saved as status: 'available' by default
 After save: return to VIEW mode, new polygon appears on map
-
 Editing rules:
-
 Vertex handles: draggable L.CircleMarker (radius 6)
 Polygon reshapes live as vertices are dragged
 Delete requires confirmation before removing from DB
-Save: PATCH /plots/[id] with new polygon_coordinates
-
+Save: PATCH plots table with new polygon_coordinates
 Full flow detail: docs/uiux-flow.md → Section A6
+
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 BULK PRICING PATTERN
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Bulk pricing modal (BulkPricingModal.tsx) receives an array of plot IDs.
-On confirm, it sends one request to Supabase (via browser client):
+On confirm, it calls the Supabase RPC directly from the browser client:
+  supabase.rpc('apply_bulk_pricing', { plot_ids, p_cost_per_sqft, p_total_price, p_charges })
+This is atomic — all three DB operations (UPDATE plots, DELETE charges,
+INSERT charges) run in a single transaction. All succeed or all roll back.
+The RPC is already deployed in the schema migration.
 
-UPDATE plots SET cost_per_sqft, total_price WHERE id IN (ids)
-DELETE FROM plot_charges WHERE plot_id IN (ids)
-INSERT INTO plot_charges (one row per charge per plot)
-
-All three must run as a Supabase RPC (database function) to ensure
-atomicity. If any step fails, all changes roll back.
-The RPC function name: apply_bulk_pricing(plot_ids, pricing, charges)
-This RPC is defined in the schema migration.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 STORAGE BUCKETS
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -396,74 +390,76 @@ Path convention:
 {project-id}/{phase-id}/{filename}             (brochures phase-level)
 {project-id}/thumbnail.jpg                    (thumbnails)
 {project-id}/{phase-id}/{plot-id}/{filename}   (plot-docs)
+
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 AGENT RESPONSIBILITIES
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+All code lives under web/. Paths below are relative to web/.
 If you are unsure whether a file is in your scope, check this table.
 Do not create files outside your assigned scope without confirmation.
 feat/api-routes:
-app/api/**  lib/crm.ts
+  web/app/api/**  web/lib/crm.ts
 feat/public-site:
-app/(public)/layout.tsx  app/(public)/page.tsx
-components/map/**  components/forms/EntryPopup.tsx
-components/forms/OtpField.tsx  components/forms/PhoneInput.tsx
-components/nav/Navbar.tsx  lib/supabase/client.ts  lib/supabase/server.ts
+  web/app/(public)/layout.tsx  web/app/(public)/page.tsx
+  web/components/map/**  web/components/forms/EntryPopup.tsx
+  web/components/forms/OtpField.tsx  web/components/forms/PhoneInput.tsx
+  web/components/nav/Navbar.tsx
+  web/lib/supabase/client.ts  web/lib/supabase/server.ts
 feat/admin-core:
-middleware.ts  app/(admin)/admin/login/**
-app/(admin)/admin/layout.tsx  app/(admin)/admin/projects/**
-components/admin/ProjectForm.tsx  components/admin/PhaseForm.tsx
-components/admin/FileUpload.tsx  lib/supabase/middleware.ts
+  web/middleware.ts  web/app/(admin)/admin/login/**
+  web/app/(admin)/admin/layout.tsx  web/app/(admin)/admin/projects/**
+  web/components/admin/ProjectForm.tsx  web/components/admin/PhaseForm.tsx
+  web/components/admin/FileUpload.tsx  web/lib/supabase/middleware.ts
 feat/site-plan:
-app/(public)/project/[slug]/**  components/site-plan/SitePlanViewer.tsx
-components/site-plan/PlotPolygon.tsx  components/site-plan/FilterBar.tsx
-components/plot/**  components/forms/SiteVisitForm.tsx
-lib/leaflet-coords.ts
+  web/app/(public)/project/[slug]/**
+  web/components/site-plan/SitePlanViewer.tsx
+  web/components/site-plan/PlotPolygon.tsx
+  web/components/site-plan/FilterBar.tsx
+  web/components/plot/**
+  web/components/forms/SiteVisitForm.tsx
+  web/lib/leaflet-coords.ts
 feat/polygon-tool:
-app/(admin)/admin/projects/[id]/phases/[phase_id]/mapping/**
-components/site-plan/admin/PolygonEditor.tsx
+  web/app/(admin)/admin/projects/[id]/phases/[phase_id]/mapping/**
+  web/components/site-plan/admin/PolygonEditor.tsx
 feat/plot-manager:
-app/(admin)/admin/projects/[id]/phases/[phase_id]/plots/**
-app/(admin)/admin/leads/**
-components/admin/PlotList.tsx  components/admin/PlotForm.tsx
-components/admin/BulkPricingModal.tsx  components/admin/LandmarkManager.tsx
+  web/app/(admin)/admin/projects/[id]/phases/[phase_id]/plots/**
+  web/app/(admin)/admin/leads/**
+  web/components/admin/PlotList.tsx  web/components/admin/PlotForm.tsx
+  web/components/admin/BulkPricingModal.tsx
+  web/components/admin/LandmarkManager.tsx
+
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 MCP CAPABILITIES AVAILABLE
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Supabase MCP:
-
-Run SQL migrations and queries directly
-Create/manage storage buckets and policies
-Apply RLS policies
-Read table structure and data for debugging
-
+  Run SQL migrations and queries directly
+  Create/manage storage buckets and policies
+  Apply RLS policies
+  Read table structure and data for debugging
 Vercel MCP:
-
-Set/update environment variables
-Trigger deployments and check build logs
-Read function logs for debugging API routes
-
+  Set/update environment variables
+  Trigger deployments and check build logs
+  Read function logs for debugging API routes
 GitHub MCP:
-
-Create/switch branches
-Commit and push changes
-Create PRs for review
-Check repo status
-
+  Create/switch branches
+  Commit and push changes
+  Create PRs for review
+  Check repo status
 Use MCPs instead of shell commands where possible.
 Prefer Supabase MCP over raw psql for schema changes.
+
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 WHAT NOT TO DO
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
 Do not use any UI component library (no Shadcn, Radix, MUI, etc.)
 Do not use Three.js, WebGL, R3F, or Framer Motion
 Do not use react-query — use Supabase client + React state
 Do not create API routes for admin CRUD — use Supabase browser client
 Do not use useEffect for data fetching in Server Components
 Do not hardcode any colour values — use Tailwind or CSS variables
-Do not commit .env.local or any file containing secrets
+Do not commit web/.env.local or any file containing secrets
 Do not use localStorage for anything sensitive (JWT, phone, user data)
 Do not write raw SQL in components — use Supabase client methods
-Do not skip TypeScript types — use the generated types/database.ts
+Do not skip TypeScript types — use the generated web/types/database.ts
 Do not use default Next.js Image optimisation for Supabase Storage images
-without configuring the domain in next.config.ts first
+without configuring the domain in web/next.config.ts first

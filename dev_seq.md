@@ -8,14 +8,16 @@ What was done:
   - Read all SDLC docs in /docs
   - GitHub repo created: rahulmuthanna/Xplore-PDIM (private)
     URL: https://github.com/rahulmuthanna/Xplore-PDIM
-  - Cloned to: C:\Users\Rahul Muthanna\Projects\Xplore-PDIM
+  - Git root + Claude workspace: C:\Users\Rahul Muthanna\Projects\PDIM XPLORE
+  - All application code lives in: C:\Users\Rahul Muthanna\Projects\PDIM XPLORE\web\
+    (CLAUDE.md, dev_seq.md, docs/, images/ stay at the root — outside web/)
   - Scaffolded: Next.js 16, TypeScript, Tailwind CSS v4, App Router
-  - Dependencies installed:
+  - Dependencies installed (in web/):
       runtime: @supabase/ssr @supabase/supabase-js maplibre-gl leaflet
                gsap @gsap/react @studio-freight/lenis pannellum jose zod
       devDeps: @types/leaflet supabase
-      NOTE: mapbox-gl was NOT used — replaced with maplibre-gl (free)
-            twilio was NOT installed — OTP via Supabase Auth (no SDK)
+      NOTE: mapbox-gl was NOT used — replaced with maplibre-gl (free, open-source)
+            twilio SDK was NOT installed — OTP via Supabase Auth (no SDK needed)
   - Supabase schema applied (project: etwzcmtqprtoczxdkxga.supabase.co):
       10 tables: projects, phases, plots, plot_images, plot_documents,
                  plot_charges, landmarks, admins, callback_leads,
@@ -23,14 +25,14 @@ What was done:
       4 enums: plot_status, plot_facing, charge_type, time_slot
       Triggers: plots_updated_at, plots_status_changed (auto sets
                 status_changed_at), on_auth_user_created (auto-inserts admins)
-      RPC: apply_bulk_pricing (atomic, used by BulkPricingModal)
+      RPC: apply_bulk_pricing (atomic, SECURITY DEFINER)
       Indexes on all FK and commonly filtered columns
   - RLS policies applied on all 10 tables
   - 6 storage buckets created:
       site-plans (public), plot-gallery (public), plot-360 (public),
       brochures (public), thumbnails (public), plot-docs (private)
-  - TypeScript types generated → types/database.ts
-  - Vercel project created: rahulmuthannas-projects/xplore-pdim
+  - TypeScript types generated → web/types/database.ts
+  - Vercel project: rahulmuthannas-projects/xplore-pdim (root dir: web/)
   - All env vars set in Vercel (production + development):
       NEXT_PUBLIC_SUPABASE_URL        ✅ live value
       NEXT_PUBLIC_SUPABASE_ANON_KEY   ✅ live value
@@ -39,7 +41,7 @@ What was done:
       CRON_SECRET                     ✅ auto-generated
       CRM_API_BASE_URL                ⏳ placeholder (TBD)
       CRM_API_KEY                     ⏳ placeholder (TBD)
-  - .env.local pulled locally (gitignored)
+  - web/.env.local pulled locally (gitignored)
   - Initial commit pushed to main: "chore: project foundation"
   - Architecture commit pushed to main: "chore: switch Mapbox → MapLibre GL JS"
   - Feature branches created off main:
@@ -52,11 +54,13 @@ Pending before Phase 2 starts:
     Authentication → Providers → Phone → enable → enter Twilio credentials
     (This is a one-time UI step. Twilio creds are NEVER in this codebase.)
   - Set CRM_API_BASE_URL and CRM_API_KEY when CRM creds arrive
+  - Commit and push the web/ folder restructure to GitHub
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 PHASE 2 — NEXT: Three terminals, three agents concurrently
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-Open 3 Claude Code sessions. Each gets one prompt below.
+Open 3 Claude Code sessions pointed at C:\Users\Rahul Muthanna\Projects\PDIM XPLORE.
+Each agent works inside the web/ subfolder. All file paths below are relative to web/.
 They run in parallel. Orchestrator waits for all three to finish,
 then merges to main and creates Phase 3 branches.
 
@@ -65,6 +69,7 @@ Terminal 1 — API Routes agent
 Branch: feat/api-routes
 ────────────────────────────────────────
 You are working on the NAVA PDIM platform. Read CLAUDE.md fully before starting.
+All application code lives in the web/ subfolder. Work from there.
 
 Your task: Build all server-side API routes and the CRM stub.
 Branch: feat/api-routes
@@ -75,7 +80,7 @@ Architecture note — OTP:
   routes receive the Supabase session access_token as verification_token and validate
   it server-side using supabase.auth.getUser(token). Check CLAUDE.md OTP section.
 
-Files to create:
+Files to create (paths relative to web/):
   - app/api/leads/callback/route.ts
       Validates verification_token via supabase.auth.getUser(token),
       checks user.phone matches request phone, inserts into callback_leads,
@@ -97,8 +102,8 @@ Files to create:
       This is the only place in the codebase that touches the CRM.
 
 Do NOT create:
-  - /api/otp/* routes (OTP is client-side)
-  - lib/twilio.ts (not used)
+  - /api/otp/* routes (OTP is client-side via Supabase Auth)
+  - lib/twilio.ts (not used — Twilio is configured in Supabase dashboard)
   - lib/jwt.ts (not used — Supabase handles token signing)
   - Any UI files
 
@@ -107,6 +112,7 @@ Terminal 2 — Public Site agent
 Branch: feat/public-site
 ────────────────────────────────────────
 You are working on the NAVA PDIM platform. Read CLAUDE.md fully before starting.
+All application code lives in the web/ subfolder. Work from there.
 
 Your task: Build the public site shell, landing map, and entry popup.
 Branch: feat/public-site
@@ -122,7 +128,7 @@ and supabase.auth.verifyOtp({ phone, token: code, type: 'sms' }).
 The returned session.access_token lives in React state only (NOT localStorage).
 See CLAUDE.md OTP FLOW PATTERN section.
 
-Files to create:
+Files to create (paths relative to web/):
   - lib/supabase/client.ts          Browser Supabase client
   - lib/supabase/server.ts          Server Supabase client (for RSC/API)
   - app/(public)/layout.tsx         Persistent nav + Lenis smooth scroll init
@@ -149,6 +155,7 @@ Terminal 3 — Admin Core agent
 Branch: feat/admin-core
 ────────────────────────────────────────
 You are working on the NAVA PDIM platform. Read CLAUDE.md fully before starting.
+All application code lives in the web/ subfolder. Work from there.
 
 Your task: Build admin auth, layout, and project/phase management.
 Branch: feat/admin-core
@@ -157,7 +164,7 @@ Admin is a UTILITY tool. No GSAP, no Lenis. Functional only.
 All admin data mutations go directly browser → Supabase (RLS + auth session).
 No API routes for CRUD.
 
-Files to create:
+Files to create (paths relative to web/):
   - lib/supabase/middleware.ts         Supabase Auth session helper for middleware
   - middleware.ts                      Next.js middleware — protects all /admin/* routes,
                                        redirects unauthenticated to /admin/login
@@ -195,19 +202,20 @@ feat/site-plan agent:
   FilterBar (size + facing, dimming effect on non-matching polygons)
   SiteVisitForm with OtpField (same Supabase Auth OTP pattern as EntryPopup)
   Supabase Realtime subscription on plots table for live status updates
-  Files: app/(public)/project/[slug]/page.tsx
-         app/(public)/project/[slug]/phase/[order]/page.tsx
-         app/(public)/project/[slug]/phase/[order]/plot/[identifier]/page.tsx
-         components/site-plan/SitePlanViewer.tsx
-         components/site-plan/PlotPolygon.tsx
-         components/site-plan/FilterBar.tsx
-         components/plot/Gallery.tsx
-         components/plot/Tour360.tsx (lazy via IntersectionObserver)
-         components/plot/PricingBreakdown.tsx (GSAP accordion)
-         components/plot/DocumentList.tsx (signed URL on click)
-         components/plot/WhatsappShare.tsx
-         components/forms/SiteVisitForm.tsx
-         lib/leaflet-coords.ts
+  Files (relative to web/):
+    app/(public)/project/[slug]/page.tsx
+    app/(public)/project/[slug]/phase/[order]/page.tsx
+    app/(public)/project/[slug]/phase/[order]/plot/[identifier]/page.tsx
+    components/site-plan/SitePlanViewer.tsx
+    components/site-plan/PlotPolygon.tsx
+    components/site-plan/FilterBar.tsx
+    components/plot/Gallery.tsx
+    components/plot/Tour360.tsx (lazy via IntersectionObserver)
+    components/plot/PricingBreakdown.tsx (GSAP accordion)
+    components/plot/DocumentList.tsx (signed URL on click)
+    components/plot/WhatsappShare.tsx
+    components/forms/SiteVisitForm.tsx
+    lib/leaflet-coords.ts
 
 feat/polygon-tool agent:
   Admin polygon mapping tool — VIEW / DRAW / EDIT modes
@@ -216,22 +224,24 @@ feat/polygon-tool agent:
   Edit mode: draggable vertex handles (L.CircleMarker), save/delete
   Escape cancels DRAW mode, delete requires confirmation
   Supabase Realtime: concurrent admins see each other's changes
-  Files: app/(admin)/admin/projects/[id]/phases/[phase_id]/mapping/page.tsx
-         components/site-plan/admin/PolygonEditor.tsx
+  Files (relative to web/):
+    app/(admin)/admin/projects/[id]/phases/[phase_id]/mapping/page.tsx
+    components/site-plan/admin/PolygonEditor.tsx
 
 feat/plot-manager agent:
   Plot list with inline status change (optimistic UI + PATCH to Supabase)
   Checkbox multi-select + BulkPricingModal (calls apply_bulk_pricing RPC)
   Create/edit individual plot (dimensions, facing, pricing, gallery, docs, 360)
   Callback leads list (A10) and site visit bookings list (A11)
-  Files: app/(admin)/admin/projects/[id]/phases/[phase_id]/plots/page.tsx
-         app/(admin)/admin/projects/[id]/phases/[phase_id]/plots/[plot_id]/page.tsx
-         app/(admin)/admin/leads/callbacks/page.tsx
-         app/(admin)/admin/leads/site-visits/page.tsx
-         components/admin/PlotList.tsx
-         components/admin/PlotForm.tsx
-         components/admin/BulkPricingModal.tsx
-         components/admin/LandmarkManager.tsx
+  Files (relative to web/):
+    app/(admin)/admin/projects/[id]/phases/[phase_id]/plots/page.tsx
+    app/(admin)/admin/projects/[id]/phases/[phase_id]/plots/[plot_id]/page.tsx
+    app/(admin)/admin/leads/callbacks/page.tsx
+    app/(admin)/admin/leads/site-visits/page.tsx
+    components/admin/PlotList.tsx
+    components/admin/PlotForm.tsx
+    components/admin/BulkPricingModal.tsx
+    components/admin/LandmarkManager.tsx
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 PHASE 4 — Orchestrator integration (after Phase 3 merged to main)
@@ -241,7 +251,7 @@ PHASE 4 — Orchestrator integration (after Phase 3 merged to main)
    (standard patterns documented in CLAUDE.md GSAP PATTERNS section)
 3. Lenis smooth scroll: verify root layout wraps correctly, GSAP connected
 4. Supabase Realtime: verify site plan live updates + admin polygon tool sync
-5. Create vercel.json with cron schedule:
+5. Create web/vercel.json with cron schedule:
      { "crons": [{ "path": "/api/cron/retry-crm", "schedule": "*/10 * * * *" }] }
 6. Verify Supabase Auth phone provider is enabled (Twilio configured in
    Supabase dashboard) — prerequisite for OTP to work in production
