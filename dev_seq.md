@@ -50,9 +50,6 @@ What was done:
       feat/admin-core
 
 Pending before Phase 2 starts:
-  - Configure Twilio in Supabase dashboard:
-    Authentication → Providers → Phone → enable → enter Twilio credentials
-    (This is a one-time UI step. Twilio creds are NEVER in this codebase.)
   - Set CRM_API_BASE_URL and CRM_API_KEY when CRM creds arrive
   - Commit and push the web/ folder restructure to GitHub
 
@@ -65,47 +62,31 @@ They run in parallel. Orchestrator waits for all three to finish,
 then merges to main and creates Phase 3 branches.
 
 ────────────────────────────────────────
-Terminal 1 — API Routes agent
-Branch: feat/api-routes
+Terminal 1 — API Routes agent — COMPLETE ✅
+Branch: feat/api-routes (pushed)
 ────────────────────────────────────────
-You are working on the NAVA PDIM platform. Read CLAUDE.md fully before starting.
-All application code lives in the web/ subfolder. Work from there.
-
-Your task: Build all server-side API routes and the CRM stub.
-Branch: feat/api-routes
-
-Architecture note — OTP:
-  OTP is handled entirely client-side via Supabase Auth (supabase.auth.signInWithOtp /
-  supabase.auth.verifyOtp). There are NO /api/otp/* routes. The lead submission
-  routes receive the Supabase session access_token as verification_token and validate
-  it server-side using supabase.auth.getUser(token). Check CLAUDE.md OTP section.
-
-Files to create (paths relative to web/):
+Files created:
   - app/api/leads/callback/route.ts
       Validates verification_token via supabase.auth.getUser(token),
       checks user.phone matches request phone, inserts into callback_leads,
       fire-and-forget CRM push (5s timeout), returns success regardless of CRM.
   - app/api/leads/site-visit/route.ts
       Same validation pattern. Inserts into site_visit_bookings.
-      If project_id provided, resolve project_name + phase_name for CRM payload.
+      Resolves project_name, phase_name, plot_identifier for CRM payload.
   - app/api/storage/upload-url/route.ts
-      Validates Supabase admin session. Validates bucket name against allowlist.
-      Generates signed upload URL via service role. Returns { upload_url, public_url }.
+      Validates Supabase admin session via SSR client (cookie-based).
+      Validates bucket name against allowlist. Generates signed upload URL
+      via service role. Returns { upload_url, public_url }.
   - app/api/cron/retry-crm/route.ts
       Verifies Authorization: Bearer CRON_SECRET header.
-      Fetches pushed_to_crm=false leads older than 2 minutes.
+      Fetches pushed_to_crm=false leads older than 2 minutes (both tables).
       Retries CRM push for each. Returns { callback_retried, callback_succeeded,
       visit_retried, visit_succeeded }.
   - lib/crm.ts
-      Export async function pushLeadToCRM(payload). Stub with TODO comment.
-      5-second fetch timeout. Returns { success: boolean }.
-      This is the only place in the codebase that touches the CRM.
-
-Do NOT create:
-  - /api/otp/* routes (OTP is client-side via Supabase Auth)
-  - lib/twilio.ts (not used — Twilio is configured in Supabase dashboard)
-  - lib/jwt.ts (not used — Supabase handles token signing)
-  - Any UI files
+      pushLeadToCRM(payload) stub with 5s AbortController timeout.
+      Returns { success: boolean }. TODO comment for real CRM integration.
+  - lib/supabase/server.ts
+      Cookie-based SSR Supabase client for Next.js 16 (used by upload-url route).
 
 ────────────────────────────────────────
 Terminal 2 — Public Site agent
