@@ -220,26 +220,39 @@ Orchestrator creates these branches off updated main before starting:
   feat/polygon-tool
   feat/plot-manager
 
-feat/site-plan agent:
-  Leaflet site plan viewer (read-only polygons + status colours)
-  Plot detail page (gallery, Pannellum 360, pricing accordion, documents, WhatsApp share)
-  FilterBar (size + facing, dimming effect on non-matching polygons)
-  SiteVisitForm with OtpField (same Supabase Auth OTP pattern as EntryPopup)
-  Supabase Realtime subscription on plots table for live status updates
-  Files (relative to web/):
-    app/(public)/project/[slug]/page.tsx
-    app/(public)/project/[slug]/phase/[order]/page.tsx
-    app/(public)/project/[slug]/phase/[order]/plot/[identifier]/page.tsx
-    components/site-plan/SitePlanViewer.tsx
-    components/site-plan/PlotPolygon.tsx
-    components/site-plan/FilterBar.tsx
-    components/plot/Gallery.tsx
-    components/plot/Tour360.tsx (lazy via IntersectionObserver)
-    components/plot/PricingBreakdown.tsx (GSAP accordion)
-    components/plot/DocumentList.tsx (signed URL on click)
-    components/plot/WhatsappShare.tsx
-    components/forms/SiteVisitForm.tsx
-    lib/leaflet-coords.ts
+feat/site-plan agent ✅ COMPLETE
+Branch: feat/site-plan (pushed to origin)
+Commit: d6abb0d
+
+What was built (paths relative to web/):
+  ✅ lib/leaflet-coords.ts              toLeafletCoords / fromLeafletCoords helpers (DB [x,y] ↔ Leaflet CRS.Simple)
+  ✅ types/pannellum.d.ts               TypeScript declarations for pannellum viewer
+  ✅ components/site-plan/PlotPolygon.tsx  Null-returning component; imperative L.Polygon management;
+                                           two-effect pattern: creation separate from style updates
+  ✅ components/site-plan/FilterBar.tsx    Chip filter for size/facing derived from live plot data; dimming effect
+  ✅ components/site-plan/SitePlanViewer.tsx  Leaflet CRS.Simple map; Supabase Realtime live status;
+                                               sessionStorage view-state persistence
+  ✅ components/site-plan/SitePlanWrapper.tsx  Client wrapper for dynamic(ssr:false) — required by Next.js 16
+                                                (ssr:false forbidden in Server Components)
+  ✅ components/plot/Gallery.tsx            Carousel with keyboard nav, adjacent preload, thumbnail strip
+  ✅ components/plot/Tour360.tsx            Pannellum 360 lazy-loaded via IntersectionObserver
+  ✅ components/plot/PricingBreakdown.tsx   GSAP accordion; charges breakdown; Cr/L price formatting
+  ✅ components/plot/DocumentList.tsx       Supabase signed URL on click (5-min expiry); inline PDF viewer + download
+  ✅ components/plot/WhatsappShare.tsx      Constructs WhatsApp share message with deep link
+  ✅ components/forms/SiteVisitForm.tsx     GSAP slide-up modal; reuses OtpField; posts /api/leads/site-visit
+  ✅ app/(public)/project/[slug]/page.tsx              SSR redirect to first phase
+  ✅ app/(public)/project/[slug]/phase/[order]/page.tsx  SSR; project+phase+plots; phase tabs; viewer
+  ✅ app/(public)/project/[slug]/phase/[order]/plot/[identifier]/page.tsx  SSR; full plot detail layout
+
+Build: 0 TypeScript errors, 0 Next.js build errors
+
+NOTES FOR ORCHESTRATOR:
+  1. SitePlanWrapper.tsx is an extra file not in the original spec but required by Next.js 16:
+     ssr:false in next/dynamic is forbidden in Server Components.
+     The wrapper is a thin 'use client' passthrough — no logic, just the dynamic import.
+  2. pannellum CSS imported from pannellum/build/pannellum.css (not src/) — that's the built artifact.
+  3. The Supabase Realtime subscription in SitePlanViewer.tsx uses the channel name
+     `phase-plots-${phaseId}` to avoid collision with the admin polygon tool channel.
 
 feat/polygon-tool agent:
   Admin polygon mapping tool — VIEW / DRAW / EDIT modes
