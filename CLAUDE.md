@@ -11,8 +11,8 @@ These are non-negotiable. No exceptions.
 
 NEVER use Three.js, WebGL, or canvas-based animation.
 Animation library: GSAP + ScrollTrigger + Lenis. Period.
-NEVER store the OTP JWT token in localStorage or sessionStorage.
-It lives in React state only. It expires in 10 minutes.
+NEVER store the Supabase session access_token in localStorage or
+sessionStorage. After OTP verification it lives in React state only.
 NEVER expose SUPABASE_SERVICE_ROLE_KEY in any client-side code.
 It is server-only. Use NEXT_PUBLIC_ prefix only for SUPABASE_URL,
 SUPABASE_ANON_KEY, MAPTILER_KEY.
@@ -30,7 +30,7 @@ Polygon coordinates in the DB are stored as [[x, y], ...] JSONB.
 NOT [[lat, lng]]. Leaflet CRS.Simple uses latLng(y, x).
 ALWAYS use the conversion helpers in lib/leaflet-coords.ts.
 No Shadcn UI. No component libraries. All UI is custom.
-Follow the design system in docs/design-brief.txt.
+Follow the design system in docs/uiux-flow.md and docs/Design/.
 File uploads NEVER pass through Vercel/Next.js servers.
 Always use signed upload URLs → direct browser-to-Supabase upload.
 The Admin panel at admin.domain.com is a UTILITY tool.
@@ -71,7 +71,7 @@ FILE STRUCTURE
 ├── app/
 │   ├── (public)/              Route group: public site
 │   │   ├── layout.tsx         Navbar + Lenis scroll init + GSAP context
-│   │   ├── page.tsx           Landing — hero video + Mapbox map
+│   │   ├── page.tsx           Landing — hero video + MapLibre map
 │   │   └── project/[slug]/
 │   │       ├── page.tsx       Site plan — phase 1 (default)
 │   │       ├── phase/[order]/
@@ -93,12 +93,11 @@ FILE STRUCTURE
 │   │       └── leads/site-visits/page.tsx
 │   │
 │   ├── api/
-│   │   ├── otp/send/route.ts
-│   │   ├── otp/verify/route.ts
 │   │   ├── leads/callback/route.ts
 │   │   ├── leads/site-visit/route.ts
 │   │   ├── storage/upload-url/route.ts
 │   │   └── cron/retry-crm/route.ts
+│   │   (OTP is client-side via Supabase Auth — no /api/otp/* routes)
 │   │
 │   └── layout.tsx             Root layout (fonts only)
 │
