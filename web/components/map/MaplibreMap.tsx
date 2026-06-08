@@ -53,9 +53,12 @@ const MAPTILER_KEY = (process.env.NEXT_PUBLIC_MAPTILER_KEY ?? '').replace(/^﻿/
 const DEFAULT_CENTER: [number, number] = [77.5946, 12.9716]
 const DEFAULT_ZOOM = 10
 
+const PANEL_W = 416
+
 export default function MaplibreMap({ projects }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const markersRef = useRef<Array<{ marker: maplibregl.Marker; el: HTMLElement }>>([])
+  const mapRef = useRef<maplibregl.Map | null>(null)
   const [mapInstance, setMapInstance] = useState<maplibregl.Map | null>(null)
 
   const [selectedProject, setSelectedProject] = useState<MapProject | null>(null)
@@ -74,13 +77,18 @@ export default function MaplibreMap({ projects }: Props) {
       style: `https://api.maptiler.com/maps/streets-v2/style.json?key=${MAPTILER_KEY}`,
       center: DEFAULT_CENTER,
       zoom: DEFAULT_ZOOM,
+      scrollZoom: true,
+      dragPan: true,
+      dragRotate: false,
     })
 
-    map.addControl(new maplibregl.NavigationControl(), 'top-right')
+    mapRef.current = map
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
     map.on('load', () => setMapInstance(map))
 
     return () => {
       map.remove()
+      mapRef.current = null
       setMapInstance(null)
     }
   }, [])
@@ -110,7 +118,7 @@ export default function MaplibreMap({ projects }: Props) {
       const el = createProjectPinElement(project)
       el.addEventListener('click', () => handlePinClick(project, el))
 
-      const marker = new maplibregl.Marker({ element: el })
+      const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' })
         .setLngLat([project.longitude, project.latitude])
         .addTo(mapInstance)
 
@@ -124,7 +132,6 @@ export default function MaplibreMap({ projects }: Props) {
   }, [mapInstance, projects])
 
   async function handlePinClick(project: MapProject, clickedEl: HTMLElement) {
-    // Toggle active class on pins
     markersRef.current.forEach(({ el }) => el.classList.remove('active'))
     clickedEl.classList.add('active')
 
@@ -132,6 +139,16 @@ export default function MaplibreMap({ projects }: Props) {
     setIsPanelLoading(true)
     setPanelData(null)
     setActiveLandmark(null)
+
+    // Re-center the pin in the visible area left of the side panel
+    if (mapRef.current && project.latitude != null && project.longitude != null) {
+      mapRef.current.easeTo({
+        center: [project.longitude, project.latitude],
+        zoom: Math.max(mapRef.current.getZoom(), 13),
+        padding: { right: PANEL_W, top: 0, bottom: 0, left: 0 },
+        duration: 500,
+      })
+    }
 
     const supabase = createBrowserClient()
 
@@ -170,6 +187,7 @@ export default function MaplibreMap({ projects }: Props) {
     setSelectedProject(null)
     setPanelData(null)
     setActiveLandmark(null)
+    mapRef.current?.easeTo({ padding: { right: 0, top: 0, bottom: 0, left: 0 }, duration: 350 })
   }
 
   function handleLandmarkSelect(landmark: Landmark | null) {
@@ -252,8 +270,8 @@ export default function MaplibreMap({ projects }: Props) {
         </div>
       </div>
 
-      {/* Map area */}
-      <div className="flex-1 relative overflow-hidden">
+      {/* Map area — data-lenis-prevent stops Lenis from eating MapLibre wheel events */}
+      <div className="flex-1 relative overflow-hidden" data-lenis-prevent>
         <div ref={containerRef} className="w-full h-full" />
 
         <LandmarkRoute map={mapInstance} from={routeFrom} to={routeTo} />
