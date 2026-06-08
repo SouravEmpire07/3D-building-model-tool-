@@ -29,17 +29,9 @@ export type Landmark = {
   longitude: number
 }
 
-export type Phase = {
-  id: string
-  name: string
-  display_order: number
-  site_plan_image_url: string | null
-  available_count: number
-  starting_price: number | null
-}
-
 export type PanelData = {
-  phases: Phase[]
+  availableCount: number
+  startingPrice: number | null
   landmarks: Landmark[]
 }
 
@@ -53,7 +45,7 @@ const MAPTILER_KEY = (process.env.NEXT_PUBLIC_MAPTILER_KEY ?? '').replace(/^﻿/
 const DEFAULT_CENTER: [number, number] = [77.5946, 12.9716]
 const DEFAULT_ZOOM = 10
 
-const PANEL_W = 416
+const PANEL_W = 312
 
 export default function MaplibreMap({ projects }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -72,8 +64,16 @@ export default function MaplibreMap({ projects }: Props) {
   useEffect(() => {
     if (!containerRef.current) return
 
+    const container = containerRef.current
+
+    // Lenis listens at document level in bubble phase. stopPropagation on the
+    // container prevents Lenis from ever seeing wheel events from inside the map,
+    // which is the only reliable way to keep MapLibre scroll-zoom working.
+    const stopWheel = (e: WheelEvent) => { e.stopPropagation(); e.preventDefault() }
+    container.addEventListener('wheel', stopWheel, { passive: false })
+
     const map = new maplibregl.Map({
-      container: containerRef.current,
+      container,
       style: `https://api.maptiler.com/maps/streets-v2/style.json?key=${MAPTILER_KEY}`,
       center: DEFAULT_CENTER,
       zoom: DEFAULT_ZOOM,
@@ -87,6 +87,7 @@ export default function MaplibreMap({ projects }: Props) {
     map.on('load', () => setMapInstance(map))
 
     return () => {
+      container.removeEventListener('wheel', stopWheel)
       map.remove()
       mapRef.current = null
       setMapInstance(null)
@@ -152,33 +153,26 @@ export default function MaplibreMap({ projects }: Props) {
 
     const supabase = createBrowserClient()
 
-    const [phasesRes, landmarksRes] = await Promise.all([
+    const [plotsRes, landmarksRes] = await Promise.all([
       supabase
-        .from('phases')
-        .select(`id, name, display_order, site_plan_image_url, plots(status, total_price)`)
-        .eq('project_id', project.id)
-        .order('display_order'),
+        .from('plots')
+        .select('status, total_price')
+        .eq('project_id', project.id),
       supabase
         .from('landmarks')
         .select('id, name, latitude, longitude')
         .eq('project_id', project.id),
     ])
 
-    const phases: Phase[] = (phasesRes.data ?? []).map((ph) => {
-      const plots = (ph.plots as { status: string; total_price: number | null }[]) ?? []
-      const available = plots.filter((pl) => pl.status === 'available').length
-      const prices = plots.map((pl) => pl.total_price).filter((v): v is number => v !== null)
-      return {
-        id: ph.id,
-        name: ph.name,
-        display_order: ph.display_order,
-        site_plan_image_url: ph.site_plan_image_url,
-        available_count: available,
-        starting_price: prices.length > 0 ? Math.min(...prices) : null,
-      }
-    })
+    const plots = (plotsRes.data ?? []) as { status: string; total_price: number | null }[]
+    const availableCount = plots.filter((pl) => pl.status === 'available').length
+    const prices = plots.map((pl) => pl.total_price).filter((v): v is number => v !== null)
 
-    setPanelData({ phases, landmarks: (landmarksRes.data ?? []) as Landmark[] })
+    setPanelData({
+      availableCount,
+      startingPrice: prices.length > 0 ? Math.min(...prices) : null,
+      landmarks: (landmarksRes.data ?? []) as Landmark[],
+    })
     setIsPanelLoading(false)
   }
 
@@ -272,36 +266,34 @@ export default function MaplibreMap({ projects }: Props) {
 
       {/* Map area — data-lenis-prevent stops Lenis from eating MapLibre wheel events */}
       <div className="flex-1 relative overflow-hidden" data-lenis-prevent>
-        <div ref={containerRef} className="w-full h-full" />
+        <div ref={containerRef} className="w-full h-full" style={{ touchAction: 'none' }} />
 
         <LandmarkRoute map={mapInstance} from={routeFrom} to={routeTo} />
 
-        {/* Desktop side panel */}
+        {/* Desktop side panel — outer wrapper is pointer-events-none so it never
+            blocks the map; SidePanel returns null when closed and has
+            pointer-events:auto on its own root element */}
         <div className="hidden md:block absolute inset-0 pointer-events-none">
-          <div className="pointer-events-auto h-full">
-            <SidePanel
-              project={selectedProject}
-              data={panelData}
-              loading={isPanelLoading}
-              activeLandmark={activeLandmark}
-              onClose={handleClose}
-              onLandmarkSelect={handleLandmarkSelect}
-            />
-          </div>
+          <SidePanel
+            project={selectedProject}
+            data={panelData}
+            loading={isPanelLoading}
+            activeLandmark={activeLandmark}
+            onClose={handleClose}
+            onLandmarkSelect={handleLandmarkSelect}
+          />
         </div>
 
-        {/* Mobile bottom sheet */}
+        {/* Mobile bottom sheet — same pattern */}
         <div className="md:hidden absolute inset-0 pointer-events-none">
-          <div className="pointer-events-auto h-full relative">
-            <BottomSheet
-              project={selectedProject}
-              data={panelData}
-              loading={isPanelLoading}
-              activeLandmark={activeLandmark}
-              onClose={handleClose}
-              onLandmarkSelect={handleLandmarkSelect}
-            />
-          </div>
+          <BottomSheet
+            project={selectedProject}
+            data={panelData}
+            loading={isPanelLoading}
+            activeLandmark={activeLandmark}
+            onClose={handleClose}
+            onLandmarkSelect={handleLandmarkSelect}
+          />
         </div>
       </div>
     </div>

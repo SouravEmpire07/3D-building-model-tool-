@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { gsap } from 'gsap'
 import Link from 'next/link'
 import type { MapProject, PanelData, Landmark } from './MaplibreMap'
@@ -20,6 +20,18 @@ function formatPrice(price: number) {
   return `₹${price.toLocaleString('en-IN')}`
 }
 
+function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number) {
+  const R = 6371
+  const dLat = (lat2 - lat1) * Math.PI / 180
+  const dLng = (lng2 - lng1) * Math.PI / 180
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) ** 2
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+}
+
+function formatDist(km: number) {
+  return km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)}km`
+}
+
 export default function BottomSheet({
   project,
   data,
@@ -29,7 +41,6 @@ export default function BottomSheet({
   onLandmarkSelect,
 }: Props) {
   const sheetRef = useRef<HTMLDivElement>(null)
-  const [activePhaseId, setActivePhaseId] = useState<string | null>(null)
 
   useEffect(() => {
     if (!sheetRef.current) return
@@ -42,13 +53,7 @@ export default function BottomSheet({
     }
   }, [project])
 
-  useEffect(() => {
-    if (data?.phases?.[0]) setActivePhaseId(data.phases[0].id)
-  }, [data])
-
   if (!project) return null
-
-  const activePhase = data?.phases.find((ph) => ph.id === activePhaseId) ?? data?.phases[0]
 
   return (
     <div
@@ -66,6 +71,7 @@ export default function BottomSheet({
         display: 'flex',
         flexDirection: 'column',
         transform: 'translateY(100%)',
+        pointerEvents: 'auto',
       }}
     >
       {/* Drag handle */}
@@ -103,62 +109,34 @@ export default function BottomSheet({
           </div>
         ) : (
           <>
-            {/* Phase tabs */}
-            {data && data.phases.length > 0 && (
-              <div style={{ display: 'flex', gap: 4, borderBottom: '1px solid var(--n-100)', marginBottom: 16 }}>
-                {data.phases.map((phase) => {
-                  const isActive = activePhaseId === phase.id
-                  return (
-                    <button
-                      key={phase.id}
-                      onClick={() => setActivePhaseId(phase.id)}
-                      style={{
-                        fontFamily: 'var(--font-body)',
-                        fontWeight: 500,
-                        fontSize: 13,
-                        background: 'none',
-                        border: 'none',
-                        padding: '8px 12px',
-                        cursor: 'pointer',
-                        color: isActive ? 'var(--forest-green)' : 'var(--n-500)',
-                        borderBottom: `2px solid ${isActive ? 'var(--forest-green)' : 'transparent'}`,
-                        marginBottom: -1,
-                      }}
-                    >
-                      {phase.name}
-                    </button>
-                  )
-                })}
-              </div>
-            )}
-
             {/* Stats */}
-            {activePhase && (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
-                <div style={{ background: 'var(--n-50)', borderRadius: 8, padding: 13 }}>
-                  <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--n-500)', fontFamily: 'var(--font-body)' }}>Available</div>
-                  <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--t-h3)', lineHeight: 1, marginTop: 4, color: 'var(--ink)' }}>
-                    {activePhase.available_count} <small style={{ fontSize: 12, color: 'var(--n-500)' }}>plots</small>
-                  </div>
-                </div>
-                <div style={{ background: 'var(--n-50)', borderRadius: 8, padding: 13 }}>
-                  <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--n-500)', fontFamily: 'var(--font-body)' }}>Starting price</div>
-                  <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--t-h3)', lineHeight: 1, marginTop: 4, color: 'var(--ink)' }}>
-                    {activePhase.starting_price ? formatPrice(activePhase.starting_price) : '—'}
-                  </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
+              <div style={{ background: 'var(--n-50)', borderRadius: 8, padding: 13 }}>
+                <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--n-500)', fontFamily: 'var(--font-body)' }}>Available</div>
+                <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--t-h3)', lineHeight: 1, marginTop: 4, color: 'var(--ink)' }}>
+                  {data?.availableCount ?? 0} <small style={{ fontSize: 12, color: 'var(--n-500)' }}>plots</small>
                 </div>
               </div>
-            )}
+              <div style={{ background: 'var(--n-50)', borderRadius: 8, padding: 13 }}>
+                <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--n-500)', fontFamily: 'var(--font-body)' }}>Starting price</div>
+                <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--t-h3)', lineHeight: 1, marginTop: 4, color: 'var(--ink)' }}>
+                  {data?.startingPrice ? formatPrice(data.startingPrice) : '—'}
+                </div>
+              </div>
+            </div>
 
             {/* Landmarks */}
             {data && data.landmarks.length > 0 && (
               <div>
                 <div style={{ fontSize: 11, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--n-500)', fontFamily: 'var(--font-body)', marginBottom: 8 }}>
-                  Nearby landmarks
+                  Nearby landmarks · tap for route
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   {data.landmarks.map((lm) => {
                     const isActive = activeLandmark?.id === lm.id
+                    const dist = project?.latitude && project?.longitude
+                      ? formatDist(haversineKm(project.latitude, project.longitude, lm.latitude, lm.longitude))
+                      : null
                     return (
                       <button
                         key={lm.id}
@@ -175,7 +153,7 @@ export default function BottomSheet({
                           cursor: 'pointer',
                         }}
                       >
-                        {lm.name}
+                        {lm.name}{dist ? <span style={{ opacity: 0.7, marginLeft: 5 }}>— {dist}</span> : null}
                       </button>
                     )
                   })}

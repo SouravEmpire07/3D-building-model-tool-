@@ -44,7 +44,10 @@ export default function ProjectForm({ project }: ProjectFormProps) {
   const [sitePlanWidth, setSitePlanWidth] = useState<number | null>((project as unknown as { site_plan_width?: number | null })?.site_plan_width ?? null)
   const [sitePlanHeight, setSitePlanHeight] = useState<number | null>((project as unknown as { site_plan_height?: number | null })?.site_plan_height ?? null)
   const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
 
   useEffect(() => {
     if (!slugManuallyEdited) {
@@ -81,6 +84,9 @@ export default function ProjectForm({ project }: ProjectFormProps) {
           .update(payload)
           .eq('id', formId)
         if (err) throw err
+        setSaving(false)
+        setToast('Project updated successfully')
+        setTimeout(() => setToast(null), 3000)
         router.refresh()
       } else {
         const { error: err } = await supabase
@@ -93,6 +99,19 @@ export default function ProjectForm({ project }: ProjectFormProps) {
       setError(err instanceof Error ? err.message : 'Something went wrong')
       setSaving(false)
     }
+  }
+
+  async function handleDelete() {
+    setDeleting(true)
+    const supabase = createBrowserClient()
+    const { error: err } = await supabase.from('projects').delete().eq('id', formId)
+    if (err) {
+      setError(err.message)
+      setDeleting(false)
+      setConfirmDelete(false)
+      return
+    }
+    router.push('/admin/projects')
   }
 
   return (
@@ -257,6 +276,48 @@ export default function ProjectForm({ project }: ProjectFormProps) {
           Cancel
         </button>
       </div>
+
+      {isEdit && (
+        <div className="pt-8 mt-8 border-t border-gray-200">
+          <h3 className="text-sm font-medium text-gray-700 mb-1">Danger Zone</h3>
+          <p className="text-xs text-gray-400 mb-3">
+            Deleting this project removes all its plots, mappings, and uploaded files permanently.
+          </p>
+          {!confirmDelete ? (
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(true)}
+              className="px-4 py-2 border border-red-200 text-red-600 text-sm font-medium rounded-md hover:bg-red-50 transition-colors"
+            >
+              Delete Project
+            </button>
+          ) : (
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={deleting}
+                className="px-4 py-2 bg-red-600 text-white text-sm font-medium rounded-md hover:bg-red-700 disabled:opacity-50 transition-colors"
+              >
+                {deleting ? 'Deleting…' : 'Yes, delete permanently'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(false)}
+                className="px-4 py-2 border border-gray-300 text-gray-700 text-sm rounded-md hover:bg-gray-50 transition-colors"
+              >
+                Cancel
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {toast && (
+        <div className="fixed bottom-6 right-6 z-50 px-4 py-3 rounded-lg text-sm text-white bg-gray-900 shadow-lg">
+          {toast}
+        </div>
+      )}
     </form>
   )
 }

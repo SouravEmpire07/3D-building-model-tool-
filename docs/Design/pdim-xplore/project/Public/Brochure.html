@@ -1,9 +1,9 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>NAVA — A new ground</title>
+<title>NAVA â€” A new ground</title>
 <link rel="stylesheet" href="../assets/nava.css">
 <style>
   html,body { margin:0; }
@@ -55,7 +55,7 @@
 
   /* NAVA page UI (fades in as the plane docks) */
   .nava-ui { position:absolute; inset:0; z-index:8; pointer-events:none; }
-  /* HARIHARA-style lockup at the top: MANCHANBALLE caps over BY ನಾವಾ */
+  /* HARIHARA-style lockup at the top: Manchanbale caps over BY à²¨à²¾à²µà²¾ */
   .proj-lockup { position:absolute; left:50%; top:8.5vh; transform:translateX(-50%) translateY(16px); text-align:center; opacity:0; transition:none; }
   .proj-name { font-family:var(--font-body); font-weight:300; text-transform:uppercase; letter-spacing:.32em; font-size:clamp(34px,5.2vw,76px); color:#BF9871; line-height:1; margin-left:.32em; }
   .proj-by { display:flex; align-items:center; justify-content:center; gap:11px; margin-top:16px; }
@@ -97,10 +97,10 @@
 
 <header class="b-nav">
   <div class="brand" id="navBrand"><img src="../assets/logo-ink.png" alt="NAVA"><span class="by">by XSquared</span></div>
-  <a class="skip" href="Landing Map.html">Skip to map →</a>
+  <a class="skip" href="Landing Map.html">Skip to map â†’</a>
 </header>
 
-<!-- ===== STICKY STAGE: zoom parallax → fill → dock into NAVA page ===== -->
+<!-- ===== STICKY STAGE: zoom parallax â†’ fill â†’ dock into NAVA page ===== -->
 <section class="stage-wrap" id="stageWrap">
   <div class="stage" id="stage">
 
@@ -130,12 +130,12 @@
     <!-- NAVA page overlay -->
     <div class="nava-ui">
       <div class="proj-lockup" id="projLockup">
-        <div class="proj-name">Manchanballe</div>
+        <div class="proj-name">Manchanbale</div>
         <div class="proj-by"><span>BY</span><img src="../assets/logo-ink.png" alt="NAVA"></div>
       </div>
       <div class="nava-cta" id="navaCta">
-        <div class="eyebrow">Phase 1 · Live</div>
-        <a class="xplore" href="Landing Map.html">XPLORE THE MAP <span class="arr">→</span></a>
+        <div class="eyebrow">Phase 1 Â· Live</div>
+        <a class="xplore" href="Landing Map.html">XPLORE THE MAP <span class="arr">â†’</span></a>
       </div>
     </div>
 
@@ -143,7 +143,7 @@
   </div>
 </section>
 
-<!-- ===== CLOSING removed — the NAVA page is the end; XPLORE goes to the map ===== -->
+<!-- ===== CLOSING removed â€” the NAVA page is the end; XPLORE goes to the map ===== -->
 
 <script src="https://cdn.jsdelivr.net/npm/@studio-freight/lenis@1.0.42/dist/lenis.min.js"></script>
 <script>
@@ -160,8 +160,8 @@
       html+=`<rect x="${x}" y="${y}" width="${pw}" height="${ph}" rx="2" fill="${colors[st]}" opacity="${st==='blocked'?0.6:0.92}"/>`;}}
   block(34,28,3,3); block(440,22,5,3); block(34,260,3,2); block(440,260,5,2);
   html+=`<g stroke="#B5B1A7" stroke-opacity=".5" fill="none" stroke-width="1"><path d="M0,120 C200,90 360,140 800,110"/><path d="M0,348 C220,320 420,360 800,330"/></g>`;
-  html+=`<text x="20" y="30" font-family="Barlow Semi Condensed, sans-serif" font-weight="700" font-size="17" letter-spacing="1.5" fill="#891311">MANCHANBALLE · PHASE 1 · MASTER PLAN</text>`;
-  html+=`<text x="770" y="30" text-anchor="end" font-family="Barlow Semi Condensed, sans-serif" font-size="16" fill="#524C42">N ↑</text>`;
+  html+=`<text x="20" y="30" font-family="Barlow Semi Condensed, sans-serif" font-weight="700" font-size="17" letter-spacing="1.5" fill="#891311">Manchanbale Â· PHASE 1 Â· MASTER PLAN</text>`;
+  html+=`<text x="770" y="30" text-anchor="end" font-family="Barlow Semi Condensed, sans-serif" font-size="16" fill="#524C42">N â†‘</text>`;
   svg.innerHTML=html;
 })();
 
@@ -255,3 +255,4 @@ update();
 </script>
 </body>
 </html>
+

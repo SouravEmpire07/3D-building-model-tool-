@@ -187,7 +187,7 @@ export default function SitePlanViewer({
       </div>
 
       <style>{`
-        .leaflet-container { background: var(--paper); cursor: default; }
+        .leaflet-container { background: transparent; cursor: default; }
         .plot-tooltip {
           background: rgba(0,0,0,0.75);
           border: none;

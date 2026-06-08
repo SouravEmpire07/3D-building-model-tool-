@@ -1,9 +1,9 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>P3 · Site Plan — Manchanballe, Phase 1</title>
+<title>P3 Â· Site Plan â€” Manchanbale, Phase 1</title>
 <link rel="stylesheet" href="../assets/nava.css">
 <style>
   html,body { height:100%; }
@@ -35,7 +35,7 @@
   .stage svg { position:absolute; inset:0; width:100%; height:100%; cursor:grab; touch-action:none; }
   .stage svg.grabbing { cursor:grabbing; }
 
-  /* plot overlay — kept almost invisible over the render; revealed on hover/state */
+  /* plot overlay â€” kept almost invisible over the render; revealed on hover/state */
   .plot { cursor:pointer; }
   .plot polygon { fill:var(--forest-green); fill-opacity:0; stroke:#ffffff; stroke-opacity:0; stroke-width:1.4; transition:fill-opacity .16s, stroke-opacity .16s; }
   .plot.booked  polygon { fill:var(--indian-red);  fill-opacity:.34; }
@@ -94,8 +94,8 @@
     <div class="left">
       <a class="logo" href="Brochure.html"><img src="../assets/logo-ink.png" alt="NAVA"></a>
       <nav class="crumb">
-        <a href="Landing Map.html">Map</a> <span>›</span>
-        <a href="#">Manchanballe</a> <span>›</span>
+        <a href="Landing Map.html">Map</a> <span>â€º</span>
+        <a href="#">Manchanbale</a> <span>â€º</span>
         <span class="cur">Phase 1</span>
       </nav>
     </div>
@@ -104,7 +104,7 @@
         <button class="active">Phase 1</button>
         <button onclick="toast('Loads Phase 2 plots (re-fetch)')">Phase 2</button>
       </div>
-      <a class="back" href="Landing Map.html">← <span>Back to map</span></a>
+      <a class="back" href="Landing Map.html">â† <span>Back to map</span></a>
     </div>
   </div>
 
@@ -130,7 +130,7 @@
 
     <div class="zoomctl">
       <button onclick="zoomBy(1.25)">+</button>
-      <button onclick="zoomBy(0.8)">−</button>
+      <button onclick="zoomBy(0.8)">âˆ’</button>
       <button onclick="resetView()">FIT</button>
     </div>
 
@@ -138,24 +138,24 @@
 
     <div class="scrim" id="scrim" onclick="closeDrawer()"></div>
     <aside class="drawer" id="drawer" data-screen-label="Plot drawer">
-      <div class="dhero"><div class="ph" id="dHero">PLOT IMAGE</div><button class="dclose" onclick="closeDrawer()">✕</button></div>
+      <div class="dhero"><div class="ph" id="dHero">PLOT IMAGE</div><button class="dclose" onclick="closeDrawer()">âœ•</button></div>
       <div class="dbody">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
           <div class="pid" id="dId">Plot 00</div>
           <span class="status" id="dStatus">Available</span>
         </div>
         <div class="specs">
-          <div class="spec"><div class="k">Dimensions</div><div class="v" id="dDim">30×40</div></div>
+          <div class="spec"><div class="k">Dimensions</div><div class="v" id="dDim">30Ã—40</div></div>
           <div class="spec"><div class="k">Area</div><div class="v" id="dArea">1200 sqft</div></div>
           <div class="spec"><div class="k">Facing</div><div class="v" id="dFace">East</div></div>
-          <div class="spec"><div class="k">Rate / sqft</div><div class="v" id="dRate">₹3,500</div></div>
+          <div class="spec"><div class="k">Rate / sqft</div><div class="v" id="dRate">â‚¹3,500</div></div>
         </div>
-        <div class="pricerow"><span class="caption">Total price</span><span class="tp" id="dPrice">₹42.0 L</span></div>
-        <p class="caption" style="margin-top:14px; color:var(--n-400)">Dimensions &amp; pricing shown are placeholders — wired to live plot data via the admin tools.</p>
+        <div class="pricerow"><span class="caption">Total price</span><span class="tp" id="dPrice">â‚¹42.0 L</span></div>
+        <p class="caption" style="margin-top:14px; color:var(--n-400)">Dimensions &amp; pricing shown are placeholders â€” wired to live plot data via the admin tools.</p>
       </div>
       <div class="dfoot">
-        <button class="btn btn-outline" style="flex:1" onclick="toast('Opens P6 · Site Visit Booking')">Book visit</button>
-        <button class="btn btn-primary" style="flex:1.4" onclick="toast('Navigates to P4 · Plot Detail')">View full details →</button>
+        <button class="btn btn-outline" style="flex:1" onclick="toast('Opens P6 Â· Site Visit Booking')">Book visit</button>
+        <button class="btn btn-primary" style="flex:1.4" onclick="toast('Navigates to P4 Â· Plot Detail')">View full details â†’</button>
       </div>
     </aside>
 
@@ -165,16 +165,16 @@
 
 <script>
 // ============================================================
-//  BLOCKS — each is a parallelogram (4 corners in image px:
-//  1096×1436) sliced into a rows×cols grid. colNums gives the
-//  plot number for each column, listed top→bottom. This matches
+//  BLOCKS â€” each is a parallelogram (4 corners in image px:
+//  1096Ã—1436) sliced into a rowsÃ—cols grid. colNums gives the
+//  plot number for each column, listed topâ†’bottom. This matches
 //  the slight tilt of the real render via bilinear interpolation.
 // ============================================================
 const BLOCKS = [
-  // A — far-left single column 48..39
+  // A â€” far-left single column 48..39
   { id:'A', TL:[152,460], TR:[214,462], BL:[112,856], BR:[174,858],
     colNums:[[48,47,46,45,44,43,42,41,40,39]] },
-  // B — 29..38 | 28..19
+  // B â€” 29..38 | 28..19
   { id:'B', TL:[262,460], TR:[405,462], BL:[222,858], BR:[365,860],
     colNums:[[29,30,31,32,33,34,35,36,37,38],[28,27,26,25,24,23,22,21,20,19]] },
   // C top row 4 3 2 1
@@ -186,22 +186,22 @@ const BLOCKS = [
   // C premium yellow plot "1"
   { id:'Cy', TL:[452,832], TR:[529,833], BL:[450,879], BR:[527,880],
     colNums:[[1]], status:'booked' },
-  // D — 77..87
+  // D â€” 77..87
   { id:'D', TL:[136,872], TR:[199,874], BL:[72,1300], BR:[135,1302],
     colNums:[[77,78,79,80,81,82,83,84,85,86,87]] },
-  // E — 76..66 | 55..65
+  // E â€” 76..66 | 55..65
   { id:'E', TL:[218,874], TR:[360,876], BL:[190,1302], BR:[332,1304],
     colNums:[[76,75,74,73,72,71,70,69,68,67,66],[55,56,57,58,59,60,61,62,63,64,65]] },
-  // F — 13..18 (larger plots)
+  // F â€” 13..18 (larger plots)
   { id:'F', TL:[386,888], TR:[461,890], BL:[373,1186], BR:[448,1188],
     colNums:[[13,14,15,16,17,18]] },
-  // G — 2..12 | 23..13
+  // G â€” 2..12 | 23..13
   { id:'G', TL:[626,862], TR:[771,863], BL:[623,1290], BR:[768,1291],
     colNums:[[2,3,4,5,6,7,8,9,10,11,12],[23,22,21,20,19,18,17,16,15,14,13]] },
-  // H — 24..34 | 45..35
+  // H â€” 24..34 | 45..35
   { id:'H', TL:[813,862], TR:[959,863], BL:[811,1290], BR:[957,1291],
     colNums:[[24,25,26,27,28,29,30,31,32,33,34],[45,44,43,42,41,40,39,38,37,36,35]] },
-  // I — far-right single column 46..54
+  // I â€” far-right single column 46..54
   { id:'I', TL:[983,853], TR:[1053,854], BL:[979,1248], BR:[1049,1249],
     colNums:[[46,47,48,49,50,51,52,53,54]] },
 ];
@@ -296,7 +296,7 @@ applyFilters();
 
 // ---- tooltip ----
 const stage=document.getElementById('stage');
-function showTip(p){ tip.innerHTML=`<b>Plot ${p.num}</b> · ${p.size[0]}×${p.size[1]} · ${FACE_NAMES[p.facing]}`; tip.classList.add('show'); }
+function showTip(p){ tip.innerHTML=`<b>Plot ${p.num}</b> Â· ${p.size[0]}Ã—${p.size[1]} Â· ${FACE_NAMES[p.facing]}`; tip.classList.add('show'); }
 function moveTip(e){ const r=stage.getBoundingClientRect(); tip.style.left=(e.clientX-r.left)+'px'; tip.style.top=(e.clientY-r.top)+'px'; }
 function hideTip(){ tip.classList.remove('show'); }
 
@@ -305,12 +305,12 @@ function openDrawer(p,g){
   document.querySelectorAll('.plot').forEach(e=>e.classList.remove('sel'));
   g.classList.add('sel');
   document.getElementById('dId').textContent='Plot '+p.num;
-  document.getElementById('dHero').textContent='PLOT '+p.num+' · IMAGE';
-  document.getElementById('dDim').textContent=`${p.size[0]}×${p.size[1]}`;
+  document.getElementById('dHero').textContent='PLOT '+p.num+' Â· IMAGE';
+  document.getElementById('dDim').textContent=`${p.size[0]}Ã—${p.size[1]}`;
   document.getElementById('dArea').textContent=p.area.toLocaleString('en-IN')+' sqft';
   document.getElementById('dFace').textContent=FACE_NAMES[p.facing];
-  document.getElementById('dRate').textContent='₹'+RATE.toLocaleString('en-IN');
-  document.getElementById('dPrice').textContent='₹'+(p.price/100000).toFixed(1)+' L';
+  document.getElementById('dRate').textContent='â‚¹'+RATE.toLocaleString('en-IN');
+  document.getElementById('dPrice').textContent='â‚¹'+(p.price/100000).toFixed(1)+' L';
   const st=document.getElementById('dStatus'); st.className='status status-'+p.status; st.textContent=p.status[0].toUpperCase()+p.status.slice(1);
   document.getElementById('drawer').classList.add('show');
   document.getElementById('scrim').classList.add('show');
@@ -348,3 +348,4 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeDrawer(); });
 </script>
 </body>
 </html>
+

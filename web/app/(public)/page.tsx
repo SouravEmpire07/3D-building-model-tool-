@@ -1,4 +1,4 @@
-import { createServerClient } from '@/lib/supabase/server'
+﻿import { createServerClient } from '@/lib/supabase/server'
 import LandingClient from '@/components/map/LandingClient'
 
 export const dynamic = 'force-dynamic'
@@ -16,8 +16,9 @@ export default async function LandingPage() {
 
   return (
     <LandingClient
-      projectName={project?.name ?? 'MANCHANBALLE'}
+      projectName={project?.name ?? 'MANCHANBALE'}
       sitePlanImageUrl={project?.site_plan_image_url ?? undefined}
     />
   )
 }
+

@@ -124,18 +124,19 @@ export default function PlotList({ plots: initialPlots, projectId }: PlotListPro
               Bulk Pricing ({selected.size})
             </button>
           )}
-          <Link
-            href={`/admin/projects/${projectId}/plots/new`}
-            className="px-3 py-1.5 text-sm font-medium text-white bg-gray-900 rounded-md hover:bg-gray-800 transition-colors"
-          >
-            + Add Plot
-          </Link>
         </div>
       </div>
 
       {plots.length === 0 ? (
         <div className="text-center py-16 bg-white rounded-lg border border-gray-200 text-gray-400 text-sm">
-          No plots yet. Add one or draw polygons in the mapping tool first.
+          No mapped plots yet. Draw plot boundaries in{' '}
+          <Link
+            href={`/admin/projects/${projectId}/mapping`}
+            className="text-gray-700 underline underline-offset-2 hover:text-gray-900 transition-colors"
+          >
+            Polygon Mapping
+          </Link>{' '}
+          to create plots.
         </div>
       ) : (
         <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">

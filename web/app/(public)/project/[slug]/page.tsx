@@ -6,6 +6,7 @@ import type { SitePlanPlot } from '@/components/site-plan/PlotPolygon'
 import type { PixelCoord } from '@/lib/leaflet-coords'
 import SiteVisitForm from '@/components/forms/SiteVisitForm'
 import SitePlanWrapper from '@/components/site-plan/SitePlanWrapper'
+import MistBackground from '@/components/site-plan/MistBackground'
 
 interface Params {
   slug: string
@@ -70,6 +71,7 @@ export default async function ProjectSitePlanPage({ params }: { params: Promise<
 
   return (
     <div className="flex flex-col h-screen">
+      <MistBackground />
       {/* Header */}
       <div style={{ flexShrink: 0, background: 'var(--surface)', borderBottom: '1px solid var(--n-100)' }}>
         {/* Row 1: logo + breadcrumb + actions */}
@@ -80,7 +82,7 @@ export default async function ProjectSitePlanPage({ params }: { params: Promise<
               <Image src="/logo-ink.png" alt="NAVA" height={24} width={60} style={{ height: 24, width: 'auto', display: 'block' }} />
             </Link>
             <nav style={{ display: 'flex', alignItems: 'center', gap: 9, fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--n-500)', borderLeft: '1px solid var(--n-200)', paddingLeft: 18 }}>
-              <Link href="/" style={{ color: 'var(--n-500)', textDecoration: 'none' }}>Map</Link>
+              <Link href="/map" style={{ color: 'var(--n-500)', textDecoration: 'none' }}>Map</Link>
               <span>›</span>
               <span style={{ color: 'var(--ink)', fontWeight: 500 }}>{project.name}</span>
             </nav>

@@ -14,22 +14,20 @@ export default function MapPinPicker({ latitude, longitude, onPinChange }: MapPi
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const markerRef = useRef<maplibregl.Marker | null>(null)
+  // true when a map click caused the last lat/lng change — skip flyTo for those
+  const clickOriginRef = useRef(false)
 
+  // ─── Map init (once) ─────────────────────────────────────────────────────────
   useEffect(() => {
     if (!containerRef.current) return
 
     const container = containerRef.current
 
-    // Prevent page scroll when wheeling over the map.
-    // stopPropagation alone isn't enough — preventDefault cancels the browser's
-    // native scroll action. Must be non-passive for preventDefault to have effect.
     const stopWheel = (e: WheelEvent) => { e.stopPropagation(); e.preventDefault() }
     container.addEventListener('wheel', stopWheel, { passive: false })
 
     const hasPin = latitude !== null && longitude !== null
-    const center: [number, number] = hasPin
-      ? [longitude!, latitude!]
-      : [78.9629, 20.5937]
+    const center: [number, number] = hasPin ? [longitude!, latitude!] : [78.9629, 20.5937]
 
     const map = new maplibregl.Map({
       container,
@@ -59,6 +57,8 @@ export default function MapPinPicker({ latitude, longitude, onPinChange }: MapPi
           .setLngLat([lng, lat])
           .addTo(map)
       }
+      // flag so the sync effect knows not to flyTo — map is already centred here
+      clickOriginRef.current = true
       onPinChange(lat, lng)
     })
 
@@ -68,7 +68,38 @@ export default function MapPinPicker({ latitude, longitude, onPinChange }: MapPi
       mapRef.current = null
       markerRef.current = null
     }
-  }, []) // intentionally run once on mount only
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // ─── Sync marker + view when lat/lng typed into the inputs ───────────────────
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+
+    // If the change came from a map click, don't flyTo (map is already there)
+    if (clickOriginRef.current) {
+      clickOriginRef.current = false
+      return
+    }
+
+    if (
+      latitude === null || longitude === null ||
+      isNaN(latitude) || isNaN(longitude) ||
+      !isFinite(latitude) || !isFinite(longitude)
+    ) return
+
+    const lngLat: [number, number] = [longitude, latitude]
+
+    if (markerRef.current) {
+      markerRef.current.setLngLat(lngLat)
+    } else {
+      markerRef.current = new maplibregl.Marker({ color: '#111827' })
+        .setLngLat(lngLat)
+        .addTo(map)
+    }
+
+    map.flyTo({ center: lngLat, zoom: Math.max(map.getZoom(), 12), duration: 600 })
+  }, [latitude, longitude])
 
   return (
     <div

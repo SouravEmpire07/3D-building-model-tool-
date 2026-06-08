@@ -1,17 +1,27 @@
 'use client'
 
 import { useState } from 'react'
+import dynamic from 'next/dynamic'
 import { createBrowserClient } from '@/lib/supabase/client'
 import type { Tables } from '@/types/database'
+
+const LandmarkMapPicker = dynamic(() => import('./LandmarkMapPicker'), { ssr: false })
 
 type Landmark = Tables<'landmarks'>
 
 interface LandmarkManagerProps {
   projectId: string
+  projectLatitude: number | null
+  projectLongitude: number | null
   initialLandmarks: Landmark[]
 }
 
-export default function LandmarkManager({ projectId, initialLandmarks }: LandmarkManagerProps) {
+export default function LandmarkManager({
+  projectId,
+  projectLatitude,
+  projectLongitude,
+  initialLandmarks,
+}: LandmarkManagerProps) {
   const [landmarks, setLandmarks] = useState<Landmark[]>(initialLandmarks)
   const [name, setName] = useState('')
   const [lat, setLat] = useState('')
@@ -19,6 +29,9 @@ export default function LandmarkManager({ projectId, initialLandmarks }: Landmar
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
+
+  const pendingLat = lat !== '' ? parseFloat(lat) : null
+  const pendingLng = lng !== '' ? parseFloat(lng) : null
 
   async function handleAdd() {
     const latNum = parseFloat(lat)
@@ -66,6 +79,20 @@ export default function LandmarkManager({ projectId, initialLandmarks }: Landmar
 
   return (
     <div className="space-y-4">
+      {/* Map */}
+      <LandmarkMapPicker
+        projectLatitude={projectLatitude}
+        projectLongitude={projectLongitude}
+        landmarks={landmarks}
+        pendingLat={pendingLat}
+        pendingLng={pendingLng}
+        onLocationPick={(pickedLat, pickedLng) => {
+          setLat(pickedLat.toFixed(6))
+          setLng(pickedLng.toFixed(6))
+        }}
+      />
+
+      {/* Landmark list */}
       <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
         {landmarks.length === 0 ? (
           <p className="px-4 py-6 text-sm text-gray-400 text-center">No landmarks added yet.</p>
@@ -101,6 +128,7 @@ export default function LandmarkManager({ projectId, initialLandmarks }: Landmar
         )}
       </div>
 
+      {/* Add form */}
       <div className="bg-gray-50 rounded-lg border border-gray-200 p-4">
         <p className="text-sm font-medium text-gray-700 mb-3">Add Landmark</p>
         <div className="grid grid-cols-3 gap-3 mb-3">
@@ -109,6 +137,7 @@ export default function LandmarkManager({ projectId, initialLandmarks }: Landmar
             placeholder="Name (e.g. ISKCON Temple)"
             value={name}
             onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') handleAdd() }}
             className="col-span-3 px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
           />
           <input

@@ -5,6 +5,15 @@ Built with Next.js 16 (App Router), Supabase, MapLibre GL JS, Leaflet, GSAP.
 Full SDLC documentation lives in /docs. Read the relevant doc before
 working on any feature area. This file is the quick-reference layer.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+GIT & DEPLOY — ABSOLUTE RULES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+NEVER run `git push` for any reason. The user pushes manually.
+NEVER trigger a Vercel deployment (via MCP, CLI, or any other means).
+NEVER create a GitHub PR unless explicitly asked in that message.
+Committing locally is fine. Everything beyond local commit is off-limits
+until the user says so in that specific message.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 CRITICAL RULES — READ BEFORE WRITING ANY CODE
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 These are non-negotiable. No exceptions.
@@ -451,6 +460,7 @@ Prefer Supabase MCP over raw psql for schema changes.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 WHAT NOT TO DO
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+NEVER push to GitHub. NEVER deploy to Vercel. See GIT & DEPLOY rules at top.
 Do not use any UI component library (no Shadcn, Radix, MUI, etc.)
 Do not use Three.js, WebGL, R3F, or Framer Motion
 Do not use react-query — use Supabase client + React state

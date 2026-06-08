@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { createServerClient } from '@/lib/supabase/server'
 import ProjectForm from '@/components/admin/ProjectForm'
+import LandmarkManager from '@/components/admin/LandmarkManager'
 
 interface PageProps {
   params: Promise<{ id: string }>
@@ -14,20 +15,18 @@ export default async function ProjectDetailPage({ params, searchParams }: PagePr
 
   const supabase = await createServerClient()
 
-  const { data: project } = await supabase
-    .from('projects')
-    .select('*')
-    .eq('id', id)
-    .single()
+  const [{ data: project }, { count }, { data: landmarks }] = await Promise.all([
+    supabase.from('projects').select('*').eq('id', id).single(),
+    supabase.from('plots').select('*', { count: 'exact', head: true }).eq('project_id', id).not('polygon_coordinates', 'is', null),
+    supabase.from('landmarks').select('*').eq('project_id', id).order('created_at'),
+  ])
 
   if (!project) notFound()
 
-  const { data: plotCount } = await supabase
-    .from('plots')
-    .select('id', { count: 'exact', head: true })
-    .eq('project_id', id)
-
-  const count = (plotCount as unknown as { count: number } | null)?.count ?? 0
+  const tabs = [
+    { key: 'details', label: 'Project Details' },
+    { key: 'landmarks', label: 'Landmarks' },
+  ]
 
   return (
     <div>
@@ -56,23 +55,25 @@ export default async function ProjectDetailPage({ params, searchParams }: PagePr
       </div>
 
       <div className="flex gap-1 border-b border-gray-200 mb-8">
-        <Link
-          href={`/admin/projects/${id}`}
-          className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
-            tab === 'details'
-              ? 'border-gray-900 text-gray-900'
-              : 'border-transparent text-gray-500 hover:text-gray-700'
-          }`}
-        >
-          Project Details
-        </Link>
+        {tabs.map(({ key, label }) => (
+          <Link
+            key={key}
+            href={key === 'details' ? `/admin/projects/${id}` : `/admin/projects/${id}?tab=${key}`}
+            className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
+              tab === key
+                ? 'border-gray-900 text-gray-900'
+                : 'border-transparent text-gray-500 hover:text-gray-700'
+            }`}
+          >
+            {label}
+          </Link>
+        ))}
       </div>
 
       {tab === 'details' && (
         <>
           <ProjectForm project={project} />
 
-          {/* Quick links */}
           <div className="mt-8 pt-8 border-t border-gray-200">
             <h2 className="text-sm font-medium text-gray-700 mb-4">Manage</h2>
             <div className="flex gap-3">
@@ -85,7 +86,7 @@ export default async function ProjectDetailPage({ params, searchParams }: PagePr
                 </svg>
                 <div>
                   <p className="text-sm font-medium text-gray-900">Plots</p>
-                  <p className="text-xs text-gray-400">{count} total</p>
+                  <p className="text-xs text-gray-400">{count ?? 0} total</p>
                 </div>
               </Link>
 
@@ -104,6 +105,20 @@ export default async function ProjectDetailPage({ params, searchParams }: PagePr
             </div>
           </div>
         </>
+      )}
+
+      {tab === 'landmarks' && (
+        <div className="max-w-2xl">
+          <p className="text-sm text-gray-500 mb-6">
+            Landmarks appear as chips in the public map side panel. Clicking a chip plots the driving route from the project pin to that location.
+          </p>
+          <LandmarkManager
+            projectId={id}
+            projectLatitude={project.latitude ? Number(project.latitude) : null}
+            projectLongitude={project.longitude ? Number(project.longitude) : null}
+            initialLandmarks={landmarks ?? []}
+          />
+        </div>
       )}
     </div>
   )

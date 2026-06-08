@@ -13,7 +13,7 @@ export default async function PlotsPage({ params }: PageProps) {
 
   const [{ data: project }, { data: plots }] = await Promise.all([
     supabase.from('projects').select('id, name').eq('id', id).single(),
-    supabase.from('plots').select('*').eq('project_id', id).order('plot_identifier'),
+    supabase.from('plots').select('*').eq('project_id', id).not('polygon_coordinates', 'is', null).order('plot_identifier'),
   ])
 
   if (!project) notFound()

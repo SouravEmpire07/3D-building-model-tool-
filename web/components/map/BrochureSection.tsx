@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 
 import { useEffect, useRef } from 'react'
 import Image from 'next/image'
@@ -34,7 +34,7 @@ const PLACEHOLDER_PHOTOS = [
 
 const HERO_PHOTO = '/images/center-image.jpg'
 
-export default function BrochureSection({ projectName = 'MANCHANBALLE', sitePlanImageUrl, photos }: Props) {
+export default function BrochureSection({ projectName = 'MANCHANBALE', sitePlanImageUrl, photos }: Props) {
   const router = useRouter()
   const stageWrapRef = useRef<HTMLDivElement>(null)
   const tilesRef = useRef<HTMLDivElement[]>([])
@@ -88,13 +88,13 @@ export default function BrochureSection({ projectName = 'MANCHANBALLE', sitePlan
           heroPlaneRef.current.style.transform = `translateY(${ty}vh) rotateX(${rotX}deg) rotateZ(${rotZ}deg) scale(${scale})`
         }
 
-        // Crossfade aerial → site plan
+        // Crossfade aerial â†’ site plan
         if (planeSiteRef.current)    planeSiteRef.current.style.opacity  = String(handoff)
         if (planeFrameRef.current)   planeFrameRef.current.style.opacity  = String(dock * 0.9)
         if (planeShadowRef.current)  planeShadowRef.current.style.opacity = String(dock * 0.85)
         if (heroContoursRef.current) heroContoursRef.current.style.opacity = String(dock * 0.9)
 
-        // Project lockup — appears only after plane docks
+        // Project lockup â€” appears only after plane docks
         if (projLockupRef.current) {
           projLockupRef.current.style.opacity   = String(na)
           projLockupRef.current.style.transform = `translateX(-50%) translateY(${lerp(14, 0, na)}px)`
@@ -140,7 +140,7 @@ export default function BrochureSection({ projectName = 'MANCHANBALLE', sitePlan
 
   return (
     <>
-      {/* Fixed minimal nav — must be OUTSIDE the perspective container */}
+      {/* Fixed minimal nav â€” must be OUTSIDE the perspective container */}
       <header style={{
         position: 'fixed',
         top: 0, left: 0, right: 0,
@@ -179,7 +179,7 @@ export default function BrochureSection({ projectName = 'MANCHANBALLE', sitePlan
             padding: 0,
           }}
         >
-          Skip to map →
+          Skip to map â†’
         </button>
       </header>
 
@@ -195,7 +195,7 @@ export default function BrochureSection({ projectName = 'MANCHANBALLE', sitePlan
         `,
       }} />
 
-      {/* Sticky cinematic stage — 520vh total scroll */}
+      {/* Sticky cinematic stage â€” 520vh total scroll */}
       <div ref={stageWrapRef} style={{ position: 'relative', height: '520vh', zIndex: 1 }}>
         <div style={{
           position: 'sticky',
@@ -349,7 +349,7 @@ export default function BrochureSection({ projectName = 'MANCHANBALLE', sitePlan
             </div>
           </div>
 
-          {/* NAVA page overlay — project lockup + CTA */}
+          {/* NAVA page overlay â€” project lockup + CTA */}
           <div style={{ position: 'absolute', inset: 0, zIndex: 8, pointerEvents: 'none' }}>
             {/* Project name lockup */}
             <div
@@ -441,7 +441,7 @@ export default function BrochureSection({ projectName = 'MANCHANBALLE', sitePlan
                   el.style.boxShadow = 'var(--shadow-md)'
                 }}
               >
-                XPLORE THE MAP <span style={{ transition: 'transform .25s' }}>→</span>
+                XPLORE THE MAP <span style={{ transition: 'transform .25s' }}>â†’</span>
               </button>
             </div>
           </div>
@@ -487,3 +487,4 @@ export default function BrochureSection({ projectName = 'MANCHANBALLE', sitePlan
     </>
   )
 }
+
