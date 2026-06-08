@@ -32,7 +32,7 @@ const PLACEHOLDER_PHOTOS = [
   'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=900&q=70',
 ]
 
-const HERO_PHOTO = '/plot-view.png'
+const HERO_PHOTO = 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1600&q=72'
 
 export default function BrochureSection({ projectName = 'MANCHANBALLE', sitePlanImageUrl, photos, onExplore }: Props) {
   const stageWrapRef = useRef<HTMLDivElement>(null)
@@ -46,7 +46,6 @@ export default function BrochureSection({ projectName = 'MANCHANBALLE', sitePlan
   const navaCTARef = useRef<HTMLDivElement>(null)
   const heroContoursRef = useRef<HTMLDivElement>(null)
   const scrollHintRef = useRef<HTMLDivElement>(null)
-  const bgImageRef = useRef<HTMLDivElement>(null)
   const lastProgressRef = useRef(0)
   const mouseRef = useRef({ x: 0, y: 0 })
 
@@ -93,7 +92,6 @@ export default function BrochureSection({ projectName = 'MANCHANBALLE', sitePlan
         if (planeFrameRef.current)   planeFrameRef.current.style.opacity  = String(dock * 0.9)
         if (planeShadowRef.current)  planeShadowRef.current.style.opacity = String(dock * 0.85)
         if (heroContoursRef.current) heroContoursRef.current.style.opacity = String(dock * 0.9)
-        if (bgImageRef.current)      bgImageRef.current.style.opacity     = String(dock * 0.92)
 
         // Project lockup — always fully opaque, no fade
         if (projLockupRef.current) {
@@ -255,31 +253,6 @@ export default function BrochureSection({ projectName = 'MANCHANBALLE', sitePlan
             </div>
           ))}
 
-          {/* Full-screen background image — fades in with dock */}
-          <div
-            ref={bgImageRef}
-            style={{
-              position: 'absolute',
-              inset: 0,
-              zIndex: 2,
-              opacity: 0,
-              pointerEvents: 'none',
-            }}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/plot-view.png"
-              alt=""
-              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-            />
-            {/* Dark scrim so text + plane stay readable */}
-            <div style={{
-              position: 'absolute',
-              inset: 0,
-              background: 'linear-gradient(to bottom, rgba(22,19,15,.35) 0%, rgba(22,19,15,.18) 50%, rgba(22,19,15,.50) 100%)',
-            }} />
-          </div>
-
           {/* Plane shadow */}
           <div
             ref={planeShadowRef}
@@ -351,52 +324,12 @@ export default function BrochureSection({ projectName = 'MANCHANBALLE', sitePlan
                   background: '#EFEAE0',
                 }}
               >
-                {sitePlanImageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={sitePlanImageUrl}
-                    alt="Site plan"
-                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                  />
-                ) : (
-                  /* Placeholder master plan SVG */
-                  <svg viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice" style={{ width: '100%', height: '100%', display: 'block' }}>
-                    <rect x="0" y="0" width="800" height="450" fill="#EFEAE0" />
-                    <rect x="0" y="206" width="800" height="34" fill="#E3DBCB" />
-                    <rect x="376" y="0" width="30" height="450" fill="#E3DBCB" />
-                    {/* Plot blocks */}
-                    {[
-                      [34,28,3,3], [440,22,5,3], [34,260,3,2], [440,260,5,2]
-                    ].flatMap(([ox,oy,cols,rows], bi) =>
-                      Array.from({ length: rows as number }, (_, r) =>
-                        Array.from({ length: cols as number }, (_, c) => {
-                          const colors = ['#35898D','#35898D','#9F2E19','#35898D','#B5B1A7']
-                          const idx = (bi * 6 + r * (cols as number) + c) % colors.length
-                          return (
-                            <rect
-                              key={`${bi}-${r}-${c}`}
-                              x={(ox as number) + c * 50}
-                              y={(oy as number) + r * 37}
-                              width="44"
-                              height="30"
-                              rx="2"
-                              fill={colors[idx]}
-                              opacity={idx === 4 ? 0.6 : 0.92}
-                            />
-                          )
-                        })
-                      )
-                    )}
-                    <g stroke="#B5B1A7" strokeOpacity=".5" fill="none" strokeWidth="1">
-                      <path d="M0,120 C200,90 360,140 800,110" />
-                      <path d="M0,348 C220,320 420,360 800,330" />
-                    </g>
-                    <text x="20" y="30" fontFamily="Barlow Semi Condensed, sans-serif" fontWeight="700" fontSize="17" letterSpacing="1.5" fill="#891311">
-                      {projectName.toUpperCase()} · MASTER PLAN
-                    </text>
-                    <text x="770" y="30" textAnchor="end" fontFamily="Barlow Semi Condensed, sans-serif" fontSize="16" fill="#524C42">N ↑</text>
-                  </svg>
-                )}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={sitePlanImageUrl ?? '/plot-view.png'}
+                  alt="Plot view"
+                  style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                />
               </div>
 
               {/* Glass frame border */}
