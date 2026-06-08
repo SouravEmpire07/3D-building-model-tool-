@@ -10,20 +10,15 @@ export default async function LandingPage() {
   const { data: projects } = await supabase
     .from('projects')
     .select(`
-      id, name, slug, latitude, longitude, thumbnail_url,
-      phases(
-        id, display_order, site_plan_image_url,
-        plots(status, total_price)
-      )
+      id, name, slug, latitude, longitude, thumbnail_url, site_plan_image_url,
+      plots(status, total_price)
     `)
     .eq('is_published', true)
 
   const mapProjects: MapProject[] = (projects ?? []).map((p) => {
-    const allPlots = (p.phases ?? []).flatMap(
-      (ph: { id: string; display_order: number; site_plan_image_url: string | null; plots?: { status: string; total_price: number | null }[] }) => ph.plots ?? []
-    )
-    const availableCount = allPlots.filter((pl) => pl.status === 'available').length
-    const prices = allPlots.map((pl) => pl.total_price).filter((v): v is number => v !== null)
+    const plots = (p.plots ?? []) as { status: string; total_price: number | null }[]
+    const availableCount = plots.filter((pl) => pl.status === 'available').length
+    const prices = plots.map((pl) => pl.total_price).filter((v): v is number => v !== null)
     return {
       id: p.id,
       name: p.name,
@@ -37,14 +32,12 @@ export default async function LandingPage() {
   })
 
   const featuredProject = (projects ?? [])[0] ?? null
-  const featuredPhases = (featuredProject?.phases ?? []) as { id: string; display_order: number; site_plan_image_url: string | null }[]
-  const firstPhase = featuredPhases.sort((a, b) => a.display_order - b.display_order)[0] ?? null
 
   return (
     <LandingClient
       mapProjects={mapProjects}
       projectName={featuredProject?.name ?? 'MANCHANBALLE'}
-      sitePlanImageUrl={firstPhase?.site_plan_image_url ?? undefined}
+      sitePlanImageUrl={(featuredProject as unknown as { site_plan_image_url?: string | null })?.site_plan_image_url ?? undefined}
     />
   )
 }

@@ -21,6 +21,7 @@ export interface SitePlanPlot {
   facing: string | null
   total_price: number | null
   cost_per_sqft: number | null
+  phase_name: string | null
 }
 
 interface Props {

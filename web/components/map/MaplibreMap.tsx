@@ -115,6 +115,10 @@ export default function MaplibreMap({ projects }: Props) {
 
       markersRef.current.push({ marker, el })
     })
+
+    if (validProjects.length === 1 && markersRef.current.length === 1) {
+      handlePinClick(validProjects[0], markersRef.current[0].el)
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapInstance, projects])
 

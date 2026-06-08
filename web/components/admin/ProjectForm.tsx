@@ -40,6 +40,9 @@ export default function ProjectForm({ project }: ProjectFormProps) {
   const [isPublished, setIsPublished] = useState(project?.is_published ?? false)
   const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(project?.thumbnail_url ?? null)
   const [brochureUrl, setBrochureUrl] = useState<string | null>(project?.brochure_url ?? null)
+  const [sitePlanUrl, setSitePlanUrl] = useState<string | null>((project as unknown as { site_plan_image_url?: string | null })?.site_plan_image_url ?? null)
+  const [sitePlanWidth, setSitePlanWidth] = useState<number | null>((project as unknown as { site_plan_width?: number | null })?.site_plan_width ?? null)
+  const [sitePlanHeight, setSitePlanHeight] = useState<number | null>((project as unknown as { site_plan_height?: number | null })?.site_plan_height ?? null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -66,6 +69,9 @@ export default function ProjectForm({ project }: ProjectFormProps) {
       is_published: isPublished,
       thumbnail_url: thumbnailUrl,
       brochure_url: brochureUrl,
+      site_plan_image_url: sitePlanUrl,
+      site_plan_width: sitePlanWidth,
+      site_plan_height: sitePlanHeight,
     }
 
     try {
@@ -187,6 +193,30 @@ export default function ProjectForm({ project }: ProjectFormProps) {
             {isPublished ? 'Published' : 'Draft'}
           </span>
         </button>
+      </div>
+
+      <div>
+        <FileUpload
+          label="Site Plan Image"
+          bucket="site-plans"
+          storagePath={`${formId}/site-plan.jpg`}
+          accept="image/*"
+          currentUrl={sitePlanUrl}
+          onUpload={(url) => {
+            setSitePlanUrl(url)
+            const img = new window.Image()
+            img.onload = () => {
+              setSitePlanWidth(img.naturalWidth)
+              setSitePlanHeight(img.naturalHeight)
+            }
+            img.src = url
+          }}
+        />
+        {sitePlanWidth && sitePlanHeight && (
+          <p className="mt-1 text-xs text-gray-400">
+            Dimensions detected: {sitePlanWidth} × {sitePlanHeight}px
+          </p>
+        )}
       </div>
 
       <FileUpload

@@ -24,12 +24,12 @@ const TILE_CONFIGS = [
 ]
 
 const PLACEHOLDER_PHOTOS = [
-  'https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1200&q=70',
-  'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=900&q=70',
-  'https://images.unsplash.com/photo-1472214103451-9374bd1c798e?auto=format&fit=crop&w=1200&q=70',
-  'https://images.unsplash.com/photo-1426604966848-d7adac402bff?auto=format&fit=crop&w=1000&q=70',
-  'https://images.unsplash.com/photo-1439066615861-d1af74d74000?auto=format&fit=crop&w=1200&q=70',
-  'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=900&q=70',
+  '/images/DJI_20260511123345_0358_D.JPG',
+  '/images/DJI_20260511122708_0344_D.JPG',
+  '/images/DJI_20260511122243_0332_D.JPG',
+  '/images/DJI_20260209152615_0233_D.JPG',
+  '/images/manchanabele-dam.jpg',
+  '/images/view.JPG',
 ]
 
 const HERO_PHOTO = 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1600&q=72'

@@ -12,7 +12,6 @@ type PlotStatus = 'available' | 'booked' | 'blocked'
 interface PlotListProps {
   plots: Plot[]
   projectId: string
-  phaseId: string
 }
 
 const STATUS_COLORS: Record<PlotStatus, string> = {
@@ -32,7 +31,7 @@ function formatCurrency(n: number | null) {
   return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n)
 }
 
-export default function PlotList({ plots: initialPlots, projectId, phaseId }: PlotListProps) {
+export default function PlotList({ plots: initialPlots, projectId }: PlotListProps) {
   const [plots, setPlots] = useState<Plot[]>(initialPlots)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [updatingId, setUpdatingId] = useState<string | null>(null)
@@ -90,7 +89,7 @@ export default function PlotList({ plots: initialPlots, projectId, phaseId }: Pl
     supabase
       .from('plots')
       .select('*')
-      .eq('phase_id', phaseId)
+      .eq('project_id', projectId)
       .order('plot_identifier')
       .then(({ data }) => {
         if (data) setPlots(data)
@@ -126,7 +125,7 @@ export default function PlotList({ plots: initialPlots, projectId, phaseId }: Pl
             </button>
           )}
           <Link
-            href={`/admin/projects/${projectId}/phases/${phaseId}/plots/new`}
+            href={`/admin/projects/${projectId}/plots/new`}
             className="px-3 py-1.5 text-sm font-medium text-white bg-gray-900 rounded-md hover:bg-gray-800 transition-colors"
           >
             + Add Plot
@@ -155,6 +154,7 @@ export default function PlotList({ plots: initialPlots, projectId, phaseId }: Pl
                   />
                 </th>
                 <th className="text-left px-4 py-3 font-medium text-gray-500">Identifier</th>
+                <th className="text-left px-4 py-3 font-medium text-gray-500">Phase</th>
                 <th className="text-left px-4 py-3 font-medium text-gray-500">Dimensions</th>
                 <th className="text-left px-4 py-3 font-medium text-gray-500">Facing</th>
                 <th className="text-left px-4 py-3 font-medium text-gray-500">Status</th>
@@ -174,6 +174,7 @@ export default function PlotList({ plots: initialPlots, projectId, phaseId }: Pl
                     />
                   </td>
                   <td className="px-4 py-3 font-medium text-gray-900">{plot.plot_identifier}</td>
+                  <td className="px-4 py-3 text-gray-500 text-xs">{(plot as unknown as { phase_name?: string | null }).phase_name ?? '—'}</td>
                   <td className="px-4 py-3 text-gray-600">
                     {plot.width_ft && plot.depth_ft
                       ? `${plot.width_ft}×${plot.depth_ft} ft`
@@ -232,7 +233,7 @@ export default function PlotList({ plots: initialPlots, projectId, phaseId }: Pl
                   <td className="px-4 py-3 text-gray-600">{formatCurrency(plot.total_price)}</td>
                   <td className="px-4 py-3 text-right">
                     <Link
-                      href={`/admin/projects/${projectId}/phases/${phaseId}/plots/${plot.id}`}
+                      href={`/admin/projects/${projectId}/plots/${plot.id}`}
                       className="text-xs text-gray-400 hover:text-gray-900 transition-colors"
                     >
                       Edit

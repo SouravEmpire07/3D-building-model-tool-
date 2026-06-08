@@ -8,7 +8,7 @@ interface Props {
   facing: string | null
   totalPrice: number | null
   projectSlug: string
-  phaseOrder: number
+  phaseOrder: number | null
 }
 
 function formatPrice(amount: number): string {
@@ -28,7 +28,7 @@ export default function WhatsappShare({
   phaseOrder,
 }: Props) {
   function handleShare() {
-    const url = `${window.location.origin}/project/${projectSlug}/phase/${phaseOrder}/plot/${plotIdentifier}`
+    const url = `${window.location.origin}/project/${projectSlug}/plot/${plotIdentifier}`
     const lines: string[] = [
       `*${plotIdentifier}*`,
     ]

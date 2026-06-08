@@ -265,8 +265,10 @@ export type Database = {
           facing: Database["public"]["Enums"]["plot_facing"] | null
           id: string
           phase_id: string
+          phase_name: string | null
           plot_identifier: string
           polygon_coordinates: Json | null
+          project_id: string | null
           status: Database["public"]["Enums"]["plot_status"]
           status_changed_at: string | null
           survey_number: string | null
@@ -283,9 +285,11 @@ export type Database = {
           depth_ft?: number | null
           facing?: Database["public"]["Enums"]["plot_facing"] | null
           id?: string
-          phase_id: string
+          phase_id?: string
+          phase_name?: string | null
           plot_identifier: string
           polygon_coordinates?: Json | null
+          project_id?: string | null
           status?: Database["public"]["Enums"]["plot_status"]
           status_changed_at?: string | null
           survey_number?: string | null
@@ -303,8 +307,10 @@ export type Database = {
           facing?: Database["public"]["Enums"]["plot_facing"] | null
           id?: string
           phase_id?: string
+          phase_name?: string | null
           plot_identifier?: string
           polygon_coordinates?: Json | null
+          project_id?: string | null
           status?: Database["public"]["Enums"]["plot_status"]
           status_changed_at?: string | null
           survey_number?: string | null
@@ -321,6 +327,13 @@ export type Database = {
             referencedRelation: "phases"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "plots_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
         ]
       }
       projects: {
@@ -332,6 +345,9 @@ export type Database = {
           latitude: number | null
           longitude: number | null
           name: string
+          site_plan_height: number | null
+          site_plan_image_url: string | null
+          site_plan_width: number | null
           slug: string
           thumbnail_url: string | null
         }
@@ -343,6 +359,9 @@ export type Database = {
           latitude?: number | null
           longitude?: number | null
           name: string
+          site_plan_height?: number | null
+          site_plan_image_url?: string | null
+          site_plan_width?: number | null
           slug: string
           thumbnail_url?: string | null
         }
@@ -354,6 +373,9 @@ export type Database = {
           latitude?: number | null
           longitude?: number | null
           name?: string
+          site_plan_height?: number | null
+          site_plan_image_url?: string | null
+          site_plan_width?: number | null
           slug?: string
           thumbnail_url?: string | null
         }

@@ -5,19 +5,29 @@ import type { SitePlanPlot } from './PlotPolygon'
 
 interface Props {
   plots: SitePlanPlot[]
+  selectedPhases: string[]
   selectedSizes: string[]
   selectedFacings: string[]
+  onPhaseChange: (phases: string[]) => void
   onSizeChange: (sizes: string[]) => void
   onFacingChange: (facings: string[]) => void
 }
 
 export default function FilterBar({
   plots,
+  selectedPhases,
   selectedSizes,
   selectedFacings,
+  onPhaseChange,
   onSizeChange,
   onFacingChange,
 }: Props) {
+  const phases = useMemo(() => {
+    const seen = new Set<string>()
+    plots.forEach((p) => { if (p.phase_name) seen.add(p.phase_name) })
+    return Array.from(seen).sort()
+  }, [plots])
+
   const sizes = useMemo(() => {
     const seen = new Set<string>()
     plots.forEach((p) => {
@@ -36,6 +46,14 @@ export default function FilterBar({
     return Array.from(seen).sort()
   }, [plots])
 
+  function togglePhase(phase: string) {
+    onPhaseChange(
+      selectedPhases.includes(phase)
+        ? selectedPhases.filter((p) => p !== phase)
+        : [...selectedPhases, phase]
+    )
+  }
+
   function toggleSize(size: string) {
     onSizeChange(
       selectedSizes.includes(size)
@@ -52,9 +70,22 @@ export default function FilterBar({
     )
   }
 
-  const hasFilters = selectedSizes.length > 0 || selectedFacings.length > 0
+  const hasFilters = selectedPhases.length > 0 || selectedSizes.length > 0 || selectedFacings.length > 0
 
-  if (sizes.length === 0 && facings.length === 0) return null
+  if (phases.length <= 1 && sizes.length === 0 && facings.length === 0) return null
+
+  const chipStyle = (active: boolean) => ({
+    fontFamily: 'var(--font-body)',
+    fontSize: 13,
+    fontWeight: 500,
+    padding: '6px 13px',
+    borderRadius: 999,
+    border: `1px solid ${active ? 'var(--forest-green)' : 'var(--n-300)'}`,
+    background: active ? 'var(--forest-green)' : 'var(--surface)',
+    color: active ? '#fff' : 'var(--n-600)',
+    cursor: 'pointer',
+    transition: 'all .15s',
+  } as React.CSSProperties)
 
   return (
     <div
@@ -68,31 +99,36 @@ export default function FilterBar({
         Filter
       </span>
 
+      {/* Phase chips — only shown when there are 2+ phases */}
+      {phases.length >= 2 && (
+        <div className="flex flex-wrap gap-1.5">
+          {phases.map((phase) => (
+            <button
+              key={phase}
+              onClick={() => togglePhase(phase)}
+              style={chipStyle(selectedPhases.includes(phase))}
+            >
+              {phase}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {phases.length >= 2 && (sizes.length > 0 || facings.length > 0) && (
+        <span style={{ color: 'var(--n-300)', userSelect: 'none' }}>|</span>
+      )}
+
       {sizes.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
-          {sizes.map((size) => {
-            const active = selectedSizes.includes(size)
-            return (
-              <button
-                key={size}
-                onClick={() => toggleSize(size)}
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 13,
-                  fontWeight: 500,
-                  padding: '6px 13px',
-                  borderRadius: 999,
-                  border: `1px solid ${active ? 'var(--forest-green)' : 'var(--n-300)'}`,
-                  background: active ? 'var(--forest-green)' : 'var(--surface)',
-                  color: active ? '#fff' : 'var(--n-600)',
-                  cursor: 'pointer',
-                  transition: 'all .15s',
-                }}
-              >
-                {size} ft
-              </button>
-            )
-          })}
+          {sizes.map((size) => (
+            <button
+              key={size}
+              onClick={() => toggleSize(size)}
+              style={chipStyle(selectedSizes.includes(size))}
+            >
+              {size} ft
+            </button>
+          ))}
         </div>
       )}
 
@@ -102,35 +138,21 @@ export default function FilterBar({
 
       {facings.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
-          {facings.map((facing) => {
-            const active = selectedFacings.includes(facing)
-            return (
-              <button
-                key={facing}
-                onClick={() => toggleFacing(facing)}
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 13,
-                  fontWeight: 500,
-                  padding: '6px 13px',
-                  borderRadius: 999,
-                  border: `1px solid ${active ? 'var(--forest-green)' : 'var(--n-300)'}`,
-                  background: active ? 'var(--forest-green)' : 'var(--surface)',
-                  color: active ? '#fff' : 'var(--n-600)',
-                  cursor: 'pointer',
-                  transition: 'all .15s',
-                }}
-              >
-                {facing}
-              </button>
-            )
-          })}
+          {facings.map((facing) => (
+            <button
+              key={facing}
+              onClick={() => toggleFacing(facing)}
+              style={chipStyle(selectedFacings.includes(facing))}
+            >
+              {facing}
+            </button>
+          ))}
         </div>
       )}
 
       {hasFilters && (
         <button
-          onClick={() => { onSizeChange([]); onFacingChange([]) }}
+          onClick={() => { onPhaseChange([]); onSizeChange([]); onFacingChange([]) }}
           className="ml-auto shrink-0"
           style={{ fontSize: 12, color: 'var(--n-500)', background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline', transition: 'color .15s' }}
           onMouseEnter={(e) => { (e.target as HTMLElement).style.color = 'var(--ink)' }}

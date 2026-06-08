@@ -8,30 +8,29 @@ import { createBrowserClient } from '@/lib/supabase/client'
 import PlotPolygon, { type SitePlanPlot } from './PlotPolygon'
 import FilterBar from './FilterBar'
 
-const viewStateKey = (phaseId: string) => `site-plan-view-${phaseId}`
+const viewStateKey = (projectId: string) => `site-plan-view-${projectId}`
 
 interface Props {
-  phaseId: string
+  projectId: string
   imageUrl: string
   imageWidth: number
   imageHeight: number
   plots: SitePlanPlot[]
   projectSlug: string
-  phaseOrder: number
 }
 
 export default function SitePlanViewer({
-  phaseId,
+  projectId,
   imageUrl,
   imageWidth,
   imageHeight,
   plots: initialPlots,
   projectSlug,
-  phaseOrder,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<L.Map | null>(null)
   const [plots, setPlots] = useState<SitePlanPlot[]>(initialPlots)
+  const [selectedPhases, setSelectedPhases] = useState<string[]>([])
   const [selectedSizes, setSelectedSizes] = useState<string[]>([])
   const [selectedFacings, setSelectedFacings] = useState<string[]>([])
   const router = useRouter()
@@ -52,9 +51,8 @@ export default function SitePlanViewer({
 
     L.imageOverlay(imageUrl, bounds).addTo(leafletMap)
 
-    // Restore or fit initial view
     try {
-      const saved = sessionStorage.getItem(viewStateKey(phaseId))
+      const saved = sessionStorage.getItem(viewStateKey(projectId))
       if (saved) {
         const { center, zoom } = JSON.parse(saved) as { center: L.LatLngExpression; zoom: number }
         leafletMap.setView(center, zoom)
@@ -68,7 +66,7 @@ export default function SitePlanViewer({
     const saveView = () => {
       try {
         sessionStorage.setItem(
-          viewStateKey(phaseId),
+          viewStateKey(projectId),
           JSON.stringify({ center: leafletMap.getCenter(), zoom: leafletMap.getZoom() })
         )
       } catch { /* storage unavailable */ }
@@ -83,21 +81,21 @@ export default function SitePlanViewer({
       leafletMap.remove()
       setMap(null)
     }
-  }, [imageUrl, imageWidth, imageHeight, phaseId])
+  }, [imageUrl, imageWidth, imageHeight, projectId])
 
   // Supabase Realtime — live plot status updates
   useEffect(() => {
     const supabase = createBrowserClient()
 
     const channel = supabase
-      .channel(`phase-plots-${phaseId}`)
+      .channel(`project-plots-${projectId}`)
       .on(
         'postgres_changes',
         {
           event: 'UPDATE',
           schema: 'public',
           table: 'plots',
-          filter: `phase_id=eq.${phaseId}`,
+          filter: `project_id=eq.${projectId}`,
         },
         (payload) => {
           const updated = payload.new as { id: string; status: 'available' | 'booked' | 'blocked' }
@@ -109,36 +107,48 @@ export default function SitePlanViewer({
       .subscribe()
 
     return () => { supabase.removeChannel(channel) }
-  }, [phaseId])
+  }, [projectId])
 
   const handlePlotClick = useCallback(
     (identifier: string) => {
-      router.push(`/project/${projectSlug}/phase/${phaseOrder}/plot/${identifier}`)
+      router.push(`/project/${projectSlug}/plot/${identifier}`)
     },
-    [router, projectSlug, phaseOrder]
+    [router, projectSlug]
   )
 
+  // A plot is dimmed when any filter is active and the plot doesn't match
   const isPlotVisible = useCallback(
     (plot: SitePlanPlot): boolean => {
+      // Phase filter: if phases selected, only matching phase is fully visible
+      const phaseOk =
+        selectedPhases.length === 0 ||
+        (plot.phase_name !== null && selectedPhases.includes(plot.phase_name))
+
+      // Size filter
       const sizeOk =
         selectedSizes.length === 0 ||
         (plot.width_ft !== null &&
           plot.depth_ft !== null &&
           selectedSizes.includes(`${plot.width_ft}x${plot.depth_ft}`))
+
+      // Facing filter
       const facingOk =
         selectedFacings.length === 0 ||
         (plot.facing !== null && selectedFacings.includes(plot.facing))
-      return sizeOk && facingOk
+
+      return phaseOk && sizeOk && facingOk
     },
-    [selectedSizes, selectedFacings]
+    [selectedPhases, selectedSizes, selectedFacings]
   )
 
   return (
     <div className="flex flex-col h-full">
       <FilterBar
         plots={plots}
+        selectedPhases={selectedPhases}
         selectedSizes={selectedSizes}
         selectedFacings={selectedFacings}
+        onPhaseChange={setSelectedPhases}
         onSizeChange={setSelectedSizes}
         onFacingChange={setSelectedFacings}
       />
@@ -163,7 +173,6 @@ export default function SitePlanViewer({
           ))}
         </div>
 
-        {/* PlotPolygon components add Leaflet polygons imperatively */}
         {map &&
           plots.map((plot) => (
             <PlotPolygon

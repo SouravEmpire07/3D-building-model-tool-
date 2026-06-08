@@ -22,7 +22,6 @@ interface PlotFormProps {
   images?: PlotImage[]
   documents?: PlotDocument[]
   charges?: PlotCharge[]
-  phaseId: string
   projectId: string
 }
 
@@ -39,7 +38,6 @@ export default function PlotForm({
   images: initialImages = [],
   documents: initialDocs = [],
   charges: initialCharges = [],
-  phaseId,
   projectId,
 }: PlotFormProps) {
   const router = useRouter()
@@ -55,6 +53,7 @@ export default function PlotForm({
   const [costPerSqft, setCostPerSqft] = useState(plot?.cost_per_sqft?.toString() ?? '')
   const [totalPrice, setTotalPrice] = useState(plot?.total_price?.toString() ?? '')
   const [tour360Url, setTour360Url] = useState(plot?.tour_360_url ?? '')
+  const [phaseName, setPhaseName] = useState((plot as unknown as { phase_name?: string | null })?.phase_name ?? '')
 
   const [charges, setCharges] = useState<ChargeRow[]>(
     initialCharges.map((c) => ({
@@ -115,7 +114,8 @@ export default function PlotForm({
 
     const payload = {
       plot_identifier: identifier.trim(),
-      phase_id: phaseId,
+      project_id: projectId,
+      phase_name: phaseName.trim() || null,
       width_ft: widthFt ? parseInt(widthFt) : null,
       depth_ft: depthFt ? parseInt(depthFt) : null,
       area_sqft: areaSqft ? parseFloat(areaSqft) : null,
@@ -179,7 +179,7 @@ export default function PlotForm({
     showToast(isEdit ? 'Plot saved.' : 'Plot created.')
 
     if (!isEdit && plotId) {
-      router.push(`/admin/projects/${projectId}/phases/${phaseId}/plots/${plotId}`)
+      router.push(`/admin/projects/${projectId}/plots/${plotId}`)
     }
   }
 
@@ -190,7 +190,7 @@ export default function PlotForm({
     setDeleting(true)
     const supabase = createBrowserClient()
     await supabase.from('plots').delete().eq('id', plot.id)
-    router.push(`/admin/projects/${projectId}/phases/${phaseId}/plots`)
+    router.push(`/admin/projects/${projectId}/plots`)
   }
 
   async function handleAddImage(publicUrl: string) {
@@ -259,8 +259,21 @@ export default function PlotForm({
               placeholder="e.g. P1-01"
               className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
             />
-            <p className="mt-1 text-xs text-gray-400">Alphanumeric and hyphens only. Unique per phase.</p>
+            <p className="mt-1 text-xs text-gray-400">Alphanumeric and hyphens only. Unique per project.</p>
           </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Phase</label>
+            <input
+              type="text"
+              value={phaseName}
+              onChange={(e) => setPhaseName(e.target.value)}
+              placeholder="e.g. Phase 1"
+              className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Facing</label>
             <select
@@ -443,7 +456,7 @@ export default function PlotForm({
             <FileUpload
               label="Add image"
               bucket="plot-gallery"
-              storagePath={`${projectId}/${phaseId}/${plot!.id}/${Date.now()}.jpg`}
+              storagePath={`${projectId}/${plot!.id}/${Date.now()}.jpg`}
               accept="image/*"
               onUpload={handleAddImage}
             />
@@ -461,7 +474,7 @@ export default function PlotForm({
           <FileUpload
             label="360° panorama image"
             bucket="plot-360"
-            storagePath={`${projectId}/${phaseId}/${plot!.id}/tour.jpg`}
+            storagePath={`${projectId}/${plot!.id}/tour.jpg`}
             accept="image/*"
             currentUrl={tour360Url || null}
             onUpload={(url) => {
@@ -517,7 +530,7 @@ export default function PlotForm({
               <FileUpload
                 label="Upload document (PDF)"
                 bucket="plot-docs"
-                storagePath={`${projectId}/${phaseId}/${plot!.id}/${Date.now()}.pdf`}
+                storagePath={`${projectId}/${plot!.id}/${Date.now()}.pdf`}
                 accept=".pdf"
                 isPrivate
                 onUpload={(path) => setPendingDocUrl(path)}

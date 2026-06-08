@@ -1,0 +1,244 @@
+import { createServerClient } from '@/lib/supabase/server'
+import { notFound } from 'next/navigation'
+import Link from 'next/link'
+import Gallery from '@/components/plot/Gallery'
+import Tour360 from '@/components/plot/Tour360'
+import PricingBreakdown from '@/components/plot/PricingBreakdown'
+import DocumentList from '@/components/plot/DocumentList'
+import WhatsappShare from '@/components/plot/WhatsappShare'
+import SiteVisitForm from '@/components/forms/SiteVisitForm'
+import RevealSection from '@/components/ui/RevealSection'
+
+interface Params {
+  slug: string
+  identifier: string
+}
+
+const STATUS_LABEL: Record<string, string> = {
+  available: 'Available',
+  booked: 'Booked',
+  blocked: 'Blocked',
+}
+
+const STATUS_COLOR: Record<string, string> = {
+  available: 'color-mix(in srgb, var(--forest-green) 15%, #fff)',
+  booked:    'color-mix(in srgb, var(--indian-red) 12%, #fff)',
+  blocked:   'var(--n-50)',
+}
+
+const STATUS_TEXT_COLOR: Record<string, string> = {
+  available: 'var(--forest-deep)',
+  booked:    'var(--indian-red)',
+  blocked:   'var(--n-500)',
+}
+
+export default async function PlotDetailPage({ params }: { params: Promise<Params> }) {
+  const { slug, identifier } = await params
+  const supabase = await createServerClient()
+
+  const { data: project } = await supabase
+    .from('projects')
+    .select('id, name, slug')
+    .eq('slug', slug)
+    .eq('is_published', true)
+    .single()
+
+  if (!project) notFound()
+
+  const { data: plot } = await supabase
+    .from('plots')
+    .select(
+      `id, plot_identifier, status, phase_name, width_ft, depth_ft, area_sqft, facing,
+       cost_per_sqft, total_price, tour_360_url, survey_number, boundaries_description,
+       plot_images(id, image_url, display_order),
+       plot_documents(id, display_name, file_url),
+       plot_charges(id, label, charge_type, value, display_order)`
+    )
+    .eq('project_id', project.id)
+    .eq('plot_identifier', identifier)
+    .single()
+
+  if (!plot) notFound()
+
+  const images = [...(plot.plot_images ?? [])].sort(
+    (a, b) => (a.display_order ?? 0) - (b.display_order ?? 0)
+  )
+  const documents = plot.plot_documents ?? []
+  const charges = [...(plot.plot_charges ?? [])].sort(
+    (a, b) => (a.display_order ?? 0) - (b.display_order ?? 0)
+  )
+
+  return (
+    <div className="min-h-screen" style={{ background: 'var(--paper)' }}>
+      {/* Sticky top bar */}
+      <div
+        className="sticky top-0 z-20 backdrop-blur-sm"
+        style={{ background: 'color-mix(in srgb, var(--surface) 95%, transparent)', borderBottom: '1px solid var(--n-100)' }}
+      >
+        <div className="max-w-3xl mx-auto px-4 md:px-6 py-3 flex items-center justify-between">
+          <nav className="flex items-center gap-1.5 overflow-hidden" style={{ fontSize: 12, fontFamily: 'var(--font-body)', color: 'var(--n-400)' }}>
+            <Link href="/" style={{ color: 'var(--n-400)', textDecoration: 'none' }} className="shrink-0">Home</Link>
+            <span>/</span>
+            <Link
+              href={`/project/${slug}`}
+              style={{ color: 'var(--n-400)', textDecoration: 'none' }}
+              className="truncate max-w-[120px]"
+            >
+              {project.name}
+            </Link>
+            <span>/</span>
+            <span style={{ color: 'var(--ink)', fontWeight: 500 }} className="shrink-0">{plot.plot_identifier}</span>
+          </nav>
+
+          <Link
+            href={`/project/${slug}`}
+            className="shrink-0 flex items-center gap-1"
+            style={{ fontSize: 12, color: 'var(--n-500)', textDecoration: 'none', transition: 'color .15s' }}
+          >
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+            </svg>
+            Site Plan
+          </Link>
+        </div>
+      </div>
+
+      <div className="max-w-3xl mx-auto px-4 md:px-6 py-8 space-y-10">
+        {/* Plot header */}
+        <div className="space-y-4">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(24px,5vw,36px)', fontWeight: 700, color: 'var(--ink)', lineHeight: 1.1 }}>
+                {plot.plot_identifier}
+              </h1>
+              <p style={{ fontSize: 13, color: 'var(--n-500)', fontFamily: 'var(--font-body)', marginTop: 6 }}>
+                {plot.phase_name ? `${plot.phase_name} · ` : ''}{project.name}
+              </p>
+            </div>
+            <span
+              className="shrink-0"
+              style={{
+                fontSize: 12,
+                fontWeight: 600,
+                fontFamily: 'var(--font-body)',
+                padding: '6px 14px',
+                borderRadius: 999,
+                background: STATUS_COLOR[plot.status] ?? 'var(--n-50)',
+                color: STATUS_TEXT_COLOR[plot.status] ?? 'var(--n-500)',
+              }}
+            >
+              {STATUS_LABEL[plot.status] ?? plot.status}
+            </span>
+          </div>
+
+          {/* Key specs */}
+          <RevealSection stagger className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            {plot.width_ft && plot.depth_ft && (
+              <div style={{ background: 'var(--n-50)', borderRadius: 12, padding: '16px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <p style={{ fontSize: 10, color: 'var(--n-400)', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600, fontFamily: 'var(--font-body)' }}>Dimensions</p>
+                <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)', fontFamily: 'var(--font-body)' }}>{plot.width_ft}×{plot.depth_ft} ft</p>
+              </div>
+            )}
+            {plot.area_sqft && (
+              <div style={{ background: 'var(--n-50)', borderRadius: 12, padding: '16px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <p style={{ fontSize: 10, color: 'var(--n-400)', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600, fontFamily: 'var(--font-body)' }}>Area</p>
+                <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)', fontFamily: 'var(--font-body)' }}>
+                  {Number(plot.area_sqft).toLocaleString('en-IN')} sqft
+                </p>
+              </div>
+            )}
+            {plot.facing && (
+              <div style={{ background: 'var(--n-50)', borderRadius: 12, padding: '16px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <p style={{ fontSize: 10, color: 'var(--n-400)', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600, fontFamily: 'var(--font-body)' }}>Facing</p>
+                <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)', fontFamily: 'var(--font-body)' }}>{plot.facing}</p>
+              </div>
+            )}
+            {plot.survey_number && (
+              <div style={{ background: 'var(--n-50)', borderRadius: 12, padding: '16px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <p style={{ fontSize: 10, color: 'var(--n-400)', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600, fontFamily: 'var(--font-body)' }}>Survey No.</p>
+                <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)', fontFamily: 'var(--font-body)' }}>{plot.survey_number}</p>
+              </div>
+            )}
+          </RevealSection>
+        </div>
+
+        {images.length > 0 && (
+          <RevealSection>
+            <Gallery images={images} />
+          </RevealSection>
+        )}
+
+        {plot.tour_360_url && (
+          <RevealSection>
+            <Tour360 tourUrl={plot.tour_360_url} />
+          </RevealSection>
+        )}
+
+        <RevealSection>
+          <PricingBreakdown
+            costPerSqft={plot.cost_per_sqft}
+            totalPrice={plot.total_price}
+            areaSqft={plot.area_sqft}
+            charges={charges.map((c) => ({
+              id: c.id,
+              label: c.label,
+              charge_type: c.charge_type as 'percentage' | 'flat',
+              value: Number(c.value),
+              display_order: c.display_order ?? 0,
+            }))}
+          />
+        </RevealSection>
+
+        {plot.boundaries_description && (
+          <RevealSection>
+            <section className="space-y-3">
+              <h2 style={{ fontSize: 18, fontWeight: 600, color: 'var(--ink)', fontFamily: 'var(--font-body)' }}>Boundaries</h2>
+              <p style={{ fontSize: 14, color: 'var(--n-600)', lineHeight: 1.7, fontFamily: 'var(--font-body)' }}>{plot.boundaries_description}</p>
+            </section>
+          </RevealSection>
+        )}
+
+        <RevealSection>
+          <DocumentList
+            documents={documents.map((d) => ({
+              id: d.id,
+              display_name: d.display_name,
+              file_url: d.file_url,
+            }))}
+          />
+        </RevealSection>
+
+        <div style={{ borderTop: '1px solid var(--n-100)' }}>
+        <RevealSection className="flex flex-col sm:flex-row gap-3 pt-4">
+          <SiteVisitForm
+            projectId={project.id}
+            phaseId={null}
+            plotId={plot.id}
+            trigger={
+              <button
+                className="flex-1 py-3.5 text-sm font-medium"
+                style={{ background: 'var(--forest-deep)', color: '#fff', borderRadius: 8, border: 'none', cursor: 'pointer', fontFamily: 'var(--font-body)', transition: 'background .2s' }}
+                onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--forest-700)' }}
+                onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--forest-deep)' }}
+              >
+                Book a Site Visit
+              </button>
+            }
+          />
+
+          <WhatsappShare
+            plotIdentifier={plot.plot_identifier}
+            widthFt={plot.width_ft}
+            depthFt={plot.depth_ft}
+            areaSqft={plot.area_sqft}
+            facing={plot.facing}
+            totalPrice={plot.total_price}
+            projectSlug={slug}
+            phaseOrder={null}
+          />
+        </RevealSection>
+        </div>
+      </div>
+    </div>
+  )
+}

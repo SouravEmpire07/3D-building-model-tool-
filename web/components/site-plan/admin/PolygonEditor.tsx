@@ -17,7 +17,7 @@ export interface PlotRecord {
 }
 
 interface PolygonEditorProps {
-  phaseId: string
+  projectId: string
   sitePlanImageUrl: string
   sitePlanWidth: number
   sitePlanHeight: number
@@ -45,7 +45,7 @@ function polygonStyle(status: PlotStatus, selected = false): L.PathOptions {
 const IDENTIFIER_RE = /^[a-zA-Z0-9-]+$/
 
 export default function PolygonEditor({
-  phaseId,
+  projectId,
   sitePlanImageUrl,
   sitePlanWidth,
   sitePlanHeight,
@@ -67,6 +67,7 @@ export default function PolygonEditor({
   const [drawVertices, setDrawVertices] = useState<[number, number][]>([])
   const [selectedPlotId, setSelectedPlotId] = useState<string | null>(null)
   const [pendingIdentifier, setPendingIdentifier] = useState('')
+  const [pendingPhaseName, setPendingPhaseName] = useState('')
   const [editIdentifier, setEditIdentifier] = useState('')
   const [identifierError, setIdentifierError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -89,7 +90,7 @@ export default function PolygonEditor({
     const dup = plotsRef.current.find(
       (p) => p.plot_identifier === v && p.id !== excludeId
     )
-    if (dup) return 'Identifier already used in this phase'
+    if (dup) return 'Identifier already used in this project'
     return null
   }
 
@@ -320,10 +321,10 @@ export default function PolygonEditor({
     const map = mapRef.current
 
     const channel = supabase
-      .channel(`polygon-editor-${phaseId}`)
+      .channel(`polygon-editor-${projectId}`)
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'plots', filter: `phase_id=eq.${phaseId}` },
+        { event: '*', schema: 'public', table: 'plots', filter: `project_id=eq.${projectId}` },
         (payload) => {
           const currentMap = mapRef.current
           if (!currentMap) return
@@ -364,7 +365,7 @@ export default function PolygonEditor({
 
     return () => { supabase.removeChannel(channel) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phaseId])
+  }, [projectId])
 
   // ─── Actions ─────────────────────────────────────────────────────────────────
 
@@ -381,6 +382,7 @@ export default function PolygonEditor({
     drawGroupRef.current?.clearLayers()
     setDrawVertices([])
     setPendingIdentifier('')
+    setPendingPhaseName('')
     setIdentifierError(null)
     setMode('VIEW')
   }
@@ -414,8 +416,9 @@ export default function PolygonEditor({
     const { data, error } = await supabase
       .from('plots')
       .insert({
-        phase_id: phaseId,
+        project_id: projectId,
         plot_identifier: pendingIdentifier.trim(),
+        phase_name: pendingPhaseName.trim() || null,
         polygon_coordinates: drawVertices as unknown as Database['public']['Tables']['plots']['Insert']['polygon_coordinates'],
         status: 'available',
       })
@@ -443,6 +446,7 @@ export default function PolygonEditor({
 
     setDrawVertices([])
     setPendingIdentifier('')
+    setPendingPhaseName('')
     setMode('VIEW')
     showToast(`Plot ${newPlot.plot_identifier} saved`, 'ok')
   }
@@ -526,7 +530,7 @@ export default function PolygonEditor({
         <div className="px-4 py-3 border-b border-gray-200">
           <h2 className="text-sm font-semibold text-gray-900">Polygon Tool</h2>
           <p className="text-xs text-gray-400 mt-0.5">
-            {plots.length} plot{plots.length !== 1 ? 's' : ''} in this phase
+            {plots.length} plot{plots.length !== 1 ? 's' : ''} in this project
           </p>
         </div>
 
@@ -582,7 +586,19 @@ export default function PolygonEditor({
                 {identifierError && (
                   <p className="mt-1 text-xs text-red-600">{identifierError}</p>
                 )}
-                <p className="mt-1 text-xs text-gray-400">Alphanumeric + hyphens only. Unique per phase.</p>
+                <p className="mt-1 text-xs text-gray-400">Alphanumeric + hyphens only. Unique per project.</p>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-700 mb-1">
+                  Phase (optional)
+                </label>
+                <input
+                  type="text"
+                  value={pendingPhaseName}
+                  onChange={(e) => setPendingPhaseName(e.target.value)}
+                  placeholder="e.g. Phase 1"
+                  className="w-full px-2.5 py-1.5 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent"
+                />
               </div>
               <button
                 onClick={handleSaveDraw}

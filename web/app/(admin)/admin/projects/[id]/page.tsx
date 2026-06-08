@@ -22,11 +22,12 @@ export default async function ProjectDetailPage({ params, searchParams }: PagePr
 
   if (!project) notFound()
 
-  const { data: phases } = await supabase
-    .from('phases')
-    .select('*')
+  const { data: plotCount } = await supabase
+    .from('plots')
+    .select('id', { count: 'exact', head: true })
     .eq('project_id', id)
-    .order('display_order', { ascending: true })
+
+  const count = (plotCount as unknown as { count: number } | null)?.count ?? 0
 
   return (
     <div>
@@ -65,116 +66,44 @@ export default async function ProjectDetailPage({ params, searchParams }: PagePr
         >
           Project Details
         </Link>
-        <Link
-          href={`/admin/projects/${id}?tab=phases`}
-          className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
-            tab === 'phases'
-              ? 'border-gray-900 text-gray-900'
-              : 'border-transparent text-gray-500 hover:text-gray-700'
-          }`}
-        >
-          Phases{' '}
-          {phases && phases.length > 0 && (
-            <span className="ml-1.5 px-1.5 py-0.5 rounded bg-gray-100 text-gray-500 text-xs">
-              {phases.length}
-            </span>
-          )}
-        </Link>
       </div>
 
-      {tab === 'details' && <ProjectForm project={project} />}
+      {tab === 'details' && (
+        <>
+          <ProjectForm project={project} />
 
-      {tab === 'phases' && (
-        <div>
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-medium text-gray-700">Phases</h2>
-            <Link
-              href={`/admin/projects/${id}/phases/new`}
-              className="px-3 py-1.5 bg-gray-900 text-white text-sm font-medium rounded-md hover:bg-gray-800 transition-colors"
-            >
-              Add Phase
-            </Link>
-          </div>
-
-          {!phases || phases.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-gray-400">
-              <p className="text-sm">No phases yet.</p>
+          {/* Quick links */}
+          <div className="mt-8 pt-8 border-t border-gray-200">
+            <h2 className="text-sm font-medium text-gray-700 mb-4">Manage</h2>
+            <div className="flex gap-3">
               <Link
-                href={`/admin/projects/${id}/phases/new`}
-                className="mt-2 text-sm font-medium text-gray-900 hover:underline"
+                href={`/admin/projects/${id}/plots`}
+                className="flex items-center gap-2 px-4 py-3 bg-white border border-gray-200 rounded-lg hover:border-gray-400 hover:bg-gray-50 transition-colors"
               >
-                Add the first phase →
+                <svg className="w-4 h-4 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
+                </svg>
+                <div>
+                  <p className="text-sm font-medium text-gray-900">Plots</p>
+                  <p className="text-xs text-gray-400">{count} total</p>
+                </div>
+              </Link>
+
+              <Link
+                href={`/admin/projects/${id}/mapping`}
+                className="flex items-center gap-2 px-4 py-3 bg-white border border-gray-200 rounded-lg hover:border-gray-400 hover:bg-gray-50 transition-colors"
+              >
+                <svg className="w-4 h-4 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 6.75V15m6-6v8.25m.503 3.498l4.875-2.437c.381-.19.622-.58.622-1.006V4.82c0-.836-.88-1.38-1.628-1.006l-3.869 1.934c-.317.159-.69.159-1.006 0L9.503 3.252a1.125 1.125 0 00-1.006 0L3.622 5.689C3.24 5.88 3 6.27 3 6.695V19.18c0 .836.88 1.38 1.628 1.006l3.869-1.934c.317-.159.69-.159 1.006 0l4.994 2.497c.317.158.69.158 1.006 0z" />
+                </svg>
+                <div>
+                  <p className="text-sm font-medium text-gray-900">Polygon Mapping</p>
+                  <p className="text-xs text-gray-400">Draw plot boundaries</p>
+                </div>
               </Link>
             </div>
-          ) : (
-            <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-gray-200 bg-gray-50">
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Order
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Name
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Site Plan
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {phases.map((phase) => (
-                    <tr key={phase.id} className="hover:bg-gray-50 transition-colors">
-                      <td className="px-4 py-3 text-gray-500 font-mono">
-                        {phase.display_order}
-                      </td>
-                      <td className="px-4 py-3 font-medium text-gray-900">
-                        {phase.name}
-                      </td>
-                      <td className="px-4 py-3 text-gray-500">
-                        {phase.site_plan_image_url ? (
-                          <span className="text-xs text-green-600 font-medium">Uploaded</span>
-                        ) : (
-                          <span className="text-xs text-gray-400">None</span>
-                        )}
-                        {phase.site_plan_width && phase.site_plan_height && (
-                          <span className="ml-2 text-xs text-gray-400">
-                            {phase.site_plan_width}×{phase.site_plan_height}
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-3">
-                          <Link
-                            href={`/admin/projects/${id}/phases/${phase.id}`}
-                            className="text-sm text-gray-700 hover:underline"
-                          >
-                            Edit
-                          </Link>
-                          <Link
-                            href={`/admin/projects/${id}/phases/${phase.id}/mapping`}
-                            className="text-sm text-gray-400 hover:text-gray-700"
-                          >
-                            Mapping
-                          </Link>
-                          <Link
-                            href={`/admin/projects/${id}/phases/${phase.id}/plots`}
-                            className="text-sm text-gray-400 hover:text-gray-700"
-                          >
-                            Plots
-                          </Link>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+          </div>
+        </>
       )}
     </div>
   )

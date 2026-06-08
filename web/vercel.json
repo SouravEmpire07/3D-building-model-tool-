@@ -1,8 +1,1 @@
-{
-  "crons": [
-    {
-      "path": "/api/cron/retry-crm",
-      "schedule": "*/10 * * * *"
-    }
-  ]
-}
+{"crons":[{"path":"/api/cron/retry-crm","schedule":"0 2 * * *"}]}
