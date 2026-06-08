@@ -396,7 +396,7 @@ export default function BrochureSection({ projectName = 'MANCHANBALLE', sitePlan
               style={{
                 position: 'absolute',
                 left: '50%',
-                bottom: '24vh',
+                top: '75vh',
                 transform: 'translateX(-50%) translateY(16px)',
                 textAlign: 'center',
                 opacity: 0,
