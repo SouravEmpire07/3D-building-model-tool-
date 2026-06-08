@@ -93,10 +93,9 @@ export default function BrochureSection({ projectName = 'MANCHANBALLE', sitePlan
         if (planeShadowRef.current)  planeShadowRef.current.style.opacity = String(dock * 0.85)
         if (heroContoursRef.current) heroContoursRef.current.style.opacity = String(dock * 0.9)
 
-        // Project lockup
+        // Project lockup — always fully opaque, no fade
         if (projLockupRef.current) {
-          projLockupRef.current.style.opacity   = String(na)
-          projLockupRef.current.style.transform = `translateX(-50%) translateY(${lerp(18, 0, na)}px)`
+          projLockupRef.current.style.transform = `translateX(-50%) translateY(0px)`
         }
         if (navaCTARef.current) {
           navaCTARef.current.style.opacity = String(clamp((p - 0.70) / 0.08))
@@ -394,12 +393,12 @@ export default function BrochureSection({ projectName = 'MANCHANBALLE', sitePlan
             <div
               ref={projLockupRef}
               style={{
-                position: 'absolute',
+                position: 'relative',
                 left: '50%',
-                top: '75vh',
-                transform: 'translateX(-50%) translateY(16px)',
-                textAlign: 'center',
-                opacity: 0,
+                top: '25vh',
+                transform: 'translateX(-50%) translateY(0px)',
+                textAlign: 'left',
+                opacity: 1,
                 whiteSpace: 'nowrap',
               }}
             >
@@ -446,17 +445,6 @@ export default function BrochureSection({ projectName = 'MANCHANBALLE', sitePlan
                 pointerEvents: 'auto',
               }}
             >
-              <div style={{
-                fontFamily: 'var(--font-body)',
-                fontWeight: 700,
-                fontSize: 12,
-                letterSpacing: '0.18em',
-                textTransform: 'uppercase',
-                color: 'var(--indian-red)',
-                whiteSpace: 'nowrap',
-              }}>
-                Phase 1 · Live
-              </div>
               <button
                 onClick={() => onExplore?.()}
                 style={{
