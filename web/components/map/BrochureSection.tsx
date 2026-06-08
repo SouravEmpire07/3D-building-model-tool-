@@ -93,9 +93,10 @@ export default function BrochureSection({ projectName = 'MANCHANBALLE', sitePlan
         if (planeShadowRef.current)  planeShadowRef.current.style.opacity = String(dock * 0.85)
         if (heroContoursRef.current) heroContoursRef.current.style.opacity = String(dock * 0.9)
 
-        // Project lockup — always fully opaque, no fade
+        // Project lockup — appears only after plane docks
         if (projLockupRef.current) {
-          projLockupRef.current.style.transform = `translateX(-50%) translateY(0px)`
+          projLockupRef.current.style.opacity   = String(na)
+          projLockupRef.current.style.transform = `translateX(-50%) translateY(${lerp(14, 0, na)}px)`
         }
         if (navaCTARef.current) {
           navaCTARef.current.style.opacity = String(clamp((p - 0.70) / 0.08))
@@ -358,7 +359,7 @@ export default function BrochureSection({ projectName = 'MANCHANBALLE', sitePlan
                 top: '25vh',
                 transform: 'translateX(-50%) translateY(0px)',
                 textAlign: 'left',
-                opacity: 1,
+                opacity: 0,
                 whiteSpace: 'nowrap',
               }}
             >
