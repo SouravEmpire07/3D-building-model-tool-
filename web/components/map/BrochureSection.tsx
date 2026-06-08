@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import Image from 'next/image'
+import { useRouter } from 'next/navigation'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
@@ -11,7 +12,6 @@ interface Props {
   projectName?: string
   sitePlanImageUrl?: string
   photos?: string[]
-  onExplore?: () => void
 }
 
 const TILE_CONFIGS = [
@@ -24,17 +24,18 @@ const TILE_CONFIGS = [
 ]
 
 const PLACEHOLDER_PHOTOS = [
-  '/images/DJI_20260511123345_0358_D.JPG',
-  '/images/DJI_20260511122708_0344_D.JPG',
-  '/images/DJI_20260511122243_0332_D.JPG',
-  '/images/DJI_20260209152615_0233_D.JPG',
-  '/images/manchanabele-dam.jpg',
-  '/images/view.JPG',
+  '/images/surrounding-image-1.jpg',
+  '/images/surrounding-image-2.jpg',
+  '/images/surrounding-image-3.jpg',
+  '/images/surrounding-image-4.jpg',
+  '/images/surrounding-image-5.jpg',
+  '/images/surrounding-image-6.jpg',
 ]
 
-const HERO_PHOTO = 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1600&q=72'
+const HERO_PHOTO = '/images/center-image.jpg'
 
-export default function BrochureSection({ projectName = 'MANCHANBALLE', sitePlanImageUrl, photos, onExplore }: Props) {
+export default function BrochureSection({ projectName = 'MANCHANBALLE', sitePlanImageUrl, photos }: Props) {
+  const router = useRouter()
   const stageWrapRef = useRef<HTMLDivElement>(null)
   const tilesRef = useRef<HTMLDivElement[]>([])
   const heroPlaneRef = useRef<HTMLDivElement>(null)
@@ -164,7 +165,7 @@ export default function BrochureSection({ projectName = 'MANCHANBALLE', sitePlan
           </span>
         </div>
         <button
-          onClick={() => onExplore?.()}
+          onClick={() => router.push('/map')}
           style={{
             fontFamily: 'var(--font-body)',
             fontSize: 12,
@@ -407,7 +408,7 @@ export default function BrochureSection({ projectName = 'MANCHANBALLE', sitePlan
               }}
             >
               <button
-                onClick={() => onExplore?.()}
+                onClick={() => router.push('/map')}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',

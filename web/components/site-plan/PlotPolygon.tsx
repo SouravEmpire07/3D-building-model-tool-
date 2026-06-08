@@ -35,6 +35,9 @@ interface Props {
 export default function PlotPolygon({ leaflet, map, plot, dimmed, onClick }: Props) {
   const polygonRef = useRef<L.Polygon | null>(null)
   const dimmedRef = useRef(dimmed)
+  // Always-current ref so the polygon click handler is never stale
+  const onClickRef = useRef(onClick)
+  onClickRef.current = onClick
 
   // Update style when dimmed state or status changes (without re-creating the polygon)
   useEffect(() => {
@@ -72,7 +75,7 @@ export default function PlotPolygon({ leaflet, map, plot, dimmed, onClick }: Pro
       className: 'plot-tooltip',
     })
 
-    polygon.on('click', () => onClick(plot.plot_identifier))
+    polygon.on('click', () => onClickRef.current(plot.plot_identifier))
 
     polygon.on('mouseover', () => {
       if (!dimmedRef.current) {

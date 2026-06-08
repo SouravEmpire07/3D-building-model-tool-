@@ -60,6 +60,9 @@ export default function PolygonEditor({
   const editCoordsRef = useRef<[number, number][]>([])
   // ref mirror of plots for use inside stable effects
   const plotsRef = useRef<PlotRecord[]>(initialPlots)
+  // tracks which plot's coords were last loaded so we don't reinit on version bumps
+  const prevSelectedIdRef = useRef<string | null>(null)
+  const selectedHandleIdxRef = useRef<number | null>(null)
 
   const [plots, setPlots] = useState<PlotRecord[]>(initialPlots)
   const [mode, setMode] = useState<Mode>('VIEW')
@@ -73,6 +76,10 @@ export default function PolygonEditor({
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [toast, setToast] = useState<{ msg: string; type: 'ok' | 'err' } | null>(null)
+  const [selectedHandleIdx, setSelectedHandleIdx] = useState<number | null>(null)
+  const [movePolygonMode, setMovePolygonMode] = useState(false)
+  // bump to rebuild vertex handles after a point is deleted, without reiniting coords from DB
+  const [editVersion, setEditVersion] = useState(0)
 
   // keep plotsRef in sync
   useEffect(() => { plotsRef.current = plots }, [plots])
@@ -159,11 +166,16 @@ export default function PolygonEditor({
     containerRef.current.style.cursor = mode === 'DRAW' ? 'crosshair' : ''
   }, [mode])
 
-  // ─── ESC cancels DRAW / CLOSING ─────────────────────────────────────────────
+  // ─── Keyboard shortcuts ──────────────────────────────────────────────────────
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape' && (mode === 'DRAW' || mode === 'CLOSING')) {
-        cancelDraw()
+      if (e.key === 'Escape') {
+        if (mode === 'DRAW' || mode === 'CLOSING') cancelDraw()
+        else if (mode === 'EDIT') exitEdit()
+      }
+      if (e.key === 'z' && (e.ctrlKey || e.metaKey) && mode === 'DRAW') {
+        e.preventDefault()
+        setDrawVertices((prev) => prev.slice(0, -1))
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -230,7 +242,7 @@ export default function PolygonEditor({
     }
   }, [drawVertices, mode])
 
-  // ─── EDIT mode: draggable vertex handles ─────────────────────────────────────
+  // ─── EDIT mode: vertex handles + move-polygon overlay ───────────────────────
   useEffect(() => {
     const group = editGroupRef.current
     if (!group) return
@@ -241,62 +253,147 @@ export default function PolygonEditor({
     const plot = plotsRef.current.find((p) => p.id === selectedPlotId)
     if (!plot?.polygon_coordinates?.length) return
 
-    const coords = plot.polygon_coordinates as number[][]
-    editCoordsRef.current = coords.map(([x, y]) => [x, y] as [number, number])
-
-    const plotId = selectedPlotId
     const currentMap = mapRef.current!
-    // dragState tracks which vertex index is being dragged (-1 = none)
-    const dragState = { idx: -1 }
-    const handles: L.CircleMarker[] = []
 
-    coords.forEach(([x, y], idx) => {
-      const handle = L.circleMarker(toLeafletCoords([[x, y]])[0] as L.LatLngExpression, {
-        radius: 6,
-        color: '#1d4ed8',
-        fillColor: '#3b82f6',
-        fillOpacity: 1,
-        weight: 2,
-        bubblingMouseEvents: false,
-      })
-
-      handle.on('mousedown', (e: L.LeafletMouseEvent) => {
-        L.DomEvent.stopPropagation(e)
-        dragState.idx = idx
-        currentMap.dragging.disable()
-      })
-
-      handle.addTo(group)
-      handles.push(handle)
-    })
-
-    function onMouseMove(e: L.LeafletMouseEvent) {
-      if (dragState.idx === -1) return
-      handles[dragState.idx].setLatLng(e.latlng)
-      editCoordsRef.current[dragState.idx] = fromLeafletCoords([e.latlng])[0] as [number, number]
-      const polygon = polygonLayerRef.current.get(plotId)
-      if (polygon) {
-        polygon.setLatLngs(editCoordsRef.current.map(([cx, cy]) => L.latLng(cy, cx)))
-      }
+    // Only reinit coords when plot changes — not on editVersion/mode bumps (preserves in-progress edits)
+    if (prevSelectedIdRef.current !== selectedPlotId) {
+      prevSelectedIdRef.current = selectedPlotId
+      editCoordsRef.current = (plot.polygon_coordinates as number[][]).map(
+        ([x, y]) => [x, y] as [number, number]
+      )
     }
 
-    function onMouseUp() {
-      if (dragState.idx !== -1) {
+    const plotId = selectedPlotId
+
+    if (!movePolygonMode) {
+      // ── Vertex handle mode ────────────────────────────────────────────────
+      const dragState = { idx: -1, moved: false }
+      const handles: L.CircleMarker[] = []
+
+      editCoordsRef.current.forEach(([x, y], idx) => {
+        const isSelected = selectedHandleIdx === idx
+        const handle = L.circleMarker(toLeafletCoords([[x, y]])[0] as L.LatLngExpression, {
+          radius: isSelected ? 8 : 6,
+          color: isSelected ? '#dc2626' : '#1d4ed8',
+          fillColor: isSelected ? '#ef4444' : '#3b82f6',
+          fillOpacity: 1,
+          weight: 2,
+          bubblingMouseEvents: false,
+        })
+
+        handle.on('mousedown', (e: L.LeafletMouseEvent) => {
+          L.DomEvent.stopPropagation(e)
+          dragState.idx = idx
+          dragState.moved = false
+          currentMap.dragging.disable()
+        })
+
+        handle.addTo(group)
+        handles.push(handle)
+      })
+
+      function onMouseMove(e: L.LeafletMouseEvent) {
+        if (dragState.idx === -1) return
+        dragState.moved = true
+        handles[dragState.idx].setLatLng(e.latlng)
+        editCoordsRef.current[dragState.idx] = fromLeafletCoords([e.latlng])[0] as [number, number]
+        const polygon = polygonLayerRef.current.get(plotId)
+        if (polygon) {
+          polygon.setLatLngs(editCoordsRef.current.map(([cx, cy]) => L.latLng(cy, cx)))
+        }
+      }
+
+      function onMouseUp() {
+        if (dragState.idx === -1) return
+        if (!dragState.moved) {
+          // Pure click on handle → toggle selection
+          const clickedIdx = dragState.idx
+          const next = selectedHandleIdxRef.current === clickedIdx ? null : clickedIdx
+          setSelectedHandleIdx(next)
+          selectedHandleIdxRef.current = next
+        }
         dragState.idx = -1
         currentMap.dragging.enable()
       }
-    }
 
-    currentMap.on('mousemove', onMouseMove)
-    currentMap.on('mouseup', onMouseUp)
+      function onMapClick() {
+        // Click on map background → deselect handle
+        if (selectedHandleIdxRef.current !== null) {
+          setSelectedHandleIdx(null)
+          selectedHandleIdxRef.current = null
+        }
+      }
 
-    return () => {
-      currentMap.off('mousemove', onMouseMove)
-      currentMap.off('mouseup', onMouseUp)
-      currentMap.dragging.enable()
+      currentMap.on('mousemove', onMouseMove)
+      currentMap.on('mouseup', onMouseUp)
+      currentMap.on('click', onMapClick)
+
+      return () => {
+        currentMap.off('mousemove', onMouseMove)
+        currentMap.off('mouseup', onMouseUp)
+        currentMap.off('click', onMapClick)
+        currentMap.dragging.enable()
+      }
+    } else {
+      // ── Move polygon mode ─────────────────────────────────────────────────
+      const polygonMaybe = polygonLayerRef.current.get(plotId)
+      if (!polygonMaybe) return
+      const polygon = polygonMaybe
+
+      const moveState = { active: false, lastLatLng: null as L.LatLng | null }
+
+      const overlay = L.polygon(
+        editCoordsRef.current.map(([x, y]) => L.latLng(y, x)),
+        { color: '#1d4ed8', weight: 3, fillOpacity: 0.05, bubblingMouseEvents: false, interactive: true }
+      ).addTo(group)
+
+      requestAnimationFrame(() => {
+        const el = overlay.getElement() as SVGElement | null
+        if (el) el.style.cursor = 'grab'
+      })
+
+      overlay.on('mousedown', (e: L.LeafletMouseEvent) => {
+        L.DomEvent.stopPropagation(e)
+        moveState.active = true
+        moveState.lastLatLng = e.latlng
+        currentMap.dragging.disable()
+        const el = overlay.getElement() as SVGElement | null
+        if (el) el.style.cursor = 'grabbing'
+      })
+
+      function onMouseMove(e: L.LeafletMouseEvent) {
+        if (!moveState.active || !moveState.lastLatLng) return
+        const dLat = e.latlng.lat - moveState.lastLatLng.lat
+        const dLng = e.latlng.lng - moveState.lastLatLng.lng
+        moveState.lastLatLng = e.latlng
+        editCoordsRef.current = editCoordsRef.current.map(
+          ([x, y]) => [x + dLng, y + dLat] as [number, number]
+        )
+        const newLatLngs = editCoordsRef.current.map(([cx, cy]) => L.latLng(cy, cx))
+        polygon.setLatLngs(newLatLngs)
+        overlay.setLatLngs(newLatLngs)
+      }
+
+      function onMouseUp() {
+        if (!moveState.active) return
+        moveState.active = false
+        moveState.lastLatLng = null
+        currentMap.dragging.enable()
+        const el = overlay.getElement() as SVGElement | null
+        if (el) el.style.cursor = 'grab'
+      }
+
+      currentMap.on('mousemove', onMouseMove)
+      currentMap.on('mouseup', onMouseUp)
+
+      return () => {
+        currentMap.off('mousemove', onMouseMove)
+        currentMap.off('mouseup', onMouseUp)
+        currentMap.dragging.enable()
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, selectedPlotId])
+  }, [mode, selectedPlotId, editVersion, movePolygonMode, selectedHandleIdx])
 
   // ─── Highlight selected polygon ───────────────────────────────────────────────
   useEffect(() => {
@@ -307,12 +404,15 @@ export default function PolygonEditor({
     })
   }, [selectedPlotId])
 
-  // ─── Init edit identifier when selection changes ─────────────────────────────
+  // ─── Reset edit state when selection changes ─────────────────────────────────
   useEffect(() => {
     const plot = plotsRef.current.find((p) => p.id === selectedPlotId)
     if (plot) setEditIdentifier(plot.plot_identifier)
     setIdentifierError(null)
     setConfirmDelete(false)
+    setSelectedHandleIdx(null)
+    selectedHandleIdxRef.current = null
+    setMovePolygonMode(false)
   }, [selectedPlotId])
 
   // ─── Supabase Realtime: concurrent admin sync ────────────────────────────────
@@ -397,13 +497,29 @@ export default function PolygonEditor({
     const prevId = selectedPlotId
     setSelectedPlotId(null)
     setConfirmDelete(false)
+    setSelectedHandleIdx(null)
+    selectedHandleIdxRef.current = null
+    setMovePolygonMode(false)
+    prevSelectedIdRef.current = null
     setMode('VIEW')
-    // restore polygon style
     if (prevId) {
       const plot = plotsRef.current.find((p) => p.id === prevId)
       const poly = polygonLayerRef.current.get(prevId)
       if (plot && poly) poly.setStyle(polygonStyle(plot.status))
     }
+  }
+
+  function deleteSelectedHandle() {
+    const idx = selectedHandleIdx
+    if (idx === null || editCoordsRef.current.length <= 3) return
+    editCoordsRef.current = editCoordsRef.current.filter((_, i) => i !== idx)
+    const polygon = polygonLayerRef.current.get(selectedPlotId!)
+    if (polygon) {
+      polygon.setLatLngs(editCoordsRef.current.map(([x, y]) => L.latLng(y, x)))
+    }
+    setSelectedHandleIdx(null)
+    selectedHandleIdxRef.current = null
+    setEditVersion((v) => v + 1)
   }
 
   async function handleSaveDraw() {
@@ -520,7 +636,7 @@ export default function PolygonEditor({
           {mode === 'VIEW' && 'View — click a polygon to edit'}
           {mode === 'DRAW' && `Drawing — ${drawVertices.length} vertex${drawVertices.length !== 1 ? 'es' : ''}`}
           {mode === 'CLOSING' && 'Name this plot'}
-          {mode === 'EDIT' && `Editing: ${selectedPlot?.plot_identifier ?? ''}`}
+          {mode === 'EDIT' && (movePolygonMode ? `Moving: ${selectedPlot?.plot_identifier ?? ''}` : `Editing: ${selectedPlot?.plot_identifier ?? ''}`)}
         </div>
       </div>
 
@@ -552,6 +668,14 @@ export default function PolygonEditor({
                   ? 'Click on the map to add vertices'
                   : `${drawVertices.length} vertex${drawVertices.length !== 1 ? 'es' : ''}. Need at least 3.`}
               </p>
+              {drawVertices.length > 0 && (
+                <button
+                  onClick={() => setDrawVertices((prev) => prev.slice(0, -1))}
+                  className="w-full px-3 py-1.5 border border-gray-300 text-gray-700 text-sm rounded-md hover:bg-gray-50 transition-colors"
+                >
+                  ↩ Undo Last Point
+                </button>
+              )}
               <button
                 onClick={closePolygon}
                 disabled={drawVertices.length < 3}
@@ -641,7 +765,43 @@ export default function PolygonEditor({
                 <span className="capitalize">{selectedPlot.status}</span>
               </div>
 
-              <p className="text-xs text-gray-400">Drag vertex handles on the map to reshape.</p>
+              {/* Sub-mode toggle */}
+              <div className="flex gap-1.5">
+                <button
+                  onClick={() => { setMovePolygonMode(false); setSelectedHandleIdx(null); selectedHandleIdxRef.current = null }}
+                  className={`flex-1 px-2 py-1.5 text-xs font-medium rounded-md transition-colors ${
+                    !movePolygonMode ? 'bg-gray-900 text-white' : 'border border-gray-300 text-gray-600 hover:bg-gray-50'
+                  }`}
+                >
+                  Edit Points
+                </button>
+                <button
+                  onClick={() => { setMovePolygonMode(true); setSelectedHandleIdx(null); selectedHandleIdxRef.current = null }}
+                  className={`flex-1 px-2 py-1.5 text-xs font-medium rounded-md transition-colors ${
+                    movePolygonMode ? 'bg-gray-900 text-white' : 'border border-gray-300 text-gray-600 hover:bg-gray-50'
+                  }`}
+                >
+                  Move All
+                </button>
+              </div>
+
+              <p className="text-xs text-gray-400">
+                {movePolygonMode
+                  ? 'Drag the polygon to reposition it.'
+                  : selectedHandleIdx !== null
+                    ? `Point ${selectedHandleIdx + 1} selected.`
+                    : 'Drag a point to reshape. Click to select.'}
+              </p>
+
+              {/* Delete selected point — only when ≥4 vertices remain */}
+              {!movePolygonMode && selectedHandleIdx !== null && editCoordsRef.current.length > 3 && (
+                <button
+                  onClick={deleteSelectedHandle}
+                  className="w-full px-3 py-1.5 border border-orange-200 text-orange-700 text-sm rounded-md hover:bg-orange-50 transition-colors"
+                >
+                  Delete Point {selectedHandleIdx + 1}
+                </button>
+              )}
 
               <button
                 onClick={handleSaveEdit}
@@ -683,7 +843,7 @@ export default function PolygonEditor({
                 onClick={exitEdit}
                 className="w-full px-3 py-1.5 border border-gray-300 text-gray-700 text-sm rounded-md hover:bg-gray-50 transition-colors"
               >
-                Done
+                Done (Esc)
               </button>
             </>
           )}

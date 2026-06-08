@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
+import Link from 'next/link'
 import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { createBrowserClient } from '@/lib/supabase/client'
@@ -200,8 +201,8 @@ export default function MaplibreMap({ projects }: Props) {
           zIndex: 40,
         }}
       >
-        {/* Left: logo */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        {/* Left: logo (links back to brochure) */}
+        <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none' }}>
           <Image src="/logo-ink.png" alt="NAVA" height={30} width={75} style={{ height: 30, width: 'auto' }} />
           <span style={{
             fontFamily: 'var(--font-body)',
@@ -214,7 +215,7 @@ export default function MaplibreMap({ projects }: Props) {
           }}>
             by XSquared
           </span>
-        </div>
+        </Link>
 
         {/* Right: counts + callback button */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 21 }}>

@@ -18,18 +18,30 @@ export default function MapPinPicker({ latitude, longitude, onPinChange }: MapPi
   useEffect(() => {
     if (!containerRef.current) return
 
+    const container = containerRef.current
+
+    // Prevent page scroll when wheeling over the map.
+    // stopPropagation alone isn't enough — preventDefault cancels the browser's
+    // native scroll action. Must be non-passive for preventDefault to have effect.
+    const stopWheel = (e: WheelEvent) => { e.stopPropagation(); e.preventDefault() }
+    container.addEventListener('wheel', stopWheel, { passive: false })
+
     const hasPin = latitude !== null && longitude !== null
     const center: [number, number] = hasPin
       ? [longitude!, latitude!]
       : [78.9629, 20.5937]
 
     const map = new maplibregl.Map({
-      container: containerRef.current,
+      container,
       style: `https://api.maptiler.com/maps/streets-v2/style.json?key=${process.env.NEXT_PUBLIC_MAPTILER_KEY}`,
       center,
       zoom: hasPin ? 10 : 4,
+      scrollZoom: true,
+      dragPan: true,
+      dragRotate: false,
     })
 
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
     mapRef.current = map
 
     if (hasPin) {
@@ -51,6 +63,7 @@ export default function MapPinPicker({ latitude, longitude, onPinChange }: MapPi
     })
 
     return () => {
+      container.removeEventListener('wheel', stopWheel)
       map.remove()
       mapRef.current = null
       markerRef.current = null
@@ -60,7 +73,8 @@ export default function MapPinPicker({ latitude, longitude, onPinChange }: MapPi
   return (
     <div
       ref={containerRef}
-      className="w-full h-52 rounded-md overflow-hidden border border-gray-300"
+      style={{ touchAction: 'none' }}
+      className="w-full h-80 rounded-md overflow-hidden border border-gray-300"
     />
   )
 }
