@@ -32,7 +32,7 @@ const PLACEHOLDER_PHOTOS = [
   'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=900&q=70',
 ]
 
-const HERO_PHOTO = 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1600&q=72'
+const HERO_PHOTO = '/plot-view.png'
 
 export default function BrochureSection({ projectName = 'MANCHANBALLE', sitePlanImageUrl, photos, onExplore }: Props) {
   const stageWrapRef = useRef<HTMLDivElement>(null)
@@ -414,7 +414,7 @@ export default function BrochureSection({ projectName = 'MANCHANBALLE', sitePlan
               }}>
                 {projectName}
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: 9, marginTop: 14, marginLeft: '0.32em' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: 9, marginTop: 14, marginLeft: '2.0em' }}>
                 <span style={{
                   fontFamily: 'var(--font-body)',
                   fontWeight: 300,
