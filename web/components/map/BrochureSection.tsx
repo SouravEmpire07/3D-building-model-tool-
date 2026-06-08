@@ -414,7 +414,7 @@ export default function BrochureSection({ projectName = 'MANCHANBALLE', sitePlan
               }}>
                 {projectName}
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9, marginTop: 14 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: 9, marginTop: 14, marginLeft: '0.32em' }}>
                 <span style={{
                   fontFamily: 'var(--font-body)',
                   fontWeight: 300,
