@@ -1,6 +1,5 @@
 import { createServerClient } from '@/lib/supabase/server'
-import MaplibreMap from '@/components/map/MaplibreMap'
-import BrochureSection from '@/components/map/BrochureSection'
+import LandingClient from '@/components/map/LandingClient'
 import type { MapProject } from '@/components/map/MaplibreMap'
 
 export const revalidate = 60
@@ -42,14 +41,10 @@ export default async function LandingPage() {
   const firstPhase = featuredPhases.sort((a, b) => a.display_order - b.display_order)[0] ?? null
 
   return (
-    <>
-      <BrochureSection
-        projectName={featuredProject?.name ?? 'NAVA'}
-        sitePlanImageUrl={firstPhase?.site_plan_image_url ?? undefined}
-      />
-      <section id="map" style={{ height: '100vh' }}>
-        <MaplibreMap projects={mapProjects} />
-      </section>
-    </>
+    <LandingClient
+      mapProjects={mapProjects}
+      projectName={featuredProject?.name ?? 'MANCHANBALLE'}
+      sitePlanImageUrl={firstPhase?.site_plan_image_url ?? undefined}
+    />
   )
 }

@@ -11,6 +11,7 @@ interface Props {
   projectName?: string
   sitePlanImageUrl?: string
   photos?: string[]
+  onExplore?: () => void
 }
 
 const TILE_CONFIGS = [
@@ -33,7 +34,7 @@ const PLACEHOLDER_PHOTOS = [
 
 const HERO_PHOTO = 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1600&q=72'
 
-export default function BrochureSection({ projectName = 'NAVA', sitePlanImageUrl, photos }: Props) {
+export default function BrochureSection({ projectName = 'MANCHANBALLE', sitePlanImageUrl, photos, onExplore }: Props) {
   const stageWrapRef = useRef<HTMLDivElement>(null)
   const tilesRef = useRef<HTMLDivElement[]>([])
   const heroPlaneRef = useRef<HTMLDivElement>(null)
@@ -92,13 +93,13 @@ export default function BrochureSection({ projectName = 'NAVA', sitePlanImageUrl
         if (planeShadowRef.current)  planeShadowRef.current.style.opacity = String(dock * 0.85)
         if (heroContoursRef.current) heroContoursRef.current.style.opacity = String(dock * 0.9)
 
-        // NAVA lockup
+        // Project lockup
         if (projLockupRef.current) {
           projLockupRef.current.style.opacity   = String(na)
-          projLockupRef.current.style.transform = `translateX(-50%) translateY(${lerp(16, 0, na)}px)`
+          projLockupRef.current.style.transform = `translateX(-50%) translateY(${lerp(18, 0, na)}px)`
         }
         if (navaCTARef.current) {
-          navaCTARef.current.style.opacity = String(clamp((p - 0.80) / 0.18))
+          navaCTARef.current.style.opacity = String(clamp((p - 0.70) / 0.08))
         }
         if (scrollHintRef.current) {
           scrollHintRef.current.style.opacity = p > 0.04 ? '0' : '1'
@@ -162,20 +163,23 @@ export default function BrochureSection({ projectName = 'NAVA', sitePlanImageUrl
             by XSquared
           </span>
         </div>
-        <a
-          href="#map"
+        <button
+          onClick={() => onExplore?.()}
           style={{
             fontFamily: 'var(--font-body)',
             fontSize: 12,
             letterSpacing: '0.14em',
             textTransform: 'uppercase',
             color: 'var(--n-600)',
-            textDecoration: 'none',
+            background: 'none',
+            border: 'none',
+            cursor: 'pointer',
             opacity: 0.8,
+            padding: 0,
           }}
         >
           Skip to map →
-        </a>
+        </button>
       </header>
 
       {/* Ambient background wash */}
@@ -392,10 +396,11 @@ export default function BrochureSection({ projectName = 'NAVA', sitePlanImageUrl
               style={{
                 position: 'absolute',
                 left: '50%',
-                top: '8.5vh',
+                bottom: '24vh',
                 transform: 'translateX(-50%) translateY(16px)',
                 textAlign: 'center',
                 opacity: 0,
+                whiteSpace: 'nowrap',
               }}
             >
               <div style={{
@@ -403,24 +408,25 @@ export default function BrochureSection({ projectName = 'NAVA', sitePlanImageUrl
                 fontWeight: 300,
                 textTransform: 'uppercase',
                 letterSpacing: '0.32em',
-                fontSize: 'clamp(34px, 5.2vw, 76px)',
+                fontSize: 'clamp(28px, 4.8vw, 68px)',
                 color: '#BF9871',
                 lineHeight: 1,
                 marginLeft: '0.32em',
               }}>
                 {projectName}
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 11, marginTop: 16 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9, marginTop: 14 }}>
                 <span style={{
                   fontFamily: 'var(--font-body)',
-                  fontWeight: 500,
-                  letterSpacing: '0.22em',
-                  fontSize: 'clamp(13px, 1.5vw, 19px)',
-                  color: 'var(--pickle-red)',
+                  fontWeight: 300,
+                  letterSpacing: '0.18em',
+                  fontSize: 'clamp(11px, 1.2vw, 15px)',
+                  color: 'var(--n-500)',
+                  textTransform: 'lowercase',
                 }}>
-                  BY
+                  by
                 </span>
-                <Image src="/logo-ink.png" alt="NAVA" height={24} width={60} style={{ height: 'clamp(20px, 2.3vw, 30px)', width: 'auto' }} />
+                <Image src="/logo-ink.png" alt="NAVA" height={22} width={56} style={{ height: 'clamp(17px, 2vw, 26px)', width: 'auto', opacity: 0.75 }} />
               </div>
             </div>
 
@@ -451,8 +457,8 @@ export default function BrochureSection({ projectName = 'NAVA', sitePlanImageUrl
               }}>
                 Phase 1 · Live
               </div>
-              <a
-                href="#map"
+              <button
+                onClick={() => onExplore?.()}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -464,7 +470,8 @@ export default function BrochureSection({ projectName = 'NAVA', sitePlanImageUrl
                   fontSize: 20,
                   background: 'var(--forest-deep)',
                   color: '#fff',
-                  textDecoration: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
                   padding: '16px 38px',
                   borderRadius: 4,
                   boxShadow: 'var(--shadow-md)',
@@ -485,7 +492,7 @@ export default function BrochureSection({ projectName = 'NAVA', sitePlanImageUrl
                 }}
               >
                 XPLORE THE MAP <span style={{ transition: 'transform .25s' }}>→</span>
-              </a>
+              </button>
             </div>
           </div>
 
