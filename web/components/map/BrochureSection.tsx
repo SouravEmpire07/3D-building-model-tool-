@@ -46,6 +46,7 @@ export default function BrochureSection({ projectName = 'MANCHANBALLE', sitePlan
   const navaCTARef = useRef<HTMLDivElement>(null)
   const heroContoursRef = useRef<HTMLDivElement>(null)
   const scrollHintRef = useRef<HTMLDivElement>(null)
+  const bgImageRef = useRef<HTMLDivElement>(null)
   const lastProgressRef = useRef(0)
   const mouseRef = useRef({ x: 0, y: 0 })
 
@@ -92,6 +93,7 @@ export default function BrochureSection({ projectName = 'MANCHANBALLE', sitePlan
         if (planeFrameRef.current)   planeFrameRef.current.style.opacity  = String(dock * 0.9)
         if (planeShadowRef.current)  planeShadowRef.current.style.opacity = String(dock * 0.85)
         if (heroContoursRef.current) heroContoursRef.current.style.opacity = String(dock * 0.9)
+        if (bgImageRef.current)      bgImageRef.current.style.opacity     = String(dock * 0.92)
 
         // Project lockup — always fully opaque, no fade
         if (projLockupRef.current) {
@@ -252,6 +254,31 @@ export default function BrochureSection({ projectName = 'MANCHANBALLE', sitePlan
               </div>
             </div>
           ))}
+
+          {/* Full-screen background image — fades in with dock */}
+          <div
+            ref={bgImageRef}
+            style={{
+              position: 'absolute',
+              inset: 0,
+              zIndex: 2,
+              opacity: 0,
+              pointerEvents: 'none',
+            }}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/plot-view.png"
+              alt=""
+              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+            />
+            {/* Dark scrim so text + plane stay readable */}
+            <div style={{
+              position: 'absolute',
+              inset: 0,
+              background: 'linear-gradient(to bottom, rgba(22,19,15,.35) 0%, rgba(22,19,15,.18) 50%, rgba(22,19,15,.50) 100%)',
+            }} />
+          </div>
 
           {/* Plane shadow */}
           <div
