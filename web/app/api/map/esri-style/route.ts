@@ -1,12 +1,9 @@
 import { NextResponse } from 'next/server'
 
-// Strip a stray BOM if it slipped into the env var.
-const MAPTILER_KEY = (process.env.NEXT_PUBLIC_MAPTILER_KEY ?? '').replace(/^﻿/, '')
-
 // Imagery tiles go through our server-side proxy (token injected there).
 // Reference overlay is ESRI's free public service — no auth needed.
-// The `streets` source powers the public map's "normal" view toggle; it ships
-// hidden (visibility: none) and is revealed client-side when the user switches.
+// The `streets` source/layer for the "Map" view toggle is added client-side
+// in MaplibreMap.tsx so that NEXT_PUBLIC_MAPTILER_KEY is reliably available.
 function buildStyle() {
   const sources: Record<string, unknown> = {
     imagery: {
@@ -29,26 +26,11 @@ function buildStyle() {
     },
   }
 
-  if (MAPTILER_KEY) {
-    sources.streets = {
-      type: 'raster',
-      tiles: [
-        `https://api.maptiler.com/maps/streets-v2/256/{z}/{x}/{y}.png?key=${MAPTILER_KEY}`,
-      ],
-      tileSize: 256,
-      maxzoom: 22,
-      attribution: '© MapTiler © OpenStreetMap contributors',
-    }
-  }
-
   const layers: unknown[] = [
     { id: 'background', type: 'background', paint: { 'background-color': '#0d1117' } },
+    { id: 'imagery', type: 'raster', source: 'imagery' },
+    { id: 'reference', type: 'raster', source: 'reference' },
   ]
-  if (MAPTILER_KEY) {
-    layers.push({ id: 'streets', type: 'raster', source: 'streets', layout: { visibility: 'none' } })
-  }
-  layers.push({ id: 'imagery', type: 'raster', source: 'imagery' })
-  layers.push({ id: 'reference', type: 'raster', source: 'reference' })
 
   return { version: 8, sources, layers }
 }

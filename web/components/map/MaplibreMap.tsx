@@ -97,7 +97,25 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
 
     mapRef.current = map
     map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: true }), 'bottom-right')
-    map.on('load', () => setMapInstance(map))
+    map.on('load', () => {
+      // Add the MapTiler streets source/layer client-side so NEXT_PUBLIC_MAPTILER_KEY
+      // is guaranteed to be available (NEXT_PUBLIC_ vars can be unreliable in API routes).
+      if (MAPTILER_KEY) {
+        map.addSource('streets', {
+          type: 'raster',
+          tiles: [`https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key=${MAPTILER_KEY}`],
+          tileSize: 256,
+          maxzoom: 22,
+          attribution: '© MapTiler © OpenStreetMap contributors',
+        })
+        // Insert below imagery so layer order is: background → streets → imagery → reference
+        map.addLayer(
+          { id: 'streets', type: 'raster', source: 'streets', layout: { visibility: 'none' } },
+          'imagery'
+        )
+      }
+      setMapInstance(map)
+    })
     // Reveal the site plan + decorators earlier so they appear at a lower zoom.
     map.on('zoom', () => setHighZoom(map.getZoom() >= 14))
 

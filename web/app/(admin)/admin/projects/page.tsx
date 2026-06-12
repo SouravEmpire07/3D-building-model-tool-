@@ -6,7 +6,7 @@ export default async function ProjectsPage() {
 
   const { data: projects } = await supabase
     .from('projects')
-    .select('id, name, slug, is_published, created_at, phases(id)')
+    .select('id, name, slug, is_published, created_at, plots(count)')
     .order('created_at', { ascending: false })
 
   return (
@@ -43,7 +43,7 @@ export default async function ProjectsPage() {
                   Slug
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Phases
+                  Plots
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Status
@@ -64,7 +64,7 @@ export default async function ProjectsPage() {
                     {project.slug}
                   </td>
                   <td className="px-4 py-3 text-gray-500">
-                    {Array.isArray(project.phases) ? project.phases.length : 0}
+                    {Array.isArray(project.plots) ? (project.plots[0]?.count ?? 0) : 0}
                   </td>
                   <td className="px-4 py-3">
                     <span
