@@ -1,9 +1,9 @@
 'use client'
 
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useMemo } from 'react'
 import Link from 'next/link'
 import { createBrowserClient } from '@/lib/supabase/client'
-import BulkPricingModal from '@/components/admin/BulkPricingModal'
+import BulkEditModal from '@/components/admin/BulkEditModal'
 import type { Tables } from '@/types/database'
 
 type Plot = Tables<'plots'>
@@ -31,13 +31,65 @@ function formatCurrency(n: number | null) {
   return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n)
 }
 
+function plotPhase(p: Plot): string | null {
+  return (p as unknown as { phase_name?: string | null }).phase_name ?? null
+}
+
+const selectCls =
+  'px-2.5 py-1.5 border border-gray-300 rounded-md text-sm bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-900'
+
 export default function PlotList({ plots: initialPlots, projectId }: PlotListProps) {
   const [plots, setPlots] = useState<Plot[]>(initialPlots)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [updatingId, setUpdatingId] = useState<string | null>(null)
   const [openDropdown, setOpenDropdown] = useState<string | null>(null)
-  const [showBulkModal, setShowBulkModal] = useState(false)
+  const [showBulkEdit, setShowBulkEdit] = useState(false)
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null)
+
+  // ── Filters ──
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState<'all' | PlotStatus>('all')
+  const [phaseFilter, setPhaseFilter] = useState('all') // 'all' | '__none__' | phase name
+  const [facingFilter, setFacingFilter] = useState('all')
+
+  const phaseOptions = useMemo(() => {
+    const set = new Set<string>()
+    for (const p of plots) {
+      const ph = plotPhase(p)
+      if (ph) set.add(ph)
+    }
+    return Array.from(set).sort()
+  }, [plots])
+
+  const facingOptions = useMemo(() => {
+    const set = new Set<string>()
+    for (const p of plots) if (p.facing) set.add(p.facing)
+    return Array.from(set).sort()
+  }, [plots])
+
+  const filteredPlots = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return plots.filter((p) => {
+      if (q && !p.plot_identifier.toLowerCase().includes(q)) return false
+      if (statusFilter !== 'all' && p.status !== statusFilter) return false
+      if (phaseFilter !== 'all') {
+        const ph = plotPhase(p)
+        if (phaseFilter === '__none__' ? ph !== null : ph !== phaseFilter) return false
+      }
+      if (facingFilter !== 'all' && p.facing !== facingFilter) return false
+      return true
+    })
+  }, [plots, search, statusFilter, phaseFilter, facingFilter])
+
+  const filtersActive =
+    search.trim() !== '' || statusFilter !== 'all' || phaseFilter !== 'all' || facingFilter !== 'all'
+
+  function clearFilters() {
+    setSearch('')
+    setStatusFilter('all')
+    setPhaseFilter('all')
+    setFacingFilter('all')
+  }
 
   function showToast(message: string, type: 'success' | 'error' = 'success') {
     setToast({ message, type })
@@ -53,10 +105,19 @@ export default function PlotList({ plots: initialPlots, projectId }: PlotListPro
   }, [])
 
   function toggleSelectAll() {
-    if (selected.size === plots.length) {
-      setSelected(new Set())
+    const allSelected = filteredPlots.length > 0 && filteredPlots.every((p) => selected.has(p.id))
+    if (allSelected) {
+      setSelected((prev) => {
+        const next = new Set(prev)
+        filteredPlots.forEach((p) => next.delete(p.id))
+        return next
+      })
     } else {
-      setSelected(new Set(plots.map((p) => p.id)))
+      setSelected((prev) => {
+        const next = new Set(prev)
+        filteredPlots.forEach((p) => next.add(p.id))
+        return next
+      })
     }
   }
 
@@ -82,9 +143,9 @@ export default function PlotList({ plots: initialPlots, projectId }: PlotListPro
     }
   }
 
-  function handleBulkSuccess() {
+  function handleBulkEditSuccess(message: string) {
     setSelected(new Set())
-    showToast(`Pricing applied to ${selected.size} plots.`)
+    showToast(message)
     const supabase = createBrowserClient()
     supabase
       .from('plots')
@@ -110,7 +171,9 @@ export default function PlotList({ plots: initialPlots, projectId }: PlotListPro
 
       <div className="flex items-center justify-between mb-4">
         <p className="text-sm text-gray-500">
-          {plots.length} plot{plots.length !== 1 ? 's' : ''}
+          {filtersActive
+            ? `${filteredPlots.length} of ${plots.length} plot${plots.length !== 1 ? 's' : ''}`
+            : `${plots.length} plot${plots.length !== 1 ? 's' : ''}`}
           {selected.size > 0 && (
             <span className="ml-2 text-gray-900 font-medium">· {selected.size} selected</span>
           )}
@@ -118,14 +181,53 @@ export default function PlotList({ plots: initialPlots, projectId }: PlotListPro
         <div className="flex gap-2">
           {selected.size > 0 && (
             <button
-              onClick={() => setShowBulkModal(true)}
+              onClick={() => setShowBulkEdit(true)}
               className="px-3 py-1.5 text-sm font-medium text-white bg-gray-900 rounded-md hover:bg-gray-800 transition-colors"
             >
-              Bulk Pricing ({selected.size})
+              Edit Selected ({selected.size})
             </button>
           )}
         </div>
       </div>
+
+      {plots.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 mb-4">
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search identifier…"
+            className="px-3 py-1.5 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 w-44"
+          />
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as 'all' | PlotStatus)} className={selectCls}>
+            <option value="all">All statuses</option>
+            <option value="available">Available</option>
+            <option value="booked">Booked</option>
+            <option value="blocked">Blocked</option>
+          </select>
+          <select value={phaseFilter} onChange={(e) => setPhaseFilter(e.target.value)} className={selectCls}>
+            <option value="all">All phases</option>
+            {phaseOptions.map((ph) => (
+              <option key={ph} value={ph}>{ph}</option>
+            ))}
+            <option value="__none__">No phase</option>
+          </select>
+          <select value={facingFilter} onChange={(e) => setFacingFilter(e.target.value)} className={selectCls}>
+            <option value="all">All facings</option>
+            {facingOptions.map((f) => (
+              <option key={f} value={f}>{f}</option>
+            ))}
+          </select>
+          {filtersActive && (
+            <button
+              onClick={clearFilters}
+              className="px-3 py-1.5 text-sm text-gray-500 hover:text-gray-900 transition-colors"
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
+      )}
 
       {plots.length === 0 ? (
         <div className="text-center py-16 bg-white rounded-lg border border-gray-200 text-gray-400 text-sm">
@@ -146,9 +248,12 @@ export default function PlotList({ plots: initialPlots, projectId }: PlotListPro
                 <th className="px-4 py-3 w-10">
                   <input
                     type="checkbox"
-                    checked={selected.size === plots.length && plots.length > 0}
+                    checked={filteredPlots.length > 0 && filteredPlots.every((p) => selected.has(p.id))}
                     ref={(el) => {
-                      if (el) el.indeterminate = selected.size > 0 && selected.size < plots.length
+                      if (el) {
+                        const sel = filteredPlots.filter((p) => selected.has(p.id)).length
+                        el.indeterminate = sel > 0 && sel < filteredPlots.length
+                      }
                     }}
                     onChange={toggleSelectAll}
                     className="rounded"
@@ -164,7 +269,14 @@ export default function PlotList({ plots: initialPlots, projectId }: PlotListPro
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {plots.map((plot) => (
+              {filteredPlots.length === 0 && (
+                <tr>
+                  <td colSpan={8} className="px-4 py-10 text-center text-sm text-gray-400">
+                    No plots match the current filters.
+                  </td>
+                </tr>
+              )}
+              {filteredPlots.map((plot) => (
                 <tr key={plot.id} className="hover:bg-gray-50 transition-colors">
                   <td className="px-4 py-3">
                     <input
@@ -247,11 +359,12 @@ export default function PlotList({ plots: initialPlots, projectId }: PlotListPro
         </div>
       )}
 
-      {showBulkModal && (
-        <BulkPricingModal
+      {showBulkEdit && (
+        <BulkEditModal
           plotIds={Array.from(selected)}
-          onClose={() => setShowBulkModal(false)}
-          onSuccess={handleBulkSuccess}
+          projectId={projectId}
+          onClose={() => setShowBulkEdit(false)}
+          onSuccess={handleBulkEditSuccess}
         />
       )}
     </div>

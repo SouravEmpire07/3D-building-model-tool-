@@ -6,7 +6,7 @@ export default async function SiteVisitsPage() {
 
   const { data: bookings } = await supabase
     .from('site_visit_bookings')
-    .select('*, projects(name), phases(name), plots(plot_identifier)')
+    .select('*, projects(name), plots(plot_identifier)')
     .order('created_at', { ascending: false })
 
   return (

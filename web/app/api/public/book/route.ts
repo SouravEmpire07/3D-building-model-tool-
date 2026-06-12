@@ -1,0 +1,186 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import type { Database } from "@/types/database";
+
+// Fri / Sat / Sun only
+const OPEN_DAYS = new Set([0, 5, 6]); // Sun, Fri, Sat
+
+// 9 AM – 4 PM hourly (last slot 4 PM for ~1h visits before 5 PM close)
+const ALLOWED_TIMES = new Set([
+  "09:00","10:00","11:00","12:00","13:00","14:00","15:00","16:00",
+]);
+
+function timeLabel(time: string): string {
+  const h = parseInt(time.split(":")[0], 10);
+  const period = h >= 12 ? "PM" : "AM";
+  const h12 = h === 12 ? 12 : h > 12 ? h - 12 : h;
+  return `${h12}:00 ${period}`;
+}
+
+// Map an hourly slot to PDIM's coarse time_slot enum
+function timeSlot(time: string): Database["public"]["Enums"]["time_slot"] {
+  const h = parseInt(time.split(":")[0], 10);
+  if (h < 12) return "morning";
+  if (h < 16) return "afternoon";
+  return "evening";
+}
+
+function isPast(dateStr: string): boolean {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return new Date(dateStr + "T00:00:00") < today;
+}
+
+export async function POST(request: NextRequest) {
+  let body: {
+    name?: string; phone?: string; email?: string;
+    date?: string; time?: string;
+    ownTransport?: boolean; notes?: string;
+    project?: string;
+  };
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+  }
+
+  const { name, phone, email, date, time, ownTransport = false, notes, project } = body;
+
+  // ── Validation ────────────────────────────────────────────────────────────────
+  if (!name?.trim())
+    return NextResponse.json({ error: "Name is required" }, { status: 400 });
+  if (!phone || !/^\d{10}$/.test(phone))
+    return NextResponse.json({ error: "A valid 10-digit phone number is required" }, { status: 400 });
+  if (!date)
+    return NextResponse.json({ error: "Date is required" }, { status: 400 });
+  if (!time)
+    return NextResponse.json({ error: "Time is required" }, { status: 400 });
+  if (isPast(date))
+    return NextResponse.json({ error: "Cannot book a date in the past" }, { status: 400 });
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+    return NextResponse.json({ error: "Invalid email address" }, { status: 400 });
+
+  const day = new Date(date + "T00:00:00").getDay();
+  if (!OPEN_DAYS.has(day))
+    return NextResponse.json({ error: "Please select a Friday, Saturday, or Sunday" }, { status: 400 });
+  if (!ALLOWED_TIMES.has(time))
+    return NextResponse.json({ error: "Please select a time between 9 AM and 4 PM" }, { status: 400 });
+
+  // ── PDIM Supabase client + project lookup ─────────────────────────────────────
+  // Resolve the booked project (id for the PDIM booking row, name for the note).
+  // Best-effort: never block the booking if this lookup fails.
+  const pdim = createClient<Database>(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    { auth: { autoRefreshToken: false, persistSession: false } }
+  );
+
+  let projectId: string | null = null;
+  let projectName: string | null = null;
+  if (project) {
+    try {
+      const { data: proj } = await pdim
+        .from("projects")
+        .select("id, name")
+        .eq("slug", project)
+        .maybeSingle();
+      projectId = proj?.id ?? null;
+      projectName = proj?.name ?? null;
+    } catch (e) {
+      console.error("Book project lookup threw:", e);
+    }
+  }
+
+  // Fall back to the raw slug if the name couldn't be resolved.
+  const projectLabel = projectName ?? project ?? null;
+
+  // ── Pickup note (stored in lead_engagements) ──────────────────────────────────
+  const basePickupNote = ownTransport
+    ? "Booked via website — own transport, no pickup needed."
+    : `Booked via website — ${notes?.trim() || "pickup point not specified"}`;
+  const pickupNote = projectLabel
+    ? `${basePickupNote} | Project: ${projectLabel}`
+    : basePickupNote;
+
+  // ── Xbot Supabase project (leads / lead_engagements) — primary write ──────────
+  const admin = createClient(
+    process.env.XBOT_SUPABASE_URL!,
+    process.env.XBOT_SUPABASE_SERVICE_ROLE_KEY!,
+    { auth: { autoRefreshToken: false, persistSession: false } }
+  );
+
+  // ── Upsert by phone ───────────────────────────────────────────────────────────
+  const { data: existing } = await admin
+    .from("leads")
+    .select("id")
+    .eq("phone", phone)
+    .maybeSingle();
+
+  let leadId: string;
+
+  if (existing) {
+    const { error } = await admin
+      .from("leads")
+      .update({
+        status: "SITE_VISIT_SCHEDULED",
+        callback_date: date,
+        callback_time: timeLabel(time),
+        ...(email?.trim() ? { email: email.trim() } : {}),
+        last_interaction_at: new Date().toISOString(),
+      })
+      .eq("id", existing.id);
+
+    if (error) {
+      console.error("Book update error:", error.message);
+      return NextResponse.json({ error: "Booking failed. Please try again." }, { status: 500 });
+    }
+    leadId = existing.id;
+  } else {
+    const { data: inserted, error } = await admin
+      .from("leads")
+      .insert({
+        name: name.trim(),
+        phone,
+        email: email?.trim() || null,
+        status: "SITE_VISIT_SCHEDULED",
+        callback_date: date,
+        callback_time: timeLabel(time),
+      })
+      .select("id")
+      .single();
+
+    if (error || !inserted) {
+      console.error("Book insert error:", error?.message);
+      return NextResponse.json({ error: "Booking failed. Please try again." }, { status: 500 });
+    }
+    leadId = inserted.id;
+  }
+
+  // ── Record pickup info as engagement note ─────────────────────────────────────
+  await admin.from("lead_engagements").insert({
+    lead_id: leadId,
+    engagement_type: "new_lead",
+    outcome: "positive",
+    notes: pickupNote,
+  });
+
+  // ── PDIM Supabase project (site_visit_bookings) — additional write ────────────
+  // Best-effort: a failure here must not lose a booking already saved in xbot.
+  try {
+    const { error: pdimErr } = await pdim
+      .from("site_visit_bookings")
+      .insert({
+        name: name.trim(),
+        phone,
+        preferred_date: date,
+        preferred_time_slot: timeSlot(time),
+        project_id: projectId,
+      });
+
+    if (pdimErr) console.error("Book PDIM insert error:", pdimErr.message);
+  } catch (e) {
+    console.error("Book PDIM insert threw:", e);
+  }
+
+  return NextResponse.json({ ok: true });
+}

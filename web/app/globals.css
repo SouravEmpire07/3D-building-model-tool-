@@ -132,6 +132,12 @@ body {
   --font-body:    var(--font-body);
 }
 
+/* ─── NAVA Landing fullscreen slider ─── */
+@media (max-width: 640px) {
+  .nava-slider-nav { display: none !important; }
+  .nava-slider-content { left: 24px !important; right: 24px !important; bottom: 55px !important; }
+}
+
 /* ─── Leaflet polygon editor (admin only — do not touch) ─── */
 
 .leaflet-tooltip.plot-label {

@@ -1,21 +1,34 @@
-import { createServerClient } from '@/lib/supabase/server'
+import { createStaticClient } from '@/lib/supabase/server'
 import MaplibreMapClient from '@/components/map/MaplibreMapClient'
 import type { MapProject } from '@/components/map/MaplibreMap'
+import { getCompanyLogos } from '@/lib/company'
 
-export const dynamic = 'force-dynamic'
+// ISR: topbar counts refresh every 30s; live data (panel, plots) is fetched
+// client-side on interaction, so it is always fresh regardless of this cache.
+// The ?project= param is read client-side (useSearchParams) to keep this cacheable.
+export const revalidate = 30
 
 export default async function MapPage() {
-  const supabase = await createServerClient()
+  const supabase = createStaticClient()
 
-  const { data: projects } = await supabase
-    .from('projects')
-    .select(`id, name, slug, latitude, longitude, thumbnail_url, plots(status, total_price)`)
-    .eq('is_published', true)
+  const [{ data: projects }, logos] = await Promise.all([
+    supabase
+      .from('projects')
+      .select(`id, name, slug, latitude, longitude, thumbnail_url, brochure_url, plots(status, total_price)`)
+      .eq('is_published', true),
+    getCompanyLogos(),
+  ])
 
   const mapProjects: MapProject[] = (projects ?? []).map((p) => {
     const plots = (p.plots ?? []) as Array<{ status: string; total_price: number | null }>
-    const availableCount = plots.filter((pl) => pl.status === 'available').length
-    const prices = plots.map((pl) => pl.total_price).filter((v): v is number => v !== null)
+    let availableCount = 0
+    let minPrice: number | null = null
+    for (const pl of plots) {
+      if (pl.status === 'available') availableCount++
+      if (pl.total_price !== null && (minPrice === null || pl.total_price < minPrice)) {
+        minPrice = pl.total_price
+      }
+    }
     return {
       id: p.id,
       name: p.name,
@@ -23,14 +36,17 @@ export default async function MapPage() {
       latitude: p.latitude,
       longitude: p.longitude,
       thumbnail_url: p.thumbnail_url,
+      brochure_url: p.brochure_url,
       available_count: availableCount,
-      starting_price: prices.length > 0 ? Math.min(...prices) : null,
+      starting_price: minPrice,
     }
   })
 
   return (
     <div style={{ height: '100vh', overflow: 'hidden' }}>
-      <MaplibreMapClient projects={mapProjects} />
+      {/* Warm up the tile/style connection before MapLibre's first request */}
+      <link rel="preconnect" href="https://api.maptiler.com" crossOrigin="anonymous" />
+      <MaplibreMapClient projects={mapProjects} logoDark={logos.logoDark} logoWhite={logos.logoWhite} xsquaredLogo={logos.xsquared} />
     </div>
   )
 }

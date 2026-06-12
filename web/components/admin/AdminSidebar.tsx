@@ -8,6 +8,7 @@ const navItems = [
   { label: 'Projects', href: '/admin/projects' },
   { label: 'Callbacks', href: '/admin/leads/callbacks' },
   { label: 'Site Visits', href: '/admin/leads/site-visits' },
+  { label: 'Company Details', href: '/admin/company' },
 ]
 
 export default function AdminSidebar({ userEmail }: { userEmail: string }) {

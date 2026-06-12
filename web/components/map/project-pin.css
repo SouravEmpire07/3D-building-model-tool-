@@ -15,12 +15,12 @@
   transform: scale(1.12);
 }
 
-/* Teardrop head: 45deg rotation makes bottom-left corner point down */
+/* Teardrop head: -45deg rotation makes bottom-left corner point straight down */
 .project-pin__head {
   width: 46px;
   height: 46px;
   border-radius: 50% 50% 50% 4px;
-  transform: rotate(45deg);
+  transform: rotate(-45deg);
   background: var(--forest-green);
   box-shadow: var(--shadow-md);
   display: flex;
@@ -34,7 +34,7 @@
 
 /* Logo counter-rotated so it stays upright */
 .project-pin__logo {
-  transform: rotate(-45deg);
+  transform: rotate(45deg);
   width: 30px;
   height: auto;
   display: block;

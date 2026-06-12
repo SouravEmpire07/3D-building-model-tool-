@@ -2,22 +2,24 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { gsap } from 'gsap'
-import OtpField from './OtpField'
+import PhoneInput from './PhoneInput'
 
-type FormState = 'OTP' | 'DETAILS' | 'SUBMITTING' | 'DONE'
+type FormState = 'FORM' | 'SUBMITTING' | 'DONE'
 
 const SESSION_KEY = 'popup_shown'
 
 export default function EntryPopup() {
   const [visible, setVisible] = useState(false)
-  const [formState, setFormState] = useState<FormState>('OTP')
-  const [verificationToken, setVerificationToken] = useState('')
-  const [verifiedPhone, setVerifiedPhone] = useState('')
+  const [formState, setFormState] = useState<FormState>('FORM')
+  const [phone, setPhone] = useState('')
   const [name, setName] = useState('')
   const [jobTitle, setJobTitle] = useState('')
   const [submitError, setSubmitError] = useState('')
   const overlayRef = useRef<HTMLDivElement>(null)
   const cardRef = useRef<HTMLDivElement>(null)
+
+  // +91 + 10 digits
+  const isPhoneValid = phone.length === 13
 
   // Auto-open after 1.5s (session-gated)
   useEffect(() => {
@@ -54,15 +56,9 @@ export default function EntryPopup() {
     setVisible(false)
   }
 
-  function handleVerified(accessToken: string, phone: string) {
-    setVerificationToken(accessToken)
-    setVerifiedPhone(phone)
-    setFormState('DETAILS')
-  }
-
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!name.trim()) return
+    if (!name.trim() || !isPhoneValid) return
     setFormState('SUBMITTING')
     setSubmitError('')
 
@@ -72,8 +68,7 @@ export default function EntryPopup() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: name.trim(),
-          phone: verifiedPhone,
-          verification_token: verificationToken,
+          phone,
           job_title: jobTitle.trim() || undefined,
         }),
       })
@@ -87,7 +82,7 @@ export default function EntryPopup() {
       setTimeout(dismiss, 2000)
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Something went wrong. Please try again.')
-      setFormState('DETAILS')
+      setFormState('FORM')
     }
   }
 
@@ -128,20 +123,8 @@ export default function EntryPopup() {
 
         {/* Body */}
         <div style={{ padding: '34px' }}>
-          {formState === 'OTP' && (
-            <OtpField onVerified={handleVerified} />
-          )}
-
-          {(formState === 'DETAILS' || formState === 'SUBMITTING') && (
+          {(formState === 'FORM' || formState === 'SUBMITTING') && (
             <form onSubmit={handleSubmit} className="space-y-4">
-              {/* Verified badge */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontFamily: 'var(--font-body)', padding: '8px 12px', borderRadius: 4, color: 'var(--forest-deep)', background: 'color-mix(in srgb, var(--forest-green) 14%, #fff)', marginBottom: 4 }}>
-                <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                </svg>
-                {verifiedPhone} verified
-              </div>
-
               <div>
                 <label style={{ display: 'block', fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: 500, color: 'var(--n-600)', marginBottom: 8 }}>
                   Your name <span style={{ color: 'var(--indian-red)' }}>*</span>
@@ -160,7 +143,18 @@ export default function EntryPopup() {
 
               <div>
                 <label style={{ display: 'block', fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: 500, color: 'var(--n-600)', marginBottom: 8 }}>
-                  Job title <span style={{ color: 'var(--n-400)' }}>(optional)</span>
+                  Phone number <span style={{ color: 'var(--indian-red)' }}>*</span>
+                </label>
+                <PhoneInput
+                  value={phone}
+                  onChange={setPhone}
+                  disabled={formState === 'SUBMITTING'}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: 500, color: 'var(--n-600)', marginBottom: 8 }}>
+                  Job role <span style={{ color: 'var(--n-400)' }}>(optional)</span>
                 </label>
                 <input
                   type="text"
@@ -179,8 +173,8 @@ export default function EntryPopup() {
 
               <button
                 type="submit"
-                disabled={formState === 'SUBMITTING' || !name.trim()}
-                style={{ width: '100%', padding: '14px 24px', background: 'var(--forest-deep)', color: '#fff', border: 'none', borderRadius: 4, fontFamily: 'var(--font-body)', fontWeight: 500, fontSize: 16, cursor: 'pointer', opacity: (formState === 'SUBMITTING' || !name.trim()) ? 0.4 : 1, transition: 'background .18s' }}
+                disabled={formState === 'SUBMITTING' || !name.trim() || !isPhoneValid}
+                style={{ width: '100%', padding: '14px 24px', background: 'var(--forest-deep)', color: '#fff', border: 'none', borderRadius: 4, fontFamily: 'var(--font-body)', fontWeight: 500, fontSize: 16, cursor: 'pointer', opacity: (formState === 'SUBMITTING' || !name.trim() || !isPhoneValid) ? 0.4 : 1, transition: 'background .18s' }}
               >
                 {formState === 'SUBMITTING' ? 'Submitting…' : 'Request callback'}
               </button>
@@ -195,7 +189,7 @@ export default function EntryPopup() {
                 </svg>
               </div>
               <p style={{ fontFamily: 'var(--font-body)', fontWeight: 500, color: 'var(--ink)', margin: '0 0 8px' }}>We&apos;ll call you shortly!</p>
-              <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--n-500)', margin: 0 }}>Our team will reach out to {verifiedPhone}</p>
+              <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--n-500)', margin: 0 }}>Our team will reach out to {phone}</p>
             </div>
           )}
         </div>

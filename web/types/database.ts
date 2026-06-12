@@ -38,6 +38,30 @@ export type Database = {
         }
         Relationships: []
       }
+      company_settings: {
+        Row: {
+          company_logo_url: string | null
+          company_logo_white_url: string | null
+          id: number
+          updated_at: string | null
+          xsquared_logo_url: string | null
+        }
+        Insert: {
+          company_logo_url?: string | null
+          company_logo_white_url?: string | null
+          id?: number
+          updated_at?: string | null
+          xsquared_logo_url?: string | null
+        }
+        Update: {
+          company_logo_url?: string | null
+          company_logo_white_url?: string | null
+          id?: number
+          updated_at?: string | null
+          xsquared_logo_url?: string | null
+        }
+        Relationships: []
+      }
       callback_leads: {
         Row: {
           created_at: string | null
@@ -47,8 +71,6 @@ export type Database = {
           phone: string
           preferred_date: Json | null
           preferred_time_slot: Database["public"]["Enums"]["time_slot"] | null
-          pushed_at: string | null
-          pushed_to_crm: boolean | null
         }
         Insert: {
           created_at?: string | null
@@ -58,8 +80,6 @@ export type Database = {
           phone: string
           preferred_date?: Json | null
           preferred_time_slot?: Database["public"]["Enums"]["time_slot"] | null
-          pushed_at?: string | null
-          pushed_to_crm?: boolean | null
         }
         Update: {
           created_at?: string | null
@@ -69,8 +89,6 @@ export type Database = {
           phone?: string
           preferred_date?: Json | null
           preferred_time_slot?: Database["public"]["Enums"]["time_slot"] | null
-          pushed_at?: string | null
-          pushed_to_crm?: boolean | null
         }
         Relationships: []
       }
@@ -102,50 +120,6 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "landmarks_project_id_fkey"
-            columns: ["project_id"]
-            isOneToOne: false
-            referencedRelation: "projects"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      phases: {
-        Row: {
-          brochure_url: string | null
-          created_at: string | null
-          display_order: number
-          id: string
-          name: string
-          project_id: string
-          site_plan_height: number | null
-          site_plan_image_url: string | null
-          site_plan_width: number | null
-        }
-        Insert: {
-          brochure_url?: string | null
-          created_at?: string | null
-          display_order: number
-          id?: string
-          name: string
-          project_id: string
-          site_plan_height?: number | null
-          site_plan_image_url?: string | null
-          site_plan_width?: number | null
-        }
-        Update: {
-          brochure_url?: string | null
-          created_at?: string | null
-          display_order?: number
-          id?: string
-          name?: string
-          project_id?: string
-          site_plan_height?: number | null
-          site_plan_image_url?: string | null
-          site_plan_width?: number | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "phases_project_id_fkey"
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
@@ -242,8 +216,8 @@ export type Database = {
           created_at?: string | null
           display_order?: number
           id?: string
-          image_url?: string
-          plot_id?: string
+          image_url: string
+          plot_id: string
         }
         Relationships: [
           {
@@ -264,11 +238,11 @@ export type Database = {
           depth_ft: number | null
           facing: Database["public"]["Enums"]["plot_facing"] | null
           id: string
-          phase_id: string
           phase_name: string | null
           plot_identifier: string
           polygon_coordinates: Json | null
           project_id: string | null
+          site_dimension: Json | null
           status: Database["public"]["Enums"]["plot_status"]
           status_changed_at: string | null
           survey_number: string | null
@@ -285,11 +259,11 @@ export type Database = {
           depth_ft?: number | null
           facing?: Database["public"]["Enums"]["plot_facing"] | null
           id?: string
-          phase_id?: string
           phase_name?: string | null
           plot_identifier: string
           polygon_coordinates?: Json | null
           project_id?: string | null
+          site_dimension?: Json | null
           status?: Database["public"]["Enums"]["plot_status"]
           status_changed_at?: string | null
           survey_number?: string | null
@@ -306,11 +280,11 @@ export type Database = {
           depth_ft?: number | null
           facing?: Database["public"]["Enums"]["plot_facing"] | null
           id?: string
-          phase_id?: string
           phase_name?: string | null
           plot_identifier?: string
           polygon_coordinates?: Json | null
           project_id?: string | null
+          site_dimension?: Json | null
           status?: Database["public"]["Enums"]["plot_status"]
           status_changed_at?: string | null
           survey_number?: string | null
@@ -320,13 +294,6 @@ export type Database = {
           width_ft?: number | null
         }
         Relationships: [
-          {
-            foreignKeyName: "plots_phase_id_fkey"
-            columns: ["phase_id"]
-            isOneToOne: false
-            referencedRelation: "phases"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "plots_project_id_fkey"
             columns: ["project_id"]
@@ -340,6 +307,10 @@ export type Database = {
         Row: {
           brochure_url: string | null
           created_at: string | null
+          description: string | null
+          floating_plane_image_url: string | null
+          geo_bounds: Json | null
+          hero_image_url: string | null
           id: string
           is_published: boolean | null
           latitude: number | null
@@ -350,10 +321,15 @@ export type Database = {
           site_plan_width: number | null
           slug: string
           thumbnail_url: string | null
+          tile_images: Json
         }
         Insert: {
           brochure_url?: string | null
           created_at?: string | null
+          description?: string | null
+          floating_plane_image_url?: string | null
+          geo_bounds?: Json | null
+          hero_image_url?: string | null
           id?: string
           is_published?: boolean | null
           latitude?: number | null
@@ -364,10 +340,15 @@ export type Database = {
           site_plan_width?: number | null
           slug: string
           thumbnail_url?: string | null
+          tile_images?: Json
         }
         Update: {
           brochure_url?: string | null
           created_at?: string | null
+          description?: string | null
+          floating_plane_image_url?: string | null
+          geo_bounds?: Json | null
+          hero_image_url?: string | null
           id?: string
           is_published?: boolean | null
           latitude?: number | null
@@ -378,6 +359,7 @@ export type Database = {
           site_plan_width?: number | null
           slug?: string
           thumbnail_url?: string | null
+          tile_images?: Json
         }
         Relationships: []
       }
@@ -386,49 +368,33 @@ export type Database = {
           created_at: string | null
           id: string
           name: string
-          phase_id: string | null
           phone: string
           plot_id: string | null
           preferred_date: string | null
           preferred_time_slot: Database["public"]["Enums"]["time_slot"] | null
           project_id: string | null
-          pushed_at: string | null
-          pushed_to_crm: boolean | null
         }
         Insert: {
           created_at?: string | null
           id?: string
           name: string
-          phase_id?: string | null
           phone: string
           plot_id?: string | null
           preferred_date?: string | null
           preferred_time_slot?: Database["public"]["Enums"]["time_slot"] | null
           project_id?: string | null
-          pushed_at?: string | null
-          pushed_to_crm?: boolean | null
         }
         Update: {
           created_at?: string | null
           id?: string
           name?: string
-          phase_id?: string | null
           phone?: string
           plot_id?: string | null
           preferred_date?: string | null
           preferred_time_slot?: Database["public"]["Enums"]["time_slot"] | null
           project_id?: string | null
-          pushed_at?: string | null
-          pushed_to_crm?: boolean | null
         }
         Relationships: [
-          {
-            foreignKeyName: "site_visit_bookings_phase_id_fkey"
-            columns: ["phase_id"]
-            isOneToOne: false
-            referencedRelation: "phases"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "site_visit_bookings_plot_id_fkey"
             columns: ["plot_id"]

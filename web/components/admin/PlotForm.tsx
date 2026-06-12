@@ -4,13 +4,20 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createBrowserClient } from '@/lib/supabase/client'
 import FileUpload from '@/components/admin/FileUpload'
-import type { Tables, Enums } from '@/types/database'
+import type { Tables, Enums, Json } from '@/types/database'
 
 type Plot = Tables<'plots'>
 type PlotImage = Tables<'plot_images'>
 type PlotDocument = Tables<'plot_documents'>
 type PlotCharge = Tables<'plot_charges'>
 type PlotFacing = Enums<'plot_facing'>
+
+interface SiteDimension {
+  north_ft?: number
+  south_ft?: number
+  east_ft?: number
+  west_ft?: number
+}
 
 const FACING_OPTIONS = [
   'North', 'South', 'East', 'West',
@@ -49,7 +56,12 @@ export default function PlotForm({
   const [areaSqft, setAreaSqft] = useState(plot?.area_sqft?.toString() ?? '')
   const [facing, setFacing] = useState<PlotFacing | ''>(plot?.facing ?? '')
   const [surveyNumber, setSurveyNumber] = useState(plot?.survey_number ?? '')
-  const [boundaries, setBoundaries] = useState(plot?.boundaries_description ?? '')
+
+  const initialDim = (plot?.site_dimension as SiteDimension | null) ?? null
+  const [northFt, setNorthFt] = useState(initialDim?.north_ft?.toString() ?? '')
+  const [southFt, setSouthFt] = useState(initialDim?.south_ft?.toString() ?? '')
+  const [eastFt, setEastFt] = useState(initialDim?.east_ft?.toString() ?? '')
+  const [westFt, setWestFt] = useState(initialDim?.west_ft?.toString() ?? '')
   const [costPerSqft, setCostPerSqft] = useState(plot?.cost_per_sqft?.toString() ?? '')
   const [totalPrice, setTotalPrice] = useState(plot?.total_price?.toString() ?? '')
   const [tour360Url, setTour360Url] = useState(plot?.tour_360_url ?? '')
@@ -112,6 +124,12 @@ export default function PlotForm({
 
     const supabase = createBrowserClient()
 
+    const dim: SiteDimension = {}
+    if (northFt) dim.north_ft = parseFloat(northFt)
+    if (southFt) dim.south_ft = parseFloat(southFt)
+    if (eastFt) dim.east_ft = parseFloat(eastFt)
+    if (westFt) dim.west_ft = parseFloat(westFt)
+
     const payload = {
       plot_identifier: identifier.trim(),
       project_id: projectId,
@@ -121,7 +139,7 @@ export default function PlotForm({
       area_sqft: areaSqft ? parseFloat(areaSqft) : null,
       facing: (facing || null) as PlotFacing | null,
       survey_number: surveyNumber || null,
-      boundaries_description: boundaries || null,
+      site_dimension: (Object.keys(dim).length > 0 ? dim : null) as Json,
       cost_per_sqft: costPerSqft ? parseFloat(costPerSqft) : null,
       total_price: totalPrice ? parseFloat(totalPrice) : null,
       tour_360_url: tour360Url || null,
@@ -332,14 +350,55 @@ export default function PlotForm({
               className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
             />
           </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Boundaries Description</label>
-            <input
-              type="text"
-              value={boundaries}
-              onChange={(e) => setBoundaries(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
-            />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Site Dimension (ft)</label>
+          <div className="grid grid-cols-4 gap-4">
+            <div>
+              <label className="block text-xs text-gray-400 mb-1">North</label>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                value={northFt}
+                onChange={(e) => setNorthFt(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-gray-400 mb-1">South</label>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                value={southFt}
+                onChange={(e) => setSouthFt(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-gray-400 mb-1">East</label>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                value={eastFt}
+                onChange={(e) => setEastFt(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-gray-400 mb-1">West</label>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                value={westFt}
+                onChange={(e) => setWestFt(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+              />
+            </div>
           </div>
         </div>
       </section>

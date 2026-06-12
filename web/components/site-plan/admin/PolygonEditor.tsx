@@ -24,7 +24,7 @@ interface PolygonEditorProps {
   initialPlots: PlotRecord[]
 }
 
-type Mode = 'VIEW' | 'DRAW' | 'CLOSING' | 'EDIT'
+type Mode = 'VIEW' | 'DRAW' | 'CLOSING' | 'EDIT' | 'MULTISELECT' | 'MULTISELECT_MOVE'
 
 const STATUS_COLORS: Record<PlotStatus, string> = {
   available: '#22c55e',
@@ -32,13 +32,13 @@ const STATUS_COLORS: Record<PlotStatus, string> = {
   blocked: '#9ca3af',
 }
 
-function polygonStyle(status: PlotStatus, selected = false): L.PathOptions {
+function polygonStyle(status: PlotStatus, highlighted = false): L.PathOptions {
   return {
-    color: selected ? '#1d4ed8' : STATUS_COLORS[status],
-    weight: selected ? 2.5 : 2,
+    color: highlighted ? '#1d4ed8' : STATUS_COLORS[status],
+    weight: highlighted ? 2.5 : 2,
     opacity: 1,
-    fillColor: selected ? '#3b82f6' : STATUS_COLORS[status],
-    fillOpacity: selected ? 0.45 : 0.3,
+    fillColor: highlighted ? '#3b82f6' : STATUS_COLORS[status],
+    fillOpacity: highlighted ? 0.45 : 0.3,
   }
 }
 
@@ -56,33 +56,36 @@ export default function PolygonEditor({
   const polygonLayerRef = useRef<Map<string, L.Polygon>>(new Map())
   const drawGroupRef = useRef<L.LayerGroup | null>(null)
   const editGroupRef = useRef<L.LayerGroup | null>(null)
-  // live edit coordinates (updated on each vertex drag)
   const editCoordsRef = useRef<[number, number][]>([])
-  // ref mirror of plots for use inside stable effects
   const plotsRef = useRef<PlotRecord[]>(initialPlots)
-  // tracks which plot's coords were last loaded so we don't reinit on version bumps
   const prevSelectedIdRef = useRef<string | null>(null)
   const selectedHandleIdxRef = useRef<number | null>(null)
+  // stable refs for use inside event-handler closures
+  const modeRef = useRef<Mode>('VIEW')
+  const selectedPlotIdsRef = useRef<Set<string>>(new Set())
+  // multi-move working coords (mutated in-place during drag)
+  const multiEditCoordsRef = useRef<Map<string, [number, number][]>>(new Map())
 
   const [plots, setPlots] = useState<PlotRecord[]>(initialPlots)
   const [mode, setMode] = useState<Mode>('VIEW')
-  // [x, y] pixel coords added during DRAW mode
   const [drawVertices, setDrawVertices] = useState<[number, number][]>([])
   const [selectedPlotId, setSelectedPlotId] = useState<string | null>(null)
+  const [selectedPlotIds, setSelectedPlotIds] = useState<Set<string>>(new Set())
   const [pendingIdentifier, setPendingIdentifier] = useState('')
-  const [pendingPhaseName, setPendingPhaseName] = useState('')
   const [editIdentifier, setEditIdentifier] = useState('')
   const [identifierError, setIdentifierError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [bulkSaving, setBulkSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false)
   const [toast, setToast] = useState<{ msg: string; type: 'ok' | 'err' } | null>(null)
   const [selectedHandleIdx, setSelectedHandleIdx] = useState<number | null>(null)
   const [movePolygonMode, setMovePolygonMode] = useState(false)
-  // bump to rebuild vertex handles after a point is deleted, without reiniting coords from DB
   const [editVersion, setEditVersion] = useState(0)
 
-  // keep plotsRef in sync
   useEffect(() => { plotsRef.current = plots }, [plots])
+  useEffect(() => { modeRef.current = mode }, [mode])
+  useEffect(() => { selectedPlotIdsRef.current = selectedPlotIds }, [selectedPlotIds])
 
   const showToast = useCallback((msg: string, type: 'ok' | 'err') => {
     setToast({ msg, type })
@@ -94,19 +97,16 @@ export default function PolygonEditor({
     const v = val.trim()
     if (!v) return 'Identifier is required'
     if (!IDENTIFIER_RE.test(v)) return 'Only alphanumeric characters and hyphens'
-    const dup = plotsRef.current.find(
-      (p) => p.plot_identifier === v && p.id !== excludeId
-    )
+    const dup = plotsRef.current.find((p) => p.plot_identifier === v && p.id !== excludeId)
     if (dup) return 'Identifier already used in this project'
     return null
   }
 
-  // ─── Map init (runs once) ───────────────────────────────────────────────────
+  // ─── Map init ────────────────────────────────────────────────────────────────
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return
 
     const bounds: L.LatLngBoundsExpression = [[0, 0], [sitePlanHeight, sitePlanWidth]]
-
     const map = L.map(containerRef.current, {
       crs: L.CRS.Simple,
       minZoom: -3,
@@ -122,7 +122,6 @@ export default function PolygonEditor({
     drawGroupRef.current = L.layerGroup().addTo(map)
     editGroupRef.current = L.layerGroup().addTo(map)
 
-    // Render initial polygons
     plotsRef.current.forEach((plot) => {
       if (!plot.polygon_coordinates?.length) return
       addPolygonToMap(map, plot)
@@ -138,7 +137,7 @@ export default function PolygonEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // ─── Helper: add a polygon to map + register click ──────────────────────────
+  // ─── Register polygon on map + click handler ──────────────────────────────────
   function addPolygonToMap(map: L.Map, plot: PlotRecord) {
     if (!plot.polygon_coordinates?.length) return
     const coords = toLeafletCoords(plot.polygon_coordinates as PixelCoord[])
@@ -152,26 +151,37 @@ export default function PolygonEditor({
 
     polygon.on('click', (e: L.LeafletEvent) => {
       L.DomEvent.stopPropagation(e as L.LeafletMouseEvent)
-      setSelectedPlotId(plot.id)
-      setMode('EDIT')
+      const currentMode = modeRef.current
+      if (currentMode === 'MULTISELECT') {
+        setSelectedPlotIds((prev) => {
+          const next = new Set(prev)
+          next.has(plot.id) ? next.delete(plot.id) : next.add(plot.id)
+          return next
+        })
+      } else if (currentMode === 'VIEW') {
+        setSelectedPlotId(plot.id)
+        setMode('EDIT')
+      }
     })
 
     polygonLayerRef.current.set(plot.id, polygon)
     return polygon
   }
 
-  // ─── Cursor style for DRAW mode ──────────────────────────────────────────────
+  // ─── Cursor for DRAW mode ─────────────────────────────────────────────────────
   useEffect(() => {
     if (!containerRef.current) return
     containerRef.current.style.cursor = mode === 'DRAW' ? 'crosshair' : ''
   }, [mode])
 
-  // ─── Keyboard shortcuts ──────────────────────────────────────────────────────
+  // ─── Keyboard shortcuts ───────────────────────────────────────────────────────
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         if (mode === 'DRAW' || mode === 'CLOSING') cancelDraw()
         else if (mode === 'EDIT') exitEdit()
+        else if (mode === 'MULTISELECT') exitMultiSelect()
+        else if (mode === 'MULTISELECT_MOVE') cancelMultiMove()
       }
       if (e.key === 'z' && (e.ctrlKey || e.metaKey) && mode === 'DRAW') {
         e.preventDefault()
@@ -183,66 +193,45 @@ export default function PolygonEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode])
 
-  // ─── Map click handler (DRAW mode) ──────────────────────────────────────────
+  // ─── Map click (DRAW mode) ────────────────────────────────────────────────────
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
-
     function onMapClick(e: L.LeafletMouseEvent) {
       if (mode !== 'DRAW') return
       setDrawVertices((prev) => [...prev, fromLeafletCoords([e.latlng])[0] as [number, number]])
     }
-
     map.on('click', onMapClick)
     return () => { map.off('click', onMapClick) }
   }, [mode])
 
-  // ─── Draw preview layer ──────────────────────────────────────────────────────
+  // ─── Draw preview ─────────────────────────────────────────────────────────────
   useEffect(() => {
     const group = drawGroupRef.current
     if (!group) return
     group.clearLayers()
-
     if (drawVertices.length === 0) return
 
-    // Vertex dots
     drawVertices.forEach(([x, y]) => {
-      L.circleMarker([y, x], {
-        radius: 5,
-        color: '#1d4ed8',
-        fillColor: '#3b82f6',
-        fillOpacity: 1,
-        weight: 2,
-      }).addTo(group)
+      L.circleMarker([y, x], { radius: 5, color: '#1d4ed8', fillColor: '#3b82f6', fillOpacity: 1, weight: 2 }).addTo(group)
     })
 
-    // Connecting line
     const latLngs = drawVertices.map(([x, y]) => L.latLng(y, x))
     L.polyline(latLngs, { color: '#1d4ed8', weight: 2, dashArray: '6 4' }).addTo(group)
 
-    // Ghost closing line (last → first)
     if (drawVertices.length >= 2) {
       const [fx, fy] = drawVertices[0]
       const [lx, ly] = drawVertices[drawVertices.length - 1]
-      L.polyline(
-        [[ly, lx], [fy, fx]],
-        { color: '#1d4ed8', weight: 1.5, dashArray: '3 5', opacity: 0.5 }
-      ).addTo(group)
+      L.polyline([[ly, lx], [fy, fx]], { color: '#1d4ed8', weight: 1.5, dashArray: '3 5', opacity: 0.5 }).addTo(group)
     }
 
-    // In CLOSING mode, render as a closed preview polygon
     if (mode === 'CLOSING' && drawVertices.length >= 3) {
       group.clearLayers()
-      L.polygon(latLngs, {
-        color: '#1d4ed8',
-        fillColor: '#3b82f6',
-        fillOpacity: 0.3,
-        weight: 2,
-      }).addTo(group)
+      L.polygon(latLngs, { color: '#1d4ed8', fillColor: '#3b82f6', fillOpacity: 0.3, weight: 2 }).addTo(group)
     }
   }, [drawVertices, mode])
 
-  // ─── EDIT mode: vertex handles + move-polygon overlay ───────────────────────
+  // ─── EDIT mode: vertex handles + single-plot move ─────────────────────────────
   useEffect(() => {
     const group = editGroupRef.current
     if (!group) return
@@ -252,21 +241,16 @@ export default function PolygonEditor({
 
     const plot = plotsRef.current.find((p) => p.id === selectedPlotId)
     if (!plot?.polygon_coordinates?.length) return
-
     const currentMap = mapRef.current!
 
-    // Only reinit coords when plot changes — not on editVersion/mode bumps (preserves in-progress edits)
     if (prevSelectedIdRef.current !== selectedPlotId) {
       prevSelectedIdRef.current = selectedPlotId
-      editCoordsRef.current = (plot.polygon_coordinates as number[][]).map(
-        ([x, y]) => [x, y] as [number, number]
-      )
+      editCoordsRef.current = (plot.polygon_coordinates as number[][]).map(([x, y]) => [x, y] as [number, number])
     }
 
     const plotId = selectedPlotId
 
     if (!movePolygonMode) {
-      // ── Vertex handle mode ────────────────────────────────────────────────
       const dragState = { idx: -1, moved: false }
       const handles: L.CircleMarker[] = []
 
@@ -298,15 +282,12 @@ export default function PolygonEditor({
         handles[dragState.idx].setLatLng(e.latlng)
         editCoordsRef.current[dragState.idx] = fromLeafletCoords([e.latlng])[0] as [number, number]
         const polygon = polygonLayerRef.current.get(plotId)
-        if (polygon) {
-          polygon.setLatLngs(editCoordsRef.current.map(([cx, cy]) => L.latLng(cy, cx)))
-        }
+        if (polygon) polygon.setLatLngs(editCoordsRef.current.map(([cx, cy]) => L.latLng(cy, cx)))
       }
 
       function onMouseUp() {
         if (dragState.idx === -1) return
         if (!dragState.moved) {
-          // Pure click on handle → toggle selection
           const clickedIdx = dragState.idx
           const next = selectedHandleIdxRef.current === clickedIdx ? null : clickedIdx
           setSelectedHandleIdx(next)
@@ -317,7 +298,6 @@ export default function PolygonEditor({
       }
 
       function onMapClick() {
-        // Click on map background → deselect handle
         if (selectedHandleIdxRef.current !== null) {
           setSelectedHandleIdx(null)
           selectedHandleIdxRef.current = null
@@ -335,11 +315,9 @@ export default function PolygonEditor({
         currentMap.dragging.enable()
       }
     } else {
-      // ── Move polygon mode ─────────────────────────────────────────────────
       const polygonMaybe = polygonLayerRef.current.get(plotId)
       if (!polygonMaybe) return
       const polygon = polygonMaybe
-
       const moveState = { active: false, lastLatLng: null as L.LatLng | null }
 
       const overlay = L.polygon(
@@ -366,9 +344,7 @@ export default function PolygonEditor({
         const dLat = e.latlng.lat - moveState.lastLatLng.lat
         const dLng = e.latlng.lng - moveState.lastLatLng.lng
         moveState.lastLatLng = e.latlng
-        editCoordsRef.current = editCoordsRef.current.map(
-          ([x, y]) => [x + dLng, y + dLat] as [number, number]
-        )
+        editCoordsRef.current = editCoordsRef.current.map(([x, y]) => [x + dLng, y + dLat] as [number, number])
         const newLatLngs = editCoordsRef.current.map(([cx, cy]) => L.latLng(cy, cx))
         polygon.setLatLngs(newLatLngs)
         overlay.setLatLngs(newLatLngs)
@@ -395,16 +371,103 @@ export default function PolygonEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, selectedPlotId, editVersion, movePolygonMode, selectedHandleIdx])
 
-  // ─── Highlight selected polygon ───────────────────────────────────────────────
+  // ─── MULTISELECT_MOVE: drag all selected polygons together ────────────────────
+  useEffect(() => {
+    if (mode !== 'MULTISELECT_MOVE') return
+    const mapCandidate = mapRef.current
+    if (!mapCandidate || selectedPlotIdsRef.current.size === 0) return
+    const map: L.Map = mapCandidate
+
+    const group = L.layerGroup().addTo(map)
+    const overlayMap = new Map<string, L.Polygon>()
+    const moveState = { active: false, lastLatLng: null as L.LatLng | null }
+
+    // Snapshot coords from current plots state
+    multiEditCoordsRef.current = new Map()
+    selectedPlotIdsRef.current.forEach((plotId) => {
+      const plot = plotsRef.current.find((p) => p.id === plotId)
+      if (plot?.polygon_coordinates?.length) {
+        multiEditCoordsRef.current.set(
+          plotId,
+          (plot.polygon_coordinates as number[][]).map(([x, y]) => [x, y] as [number, number])
+        )
+      }
+    })
+
+    // Build per-plot drag overlays
+    multiEditCoordsRef.current.forEach((coords, plotId) => {
+      const overlay = L.polygon(
+        coords.map(([x, y]) => L.latLng(y, x)),
+        { color: '#1d4ed8', weight: 2.5, fillOpacity: 0.08, bubblingMouseEvents: false, interactive: true }
+      ).addTo(group)
+
+      requestAnimationFrame(() => {
+        const el = overlay.getElement() as SVGElement | null
+        if (el) el.style.cursor = 'grab'
+      })
+
+      overlay.on('mousedown', (e: L.LeafletMouseEvent) => {
+        L.DomEvent.stopPropagation(e)
+        moveState.active = true
+        moveState.lastLatLng = e.latlng
+        map.dragging.disable()
+        overlayMap.forEach((ov) => {
+          const el = ov.getElement() as SVGElement | null
+          if (el) el.style.cursor = 'grabbing'
+        })
+      })
+
+      overlayMap.set(plotId, overlay)
+    })
+
+    function onMouseMove(e: L.LeafletMouseEvent) {
+      if (!moveState.active || !moveState.lastLatLng) return
+      const dLat = e.latlng.lat - moveState.lastLatLng.lat
+      const dLng = e.latlng.lng - moveState.lastLatLng.lng
+      moveState.lastLatLng = e.latlng
+
+      multiEditCoordsRef.current.forEach((coords, plotId) => {
+        const newCoords: [number, number][] = coords.map(([x, y]) => [x + dLng, y + dLat])
+        multiEditCoordsRef.current.set(plotId, newCoords)
+        polygonLayerRef.current.get(plotId)?.setLatLngs(newCoords.map(([cx, cy]) => L.latLng(cy, cx)))
+        overlayMap.get(plotId)?.setLatLngs(newCoords.map(([cx, cy]) => L.latLng(cy, cx)))
+      })
+    }
+
+    function onMouseUp() {
+      if (!moveState.active) return
+      moveState.active = false
+      moveState.lastLatLng = null
+      map.dragging.enable()
+      overlayMap.forEach((ov) => {
+        const el = ov.getElement() as SVGElement | null
+        if (el) el.style.cursor = 'grab'
+      })
+    }
+
+    map.on('mousemove', onMouseMove)
+    map.on('mouseup', onMouseUp)
+
+    return () => {
+      map.off('mousemove', onMouseMove)
+      map.off('mouseup', onMouseUp)
+      map.dragging.enable()
+      group.remove()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode])
+
+  // ─── Highlight selected polygons ──────────────────────────────────────────────
   useEffect(() => {
     polygonLayerRef.current.forEach((polygon, plotId) => {
       const plot = plotsRef.current.find((p) => p.id === plotId)
       if (!plot) return
-      polygon.setStyle(polygonStyle(plot.status, plotId === selectedPlotId))
+      const isHighlighted = plotId === selectedPlotId || selectedPlotIds.has(plotId)
+      polygon.setStyle(polygonStyle(plot.status, isHighlighted))
     })
-  }, [selectedPlotId])
+  }, [selectedPlotId, selectedPlotIds])
 
-  // ─── Reset edit state when selection changes ─────────────────────────────────
+  // ─── Reset edit state on selection change ─────────────────────────────────────
   useEffect(() => {
     const plot = plotsRef.current.find((p) => p.id === selectedPlotId)
     if (plot) setEditIdentifier(plot.plot_identifier)
@@ -415,61 +478,54 @@ export default function PolygonEditor({
     setMovePolygonMode(false)
   }, [selectedPlotId])
 
-  // ─── Supabase Realtime: concurrent admin sync ────────────────────────────────
+  // ─── Realtime sync ────────────────────────────────────────────────────────────
   useEffect(() => {
     const supabase = createBrowserClient()
-    const map = mapRef.current
-
     const channel = supabase
       .channel(`polygon-editor-${projectId}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'plots', filter: `project_id=eq.${projectId}` },
-        (payload) => {
-          const currentMap = mapRef.current
-          if (!currentMap) return
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'plots', filter: `project_id=eq.${projectId}` }, (payload) => {
+        const currentMap = mapRef.current
+        if (!currentMap) return
 
-          if (payload.eventType === 'DELETE') {
-            const deletedId = (payload.old as { id: string }).id
-            const poly = polygonLayerRef.current.get(deletedId)
-            if (poly) { poly.remove(); polygonLayerRef.current.delete(deletedId) }
-            setPlots((prev) => prev.filter((p) => p.id !== deletedId))
+        if (payload.eventType === 'DELETE') {
+          const deletedId = (payload.old as { id: string }).id
+          const poly = polygonLayerRef.current.get(deletedId)
+          if (poly) { poly.remove(); polygonLayerRef.current.delete(deletedId) }
+          setPlots((prev) => prev.filter((p) => p.id !== deletedId))
 
-          } else if (payload.eventType === 'INSERT') {
-            const incoming = payload.new as PlotRecord
-            if (!incoming.polygon_coordinates?.length) return
-            setPlots((prev) => {
-              if (prev.some((p) => p.id === incoming.id)) return prev
-              return [...prev, incoming]
-            })
-            if (!polygonLayerRef.current.has(incoming.id)) {
-              const poly = addPolygonToMap(currentMap, incoming)
-              if (poly) poly.setStyle(polygonStyle(incoming.status))
-            }
+        } else if (payload.eventType === 'INSERT') {
+          const incoming = payload.new as PlotRecord
+          if (!incoming.polygon_coordinates?.length) return
+          setPlots((prev) => {
+            if (prev.some((p) => p.id === incoming.id)) return prev
+            return [...prev, incoming]
+          })
+          if (!polygonLayerRef.current.has(incoming.id)) {
+            const poly = addPolygonToMap(currentMap, incoming)
+            if (poly) poly.setStyle(polygonStyle(incoming.status))
+          }
 
-          } else if (payload.eventType === 'UPDATE') {
-            const updated = payload.new as PlotRecord
-            setPlots((prev) => prev.map((p) => p.id === updated.id ? updated : p))
-            const poly = polygonLayerRef.current.get(updated.id)
-            if (poly) {
-              if (updated.polygon_coordinates?.length) {
-                poly.setLatLngs(toLeafletCoords(updated.polygon_coordinates as PixelCoord[]))
-              }
-              poly.setStyle(polygonStyle(updated.status))
-              if (updated.plot_identifier) poly.setTooltipContent(updated.plot_identifier)
-            }
+        } else if (payload.eventType === 'UPDATE') {
+          const updated = payload.new as PlotRecord
+          setPlots((prev) => prev.map((p) => p.id === updated.id ? updated : p))
+          const poly = polygonLayerRef.current.get(updated.id)
+          if (poly) {
+            if (updated.polygon_coordinates?.length) poly.setLatLngs(toLeafletCoords(updated.polygon_coordinates as PixelCoord[]))
+            poly.setStyle(polygonStyle(updated.status))
+            if (updated.plot_identifier) poly.setTooltipContent(updated.plot_identifier)
           }
         }
-      )
+      })
       .subscribe()
 
     return () => { supabase.removeChannel(channel) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId])
 
-  // ─── Actions ─────────────────────────────────────────────────────────────────
+  // ─── Actions ──────────────────────────────────────────────────────────────────
 
   function enterDrawMode() {
+    if (mode === 'MULTISELECT' || mode === 'MULTISELECT_MOVE') exitMultiSelect()
     setSelectedPlotId(null)
     editGroupRef.current?.clearLayers()
     setDrawVertices([])
@@ -482,7 +538,6 @@ export default function PolygonEditor({
     drawGroupRef.current?.clearLayers()
     setDrawVertices([])
     setPendingIdentifier('')
-    setPendingPhaseName('')
     setIdentifierError(null)
     setMode('VIEW')
   }
@@ -509,14 +564,44 @@ export default function PolygonEditor({
     }
   }
 
+  function enterMultiSelect() {
+    if (mode === 'EDIT') exitEdit()
+    setSelectedPlotId(null)
+    setSelectedPlotIds(new Set())
+    setConfirmBulkDelete(false)
+    setMode('MULTISELECT')
+  }
+
+  function exitMultiSelect() {
+    // Restore any visually highlighted polygons
+    selectedPlotIdsRef.current.forEach((plotId) => {
+      const plot = plotsRef.current.find((p) => p.id === plotId)
+      const poly = polygonLayerRef.current.get(plotId)
+      if (plot && poly) poly.setStyle(polygonStyle(plot.status, false))
+    })
+    setSelectedPlotIds(new Set())
+    setConfirmBulkDelete(false)
+    setMode('VIEW')
+  }
+
+  function cancelMultiMove() {
+    // Restore polygon positions from plots state (undo in-progress drag)
+    selectedPlotIds.forEach((plotId) => {
+      const plot = plotsRef.current.find((p) => p.id === plotId)
+      const poly = polygonLayerRef.current.get(plotId)
+      if (plot?.polygon_coordinates?.length && poly) {
+        poly.setLatLngs(toLeafletCoords(plot.polygon_coordinates as PixelCoord[]))
+      }
+    })
+    setMode('MULTISELECT')
+  }
+
   function deleteSelectedHandle() {
     const idx = selectedHandleIdx
     if (idx === null || editCoordsRef.current.length <= 3) return
     editCoordsRef.current = editCoordsRef.current.filter((_, i) => i !== idx)
     const polygon = polygonLayerRef.current.get(selectedPlotId!)
-    if (polygon) {
-      polygon.setLatLngs(editCoordsRef.current.map(([x, y]) => L.latLng(y, x)))
-    }
+    if (polygon) polygon.setLatLngs(editCoordsRef.current.map(([x, y]) => L.latLng(y, x)))
     setSelectedHandleIdx(null)
     selectedHandleIdxRef.current = null
     setEditVersion((v) => v + 1)
@@ -528,13 +613,11 @@ export default function PolygonEditor({
 
     setSaving(true)
     const supabase = createBrowserClient()
-
     const { data, error } = await supabase
       .from('plots')
       .insert({
         project_id: projectId,
         plot_identifier: pendingIdentifier.trim(),
-        phase_name: pendingPhaseName.trim() || null,
         polygon_coordinates: drawVertices as unknown as Database['public']['Tables']['plots']['Insert']['polygon_coordinates'],
         status: 'available',
       })
@@ -542,7 +625,6 @@ export default function PolygonEditor({
       .single()
 
     setSaving(false)
-
     if (error) { showToast(error.message, 'err'); return }
 
     const newPlot: PlotRecord = {
@@ -551,18 +633,13 @@ export default function PolygonEditor({
       polygon_coordinates: data.polygon_coordinates as number[][] | null,
       status: data.status,
     }
-
     setPlots((prev) => [...prev, newPlot])
-
-    const currentMap = mapRef.current
-    if (currentMap) {
+    if (mapRef.current) {
       drawGroupRef.current?.clearLayers()
-      addPolygonToMap(currentMap, newPlot)
+      addPolygonToMap(mapRef.current, newPlot)
     }
-
     setDrawVertices([])
     setPendingIdentifier('')
-    setPendingPhaseName('')
     setMode('VIEW')
     showToast(`Plot ${newPlot.plot_identifier} saved`, 'ok')
   }
@@ -575,7 +652,6 @@ export default function PolygonEditor({
     setSaving(true)
     const supabase = createBrowserClient()
     const updatedCoords = [...editCoordsRef.current]
-
     const { error } = await supabase
       .from('plots')
       .update({
@@ -585,21 +661,11 @@ export default function PolygonEditor({
       .eq('id', selectedPlotId)
 
     setSaving(false)
-
     if (error) { showToast(error.message, 'err'); return }
 
     const plotId = selectedPlotId
-    setPlots((prev) =>
-      prev.map((p) =>
-        p.id === plotId
-          ? { ...p, plot_identifier: editIdentifier.trim(), polygon_coordinates: updatedCoords }
-          : p
-      )
-    )
-
-    const poly = polygonLayerRef.current.get(plotId)
-    if (poly) poly.setTooltipContent(editIdentifier.trim())
-
+    setPlots((prev) => prev.map((p) => p.id === plotId ? { ...p, plot_identifier: editIdentifier.trim(), polygon_coordinates: updatedCoords } : p))
+    polygonLayerRef.current.get(plotId)?.setTooltipContent(editIdentifier.trim())
     showToast('Plot updated', 'ok')
     exitEdit()
   }
@@ -608,10 +674,8 @@ export default function PolygonEditor({
     if (!selectedPlotId) return
     setSaving(true)
     const supabase = createBrowserClient()
-
     const { error } = await supabase.from('plots').delete().eq('id', selectedPlotId)
     setSaving(false)
-
     if (error) { showToast(error.message, 'err'); return }
 
     const plotId = selectedPlotId
@@ -622,27 +686,74 @@ export default function PolygonEditor({
     exitEdit()
   }
 
+  async function handleBulkDelete() {
+    if (selectedPlotIds.size === 0) return
+    setBulkSaving(true)
+    const supabase = createBrowserClient()
+    const ids = Array.from(selectedPlotIds)
+    const { error } = await supabase.from('plots').delete().in('id', ids)
+    setBulkSaving(false)
+    if (error) { showToast(error.message, 'err'); return }
+
+    ids.forEach((plotId) => {
+      const poly = polygonLayerRef.current.get(plotId)
+      if (poly) { poly.remove(); polygonLayerRef.current.delete(plotId) }
+    })
+    setPlots((prev) => prev.filter((p) => !ids.includes(p.id)))
+    showToast(`Deleted ${ids.length} plot${ids.length !== 1 ? 's' : ''}`, 'ok')
+    exitMultiSelect()
+  }
+
+  async function handleSaveMultiMove() {
+    setBulkSaving(true)
+    const supabase = createBrowserClient()
+
+    const results = await Promise.all(
+      Array.from(multiEditCoordsRef.current.entries()).map(([plotId, coords]) =>
+        supabase.from('plots').update({
+          polygon_coordinates: coords as unknown as Database['public']['Tables']['plots']['Update']['polygon_coordinates'],
+        }).eq('id', plotId)
+      )
+    )
+
+    const failed = results.filter((r) => r.error)
+    setBulkSaving(false)
+
+    if (failed.length > 0) {
+      showToast(`${failed.length} update(s) failed`, 'err')
+      return
+    }
+
+    const saved = new Map(multiEditCoordsRef.current)
+    setPlots((prev) => prev.map((p) => {
+      const newCoords = saved.get(p.id)
+      return newCoords ? { ...p, polygon_coordinates: newCoords } : p
+    }))
+    showToast(`Moved ${saved.size} plots`, 'ok')
+    setMode('MULTISELECT')
+  }
+
   const selectedPlot = plots.find((p) => p.id === selectedPlotId)
 
-  // ─── Render ──────────────────────────────────────────────────────────────────
+  // ─── Render ───────────────────────────────────────────────────────────────────
   return (
     <div className="flex h-full">
-      {/* Map container */}
+      {/* Map */}
       <div className="relative flex-1 bg-gray-100">
         <div ref={containerRef} className="absolute inset-0" />
 
-        {/* Mode badge */}
         <div className="absolute top-3 left-3 z-[1000] bg-white/90 backdrop-blur-sm border border-gray-200 rounded-md px-2.5 py-1 text-xs font-medium text-gray-600 shadow-sm select-none">
           {mode === 'VIEW' && 'View — click a polygon to edit'}
           {mode === 'DRAW' && `Drawing — ${drawVertices.length} vertex${drawVertices.length !== 1 ? 'es' : ''}`}
           {mode === 'CLOSING' && 'Name this plot'}
           {mode === 'EDIT' && (movePolygonMode ? `Moving: ${selectedPlot?.plot_identifier ?? ''}` : `Editing: ${selectedPlot?.plot_identifier ?? ''}`)}
+          {mode === 'MULTISELECT' && `Select — ${selectedPlotIds.size} selected`}
+          {mode === 'MULTISELECT_MOVE' && `Moving ${selectedPlotIds.size} plots — drag any highlighted plot`}
         </div>
       </div>
 
       {/* Sidebar */}
       <div className="w-64 bg-white border-l border-gray-200 flex flex-col shrink-0 overflow-hidden">
-        {/* Header */}
         <div className="px-4 py-3 border-b border-gray-200">
           <h2 className="text-sm font-semibold text-gray-900">Polygon Tool</h2>
           <p className="text-xs text-gray-400 mt-0.5">
@@ -650,17 +761,29 @@ export default function PolygonEditor({
           </p>
         </div>
 
-        {/* Mode-specific controls */}
         <div className="px-4 py-3 border-b border-gray-200 space-y-2">
+
+          {/* ── VIEW ── */}
           {mode === 'VIEW' && (
-            <button
-              onClick={enterDrawMode}
-              className="w-full px-3 py-1.5 bg-gray-900 text-white text-sm font-medium rounded-md hover:bg-gray-800 transition-colors"
-            >
-              + New Plot
-            </button>
+            <>
+              <button
+                onClick={enterDrawMode}
+                className="w-full px-3 py-1.5 bg-gray-900 text-white text-sm font-medium rounded-md hover:bg-gray-800 transition-colors"
+              >
+                + New Plot
+              </button>
+              {plots.length > 1 && (
+                <button
+                  onClick={enterMultiSelect}
+                  className="w-full px-3 py-1.5 border border-gray-300 text-gray-700 text-sm rounded-md hover:bg-gray-50 transition-colors"
+                >
+                  ⊞ Select Multiple
+                </button>
+              )}
+            </>
           )}
 
+          {/* ── DRAW ── */}
           {mode === 'DRAW' && (
             <>
               <p className="text-xs text-gray-500">
@@ -683,21 +806,17 @@ export default function PolygonEditor({
               >
                 Close & Name
               </button>
-              <button
-                onClick={cancelDraw}
-                className="w-full px-3 py-1.5 border border-gray-300 text-gray-700 text-sm rounded-md hover:bg-gray-50 transition-colors"
-              >
+              <button onClick={cancelDraw} className="w-full px-3 py-1.5 border border-gray-300 text-gray-700 text-sm rounded-md hover:bg-gray-50 transition-colors">
                 Cancel (Esc)
               </button>
             </>
           )}
 
+          {/* ── CLOSING ── */}
           {mode === 'CLOSING' && (
             <>
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
-                  Plot Identifier
-                </label>
+                <label className="block text-xs font-medium text-gray-700 mb-1">Plot Identifier</label>
                 <input
                   type="text"
                   value={pendingIdentifier}
@@ -707,22 +826,8 @@ export default function PolygonEditor({
                   autoFocus
                   className="w-full px-2.5 py-1.5 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent"
                 />
-                {identifierError && (
-                  <p className="mt-1 text-xs text-red-600">{identifierError}</p>
-                )}
-                <p className="mt-1 text-xs text-gray-400">Alphanumeric + hyphens only. Unique per project.</p>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
-                  Phase (optional)
-                </label>
-                <input
-                  type="text"
-                  value={pendingPhaseName}
-                  onChange={(e) => setPendingPhaseName(e.target.value)}
-                  placeholder="e.g. Phase 1"
-                  className="w-full px-2.5 py-1.5 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent"
-                />
+                {identifierError && <p className="mt-1 text-xs text-red-600">{identifierError}</p>}
+                <p className="mt-1 text-xs text-gray-400">Alphanumeric + hyphens only. Unique per project. Set the phase later in bulk edit.</p>
               </div>
               <button
                 onClick={handleSaveDraw}
@@ -731,119 +836,154 @@ export default function PolygonEditor({
               >
                 {saving ? 'Saving…' : 'Save Plot'}
               </button>
-              <button
-                onClick={cancelDraw}
-                className="w-full px-3 py-1.5 border border-gray-300 text-gray-700 text-sm rounded-md hover:bg-gray-50 transition-colors"
-              >
+              <button onClick={cancelDraw} className="w-full px-3 py-1.5 border border-gray-300 text-gray-700 text-sm rounded-md hover:bg-gray-50 transition-colors">
                 Cancel (Esc)
               </button>
             </>
           )}
 
+          {/* ── EDIT ── */}
           {mode === 'EDIT' && selectedPlot && (
             <>
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
-                  Plot Identifier
-                </label>
+                <label className="block text-xs font-medium text-gray-700 mb-1">Plot Identifier</label>
                 <input
                   type="text"
                   value={editIdentifier}
                   onChange={(e) => { setEditIdentifier(e.target.value); setIdentifierError(null) }}
                   className="w-full px-2.5 py-1.5 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent"
                 />
-                {identifierError && (
-                  <p className="mt-1 text-xs text-red-600">{identifierError}</p>
-                )}
+                {identifierError && <p className="mt-1 text-xs text-red-600">{identifierError}</p>}
               </div>
 
               <div className="flex items-center gap-1.5 text-xs text-gray-500">
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: STATUS_COLORS[selectedPlot.status] }}
-                />
+                <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: STATUS_COLORS[selectedPlot.status] }} />
                 <span className="capitalize">{selectedPlot.status}</span>
               </div>
 
-              {/* Sub-mode toggle */}
               <div className="flex gap-1.5">
                 <button
                   onClick={() => { setMovePolygonMode(false); setSelectedHandleIdx(null); selectedHandleIdxRef.current = null }}
-                  className={`flex-1 px-2 py-1.5 text-xs font-medium rounded-md transition-colors ${
-                    !movePolygonMode ? 'bg-gray-900 text-white' : 'border border-gray-300 text-gray-600 hover:bg-gray-50'
-                  }`}
+                  className={`flex-1 px-2 py-1.5 text-xs font-medium rounded-md transition-colors ${!movePolygonMode ? 'bg-gray-900 text-white' : 'border border-gray-300 text-gray-600 hover:bg-gray-50'}`}
                 >
                   Edit Points
                 </button>
                 <button
                   onClick={() => { setMovePolygonMode(true); setSelectedHandleIdx(null); selectedHandleIdxRef.current = null }}
-                  className={`flex-1 px-2 py-1.5 text-xs font-medium rounded-md transition-colors ${
-                    movePolygonMode ? 'bg-gray-900 text-white' : 'border border-gray-300 text-gray-600 hover:bg-gray-50'
-                  }`}
+                  className={`flex-1 px-2 py-1.5 text-xs font-medium rounded-md transition-colors ${movePolygonMode ? 'bg-gray-900 text-white' : 'border border-gray-300 text-gray-600 hover:bg-gray-50'}`}
                 >
                   Move All
                 </button>
               </div>
 
               <p className="text-xs text-gray-400">
-                {movePolygonMode
-                  ? 'Drag the polygon to reposition it.'
-                  : selectedHandleIdx !== null
-                    ? `Point ${selectedHandleIdx + 1} selected.`
-                    : 'Drag a point to reshape. Click to select.'}
+                {movePolygonMode ? 'Drag the polygon to reposition it.' : selectedHandleIdx !== null ? `Point ${selectedHandleIdx + 1} selected.` : 'Drag a point to reshape. Click to select.'}
               </p>
 
-              {/* Delete selected point — only when ≥4 vertices remain */}
               {!movePolygonMode && selectedHandleIdx !== null && editCoordsRef.current.length > 3 && (
-                <button
-                  onClick={deleteSelectedHandle}
-                  className="w-full px-3 py-1.5 border border-orange-200 text-orange-700 text-sm rounded-md hover:bg-orange-50 transition-colors"
-                >
+                <button onClick={deleteSelectedHandle} className="w-full px-3 py-1.5 border border-orange-200 text-orange-700 text-sm rounded-md hover:bg-orange-50 transition-colors">
                   Delete Point {selectedHandleIdx + 1}
                 </button>
               )}
 
-              <button
-                onClick={handleSaveEdit}
-                disabled={saving}
-                className="w-full px-3 py-1.5 bg-gray-900 text-white text-sm font-medium rounded-md hover:bg-gray-800 disabled:opacity-40 transition-colors"
-              >
+              <button onClick={handleSaveEdit} disabled={saving} className="w-full px-3 py-1.5 bg-gray-900 text-white text-sm font-medium rounded-md hover:bg-gray-800 disabled:opacity-40 transition-colors">
                 {saving ? 'Saving…' : 'Save Changes'}
               </button>
 
               {!confirmDelete ? (
-                <button
-                  onClick={() => setConfirmDelete(true)}
-                  className="w-full px-3 py-1.5 border border-red-200 text-red-600 text-sm rounded-md hover:bg-red-50 transition-colors"
-                >
+                <button onClick={() => setConfirmDelete(true)} className="w-full px-3 py-1.5 border border-red-200 text-red-600 text-sm rounded-md hover:bg-red-50 transition-colors">
                   Delete Plot
                 </button>
               ) : (
                 <div className="border border-red-200 rounded-md p-2.5 space-y-1.5 bg-red-50">
-                  <p className="text-xs text-red-700 font-medium">
-                    Delete &ldquo;{selectedPlot.plot_identifier}&rdquo;? This cannot be undone.
-                  </p>
-                  <button
-                    onClick={handleDeletePlot}
-                    disabled={saving}
-                    className="w-full px-3 py-1 bg-red-600 text-white text-xs font-medium rounded hover:bg-red-700 disabled:opacity-40 transition-colors"
-                  >
+                  <p className="text-xs text-red-700 font-medium">Delete &ldquo;{selectedPlot.plot_identifier}&rdquo;? Cannot be undone.</p>
+                  <button onClick={handleDeletePlot} disabled={saving} className="w-full px-3 py-1 bg-red-600 text-white text-xs font-medium rounded hover:bg-red-700 disabled:opacity-40 transition-colors">
                     {saving ? 'Deleting…' : 'Yes, Delete'}
                   </button>
+                  <button onClick={() => setConfirmDelete(false)} className="w-full px-3 py-1 border border-red-200 text-red-600 text-xs rounded hover:bg-white transition-colors">Cancel</button>
+                </div>
+              )}
+
+              <button onClick={exitEdit} className="w-full px-3 py-1.5 border border-gray-300 text-gray-700 text-sm rounded-md hover:bg-gray-50 transition-colors">
+                Done (Esc)
+              </button>
+            </>
+          )}
+
+          {/* ── MULTISELECT ── */}
+          {mode === 'MULTISELECT' && (
+            <>
+              <p className="text-xs text-gray-500">
+                Click plots on the map or in the list below to select them.
+              </p>
+
+              {selectedPlotIds.size > 0 && !confirmBulkDelete && (
+                <>
+                  <p className="text-xs font-medium text-gray-700">{selectedPlotIds.size} plot{selectedPlotIds.size !== 1 ? 's' : ''} selected</p>
                   <button
-                    onClick={() => setConfirmDelete(false)}
-                    className="w-full px-3 py-1 border border-red-200 text-red-600 text-xs rounded hover:bg-white transition-colors"
+                    onClick={() => setMode('MULTISELECT_MOVE')}
+                    className="w-full px-3 py-1.5 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700 transition-colors"
                   >
+                    Move ({selectedPlotIds.size})
+                  </button>
+                  <button
+                    onClick={() => setConfirmBulkDelete(true)}
+                    className="w-full px-3 py-1.5 border border-red-200 text-red-600 text-sm rounded-md hover:bg-red-50 transition-colors"
+                  >
+                    Delete ({selectedPlotIds.size})
+                  </button>
+                  <button
+                    onClick={() => setSelectedPlotIds(new Set())}
+                    className="w-full px-3 py-1.5 border border-gray-300 text-gray-600 text-sm rounded-md hover:bg-gray-50 transition-colors"
+                  >
+                    Clear selection
+                  </button>
+                </>
+              )}
+
+              {confirmBulkDelete && (
+                <div className="border border-red-200 rounded-md p-2.5 space-y-1.5 bg-red-50">
+                  <p className="text-xs text-red-700 font-medium">
+                    Delete {selectedPlotIds.size} plot{selectedPlotIds.size !== 1 ? 's' : ''}? Cannot be undone.
+                  </p>
+                  <button
+                    onClick={handleBulkDelete}
+                    disabled={bulkSaving}
+                    className="w-full px-3 py-1 bg-red-600 text-white text-xs font-medium rounded hover:bg-red-700 disabled:opacity-40 transition-colors"
+                  >
+                    {bulkSaving ? 'Deleting…' : 'Yes, Delete All'}
+                  </button>
+                  <button onClick={() => setConfirmBulkDelete(false)} className="w-full px-3 py-1 border border-red-200 text-red-600 text-xs rounded hover:bg-white transition-colors">
                     Cancel
                   </button>
                 </div>
               )}
 
+              <button onClick={exitMultiSelect} className="w-full px-3 py-1.5 border border-gray-300 text-gray-700 text-sm rounded-md hover:bg-gray-50 transition-colors">
+                Done (Esc)
+              </button>
+            </>
+          )}
+
+          {/* ── MULTISELECT_MOVE ── */}
+          {mode === 'MULTISELECT_MOVE' && (
+            <>
+              <p className="text-xs text-gray-500">
+                Drag any highlighted plot to move all {selectedPlotIds.size} selected plots together.
+              </p>
               <button
-                onClick={exitEdit}
+                onClick={handleSaveMultiMove}
+                disabled={bulkSaving}
+                className="w-full px-3 py-1.5 bg-gray-900 text-white text-sm font-medium rounded-md hover:bg-gray-800 disabled:opacity-40 transition-colors"
+              >
+                {bulkSaving ? 'Saving…' : 'Save Move'}
+              </button>
+              <button
+                onClick={cancelMultiMove}
+                disabled={bulkSaving}
                 className="w-full px-3 py-1.5 border border-gray-300 text-gray-700 text-sm rounded-md hover:bg-gray-50 transition-colors"
               >
-                Done (Esc)
+                Cancel (Esc)
               </button>
             </>
           )}
@@ -851,45 +991,54 @@ export default function PolygonEditor({
 
         {/* Plot list */}
         <div className="flex-1 overflow-y-auto px-4 py-3">
-          <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
-            Plots
-          </p>
-          {plots.length === 0 && (
-            <p className="text-xs text-gray-400">No plots yet. Draw one!</p>
-          )}
-          {plots.map((plot) => (
-            <button
-              key={plot.id}
-              onClick={() => {
-                setSelectedPlotId(plot.id)
-                setMode('EDIT')
-                // Pan map to polygon
-                const poly = polygonLayerRef.current.get(plot.id)
-                if (poly && mapRef.current) mapRef.current.fitBounds(poly.getBounds(), { maxZoom: 2 })
-              }}
-              className={`w-full text-left px-2.5 py-2 rounded-md mb-0.5 text-sm transition-colors flex items-center gap-2 ${
-                selectedPlotId === plot.id
-                  ? 'bg-gray-100 font-medium text-gray-900'
-                  : 'text-gray-700 hover:bg-gray-50'
-              }`}
-            >
-              <span
-                className="w-2 h-2 rounded-full shrink-0"
-                style={{ backgroundColor: STATUS_COLORS[plot.status] }}
-              />
-              <span className="truncate">{plot.plot_identifier}</span>
-            </button>
-          ))}
+          <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">Plots</p>
+          {plots.length === 0 && <p className="text-xs text-gray-400">No plots yet. Draw one!</p>}
+          {plots.map((plot) => {
+            const isMultiSelected = selectedPlotIds.has(plot.id)
+            return (
+              <button
+                key={plot.id}
+                onClick={() => {
+                  if (mode === 'MULTISELECT') {
+                    setSelectedPlotIds((prev) => {
+                      const next = new Set(prev)
+                      next.has(plot.id) ? next.delete(plot.id) : next.add(plot.id)
+                      return next
+                    })
+                  } else if (mode === 'VIEW' || mode === 'EDIT') {
+                    setSelectedPlotId(plot.id)
+                    setMode('EDIT')
+                    const poly = polygonLayerRef.current.get(plot.id)
+                    if (poly && mapRef.current) mapRef.current.fitBounds(poly.getBounds(), { maxZoom: 2 })
+                  }
+                }}
+                className={`w-full text-left px-2.5 py-2 rounded-md mb-0.5 text-sm transition-colors flex items-center gap-2 ${
+                  mode === 'MULTISELECT'
+                    ? isMultiSelected ? 'bg-blue-50 text-blue-900 font-medium' : 'text-gray-700 hover:bg-gray-50'
+                    : selectedPlotId === plot.id ? 'bg-gray-100 font-medium text-gray-900' : 'text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                {mode === 'MULTISELECT' ? (
+                  <span className={`w-3.5 h-3.5 rounded border-[1.5px] flex items-center justify-center shrink-0 ${isMultiSelected ? 'bg-blue-600 border-blue-600' : 'border-gray-400'}`}>
+                    {isMultiSelected && (
+                      <svg className="w-2.5 h-2.5 text-white" viewBox="0 0 10 8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M1 4l2.5 3L9 1" />
+                      </svg>
+                    )}
+                  </span>
+                ) : (
+                  <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: STATUS_COLORS[plot.status] }} />
+                )}
+                <span className="truncate">{plot.plot_identifier}</span>
+              </button>
+            )
+          })}
         </div>
       </div>
 
       {/* Toast */}
       {toast && (
-        <div
-          className={`fixed bottom-4 right-4 z-[9999] px-4 py-2 rounded-md text-sm font-medium text-white shadow-lg ${
-            toast.type === 'ok' ? 'bg-gray-900' : 'bg-red-600'
-          }`}
-        >
+        <div className={`fixed bottom-4 right-4 z-[9999] px-4 py-2 rounded-md text-sm font-medium text-white shadow-lg ${toast.type === 'ok' ? 'bg-gray-900' : 'bg-red-600'}`}>
           {toast.msg}
         </div>
       )}

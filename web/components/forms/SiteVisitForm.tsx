@@ -9,7 +9,6 @@ type FormState = 'idle' | 'submitting' | 'success' | 'error'
 
 interface Props {
   projectId: string | null
-  phaseId: string | null
   plotId: string | null
   trigger?: React.ReactNode
 }
@@ -20,7 +19,7 @@ const TIME_SLOTS: { value: TimeSlot; label: string }[] = [
   { value: 'evening', label: 'Evening (4pm – 7pm)' },
 ]
 
-export default function SiteVisitForm({ projectId, phaseId, plotId, trigger }: Props) {
+export default function SiteVisitForm({ projectId, plotId, trigger }: Props) {
   const [isOpen, setIsOpen] = useState(false)
   const overlayRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
@@ -94,7 +93,6 @@ export default function SiteVisitForm({ projectId, phaseId, plotId, trigger }: P
           preferred_date: preferredDate,
           preferred_time_slot: timeSlot,
           ...(projectId && { project_id: projectId }),
-          ...(phaseId && { phase_id: phaseId }),
           ...(plotId && { plot_id: plotId }),
         }),
       })

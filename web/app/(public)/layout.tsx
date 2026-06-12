@@ -1,10 +1,15 @@
 'use client'
 
 import { useEffect } from 'react'
+import dynamic from 'next/dynamic'
 import Lenis from '@studio-freight/lenis'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import EntryPopup from '@/components/forms/EntryPopup'
+
+// Code-split: popup (and its OTP/Supabase deps) loads in its own chunk after
+// hydration instead of inflating the critical bundle of every public page.
+// It is invisible until its 1.5s auto-open timer fires, so nothing changes visually.
+const EntryPopup = dynamic(() => import('@/components/forms/EntryPopup'), { ssr: false })
 
 gsap.registerPlugin(ScrollTrigger)
 

@@ -14,6 +14,20 @@ interface Params {
   identifier: string
 }
 
+interface SiteDimension {
+  north_ft?: number
+  south_ft?: number
+  east_ft?: number
+  west_ft?: number
+}
+
+const DIMENSION_SIDES: { key: keyof SiteDimension; label: string }[] = [
+  { key: 'north_ft', label: 'North' },
+  { key: 'south_ft', label: 'South' },
+  { key: 'east_ft', label: 'East' },
+  { key: 'west_ft', label: 'West' },
+]
+
 const STATUS_LABEL: Record<string, string> = {
   available: 'Available',
   booked: 'Booked',
@@ -36,29 +50,25 @@ export default async function PlotDetailPage({ params }: { params: Promise<Param
   const { slug, identifier } = await params
   const supabase = await createServerClient()
 
-  const { data: project } = await supabase
-    .from('projects')
-    .select('id, name, slug')
-    .eq('slug', slug)
-    .eq('is_published', true)
-    .single()
-
-  if (!project) notFound()
-
+  // Single round-trip: inner join on projects filters by slug + published
   const { data: plot } = await supabase
     .from('plots')
     .select(
       `id, plot_identifier, status, phase_name, width_ft, depth_ft, area_sqft, facing,
-       cost_per_sqft, total_price, tour_360_url, survey_number, boundaries_description,
+       cost_per_sqft, total_price, tour_360_url, survey_number, site_dimension,
        plot_images(id, image_url, display_order),
        plot_documents(id, display_name, file_url),
-       plot_charges(id, label, charge_type, value, display_order)`
+       plot_charges(id, label, charge_type, value, display_order),
+       projects!inner(id, name, slug, is_published)`
     )
-    .eq('project_id', project.id)
+    .eq('projects.slug', slug)
+    .eq('projects.is_published', true)
     .eq('plot_identifier', identifier)
     .single()
 
   if (!plot) notFound()
+
+  const project = plot.projects
 
   const images = [...(plot.plot_images ?? [])].sort(
     (a, b) => (a.display_order ?? 0) - (b.display_order ?? 0)
@@ -66,6 +76,11 @@ export default async function PlotDetailPage({ params }: { params: Promise<Param
   const documents = plot.plot_documents ?? []
   const charges = [...(plot.plot_charges ?? [])].sort(
     (a, b) => (a.display_order ?? 0) - (b.display_order ?? 0)
+  )
+
+  const dimension = (plot.site_dimension as SiteDimension | null) ?? null
+  const dimensionSides = DIMENSION_SIDES.filter(
+    (s) => dimension?.[s.key] != null
   )
 
   return (
@@ -189,11 +204,18 @@ export default async function PlotDetailPage({ params }: { params: Promise<Param
           />
         </RevealSection>
 
-        {plot.boundaries_description && (
+        {dimensionSides.length > 0 && (
           <RevealSection>
             <section className="space-y-3">
-              <h2 style={{ fontSize: 18, fontWeight: 600, color: 'var(--ink)', fontFamily: 'var(--font-body)' }}>Boundaries</h2>
-              <p style={{ fontSize: 14, color: 'var(--n-600)', lineHeight: 1.7, fontFamily: 'var(--font-body)' }}>{plot.boundaries_description}</p>
+              <h2 style={{ fontSize: 18, fontWeight: 600, color: 'var(--ink)', fontFamily: 'var(--font-body)' }}>Site Dimension</h2>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {dimensionSides.map((s) => (
+                  <div key={s.key} style={{ background: 'var(--n-50)', borderRadius: 12, padding: '16px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <p style={{ fontSize: 10, color: 'var(--n-400)', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600, fontFamily: 'var(--font-body)' }}>{s.label}</p>
+                    <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)', fontFamily: 'var(--font-body)' }}>{dimension![s.key]} ft</p>
+                  </div>
+                ))}
+              </div>
             </section>
           </RevealSection>
         )}
@@ -212,7 +234,6 @@ export default async function PlotDetailPage({ params }: { params: Promise<Param
         <RevealSection className="flex flex-col sm:flex-row gap-3 pt-4">
           <SiteVisitForm
             projectId={project.id}
-            phaseId={null}
             plotId={plot.id}
             trigger={
               <button

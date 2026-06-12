@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect } from 'react'
-import type maplibregl from 'maplibre-gl'
+import { useEffect, useRef } from 'react'
+import maplibregl from 'maplibre-gl'
 
 interface Props {
   map: maplibregl.Map | null
@@ -11,7 +11,32 @@ interface Props {
 
 const SOURCE_ID = 'landmark-route'
 const LAYER_ID = 'landmark-route-line'
-const MAPTILER_KEY = process.env.NEXT_PUBLIC_MAPTILER_KEY
+
+function createLandmarkPinElement(): HTMLElement {
+  const SIZE = 28
+  const wrapper = document.createElement('div')
+  wrapper.style.cssText = `width:${SIZE}px;height:${SIZE + 8}px;position:relative;pointer-events:none;`
+
+  const head = document.createElement('div')
+  head.style.cssText = `
+    width:${SIZE}px;height:${SIZE}px;
+    border-radius:50% 50% 50% 4px;
+    transform:rotate(-45deg);
+    background:#3b82f6;
+    box-shadow:0 2px 8px rgba(0,0,0,0.35);
+    display:flex;align-items:center;justify-content:center;
+  `
+
+  const dot = document.createElement('div')
+  dot.style.cssText = `
+    width:9px;height:9px;border-radius:50%;
+    background:#fff;transform:rotate(45deg);
+  `
+
+  head.appendChild(dot)
+  wrapper.appendChild(head)
+  return wrapper
+}
 
 function removeRoute(map: maplibregl.Map) {
   try {
@@ -30,9 +55,7 @@ async function drawRoute(
   removeRoute(map)
 
   try {
-    // geometries=geojson is required — without it MapTiler returns an encoded
-    // polyline string (OSRM default) which cannot be used as a GeoJSON source.
-    const url = `https://api.maptiler.com/directions/v2/route?origin=${from.lng},${from.lat}&destination=${to.lng},${to.lat}&profile=driving&geometries=geojson&key=${MAPTILER_KEY}`
+    const url = `https://router.project-osrm.org/route/v1/driving/${from.lng},${from.lat};${to.lng},${to.lat}?geometries=geojson&overview=full`
     const res = await fetch(url)
     if (!res.ok) {
       console.error('[LandmarkRoute] API error', res.status, await res.text())
@@ -78,18 +101,36 @@ async function drawRoute(
 }
 
 export default function LandmarkRoute({ map, from, to }: Props) {
+  const landmarkMarkerRef = useRef<maplibregl.Marker | null>(null)
+
   useEffect(() => {
     if (!map) return
 
     if (!from || !to) {
       removeRoute(map)
+      landmarkMarkerRef.current?.remove()
+      landmarkMarkerRef.current = null
       return
     }
 
     drawRoute(map, from, to)
 
+    // Place landmark pin at the destination
+    if (landmarkMarkerRef.current) {
+      landmarkMarkerRef.current.setLngLat([to.lng, to.lat])
+    } else {
+      landmarkMarkerRef.current = new maplibregl.Marker({
+        element: createLandmarkPinElement(),
+        anchor: 'bottom',
+      })
+        .setLngLat([to.lng, to.lat])
+        .addTo(map)
+    }
+
     return () => {
       removeRoute(map)
+      landmarkMarkerRef.current?.remove()
+      landmarkMarkerRef.current = null
     }
   }, [map, from?.lng, from?.lat, to?.lng, to?.lat])
 

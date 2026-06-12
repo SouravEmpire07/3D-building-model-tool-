@@ -1,24 +1,21 @@
-﻿import { createServerClient } from '@/lib/supabase/server'
-import LandingClient from '@/components/map/LandingClient'
+import { createStaticClient } from '@/lib/supabase/server'
+import NavaLandingClient from '@/components/map/NavaLandingClient'
+import { getCompanyLogos } from '@/lib/company'
 
-export const dynamic = 'force-dynamic'
+// ISR: serve from the static cache, refresh in the background at most once a minute
+export const revalidate = 60
 
-export default async function LandingPage() {
-  const supabase = await createServerClient()
+export default async function NavaLandingPage() {
+  const supabase = createStaticClient()
 
-  const { data: project } = await supabase
-    .from('projects')
-    .select('name, site_plan_image_url')
-    .eq('is_published', true)
-    .order('created_at')
-    .limit(1)
-    .single()
+  const [{ data: projects }, logos] = await Promise.all([
+    supabase
+      .from('projects')
+      .select('id, name, slug, description, hero_image_url')
+      .eq('is_published', true)
+      .order('created_at', { ascending: true }),
+    getCompanyLogos(),
+  ])
 
-  return (
-    <LandingClient
-      projectName={project?.name ?? 'MANCHANBALE'}
-      sitePlanImageUrl={project?.site_plan_image_url ?? undefined}
-    />
-  )
+  return <NavaLandingClient projects={projects ?? []} logoWhite={logos.logoWhite} xsquaredLogo={logos.xsquared} />
 }
-

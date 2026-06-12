@@ -10,6 +10,7 @@ const ALLOWED_BUCKETS = [
   'plot-docs',
   'brochures',
   'thumbnails',
+  'project-media',
 ] as const
 
 type AllowedBucket = (typeof ALLOWED_BUCKETS)[number]
@@ -54,7 +55,7 @@ export async function POST(request: NextRequest) {
 
   const { data, error } = await serviceClient.storage
     .from(bucket)
-    .createSignedUploadUrl(path)
+    .createSignedUploadUrl(path, { upsert: true })
 
   if (error || !data) {
     return NextResponse.json({ error: 'storage_error' }, { status: 500 })

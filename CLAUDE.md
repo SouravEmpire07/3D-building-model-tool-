@@ -34,7 +34,10 @@ available → #22c55e
 booked    → #ef4444
 blocked   → #9ca3af
 ALL /admin/* routes MUST be protected by Supabase Auth middleware.
-The middleware at web/middleware.ts handles this. Never skip it.
+Next.js 16 uses web/proxy.ts (NOT middleware.ts — that is the deprecated
+Next.js 15 name). The exported function must be named `proxy`, not
+`middleware`. NEVER recreate middleware.ts — it causes deprecation warnings
+and conflicts with proxy.ts.
 Polygon coordinates in the DB are stored as [[x, y], ...] JSONB.
 NOT [[lat, lng]]. Leaflet CRS.Simple uses latLng(y, x).
 ALWAYS use the conversion helpers in web/lib/leaflet-coords.ts.
@@ -45,6 +48,69 @@ Always use signed upload URLs → direct browser-to-Supabase upload.
 The Admin panel at admin.domain.com is a UTILITY tool.
 No GSAP animations. No Lenis scroll. Functional micro-interactions
 only. Admins are power users — performance over aesthetics.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PERFORMANCE — DO NOT REGRESS (June 2026 optimization pass)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+The public site is tuned for production load speed. These rules keep it
+that way. Violating any of them silently makes pages slow again.
+
+CACHING / RENDERING (the #1 thing that was slow before):
+NEVER add `export const dynamic = 'force-dynamic'` to a public page.
+NEVER call createServerClient() (it reads cookies()) on a cacheable
+public page — cookies() silently opts the whole route out of ISR.
+Use createStaticClient() from web/lib/supabase/server.ts for all
+public-page reads (cookie-free anon client; RLS still applies).
+NEVER read `searchParams` in a public Server Component — that alone
+forces per-request rendering. Read query params client-side with
+useSearchParams() inside a <Suspense> boundary instead
+(see web/components/map/MaplibreMapClient.tsx).
+Current cache contract — preserve it when editing these pages:
+  /                            ISR, revalidate = 60
+  /map                         ISR, revalidate = 30
+  /project/[slug]              ISR, revalidate = 60 + empty
+                               generateStaticParams (on-demand ISR)
+  /project/[slug]/plot/[id]    DYNAMIC on purpose — live plot status.
+                               Uses ONE joined query (projects!inner).
+                               Never split it into sequential queries.
+After any change to public pages, run `pnpm build` and check the route
+table: / , /map must stay ○ static; /project/[slug] must stay ● SSG.
+
+DATA FETCHING:
+One round-trip beats two: use PostgREST embedded joins
+(`projects!inner(...)` + .eq('projects.slug', ...)) instead of
+fetch-parent-then-fetch-child. Run independent queries in Promise.all.
+Fresh data on the /map page comes from client-side fetches on
+interaction (SidePanel, SitePlanLayer) — never move those server-side.
+Use single-pass loops, not Math.min(...spread)/filter chains, when
+aggregating over plot arrays (they can be thousands of rows).
+
+BUNDLE SIZE / CODE SPLITTING:
+Heavy client libs are code-split — keep them that way. maplibre-gl,
+Leaflet, pannellum, and EntryPopup (whole OTP/Supabase form tree) load
+via next/dynamic ssr:false (Tour360 lazy-loads pannellum on
+IntersectionObserver). Never import any of these statically from a
+page, a layout, or anything a layout imports.
+Anything mounted in (public)/layout.tsx ships on EVERY public page —
+think hard before adding imports there.
+Before adding any npm dependency, justify it. Remove imports you
+orphan while refactoring (jose and zod were dead weight for months).
+
+RENDERING CYCLES / ANIMATION:
+requestAnimationFrame loops must idle when their effect is invisible —
+write to the DOM only when output changes (see BrochureSection float
+loop: writes once and skips while settle === 0).
+No per-frame React setState; animate via refs + GSAP like existing code.
+Parse/derive constants at module scope, not inside render.
+
+LOADING / NETWORK:
+Keep the preconnect hints: Supabase origin in app/layout.tsx,
+api.maptiler.com in app/(public)/map/page.tsx.
+LCP hero image gets fetchPriority="high"; offscreen siblings "low".
+router.push() does NOT prefetch — call router.prefetch() for click
+targets that aren't <Link> (see NavaLandingClient).
+console.log is stripped from production bundles (next.config.ts);
+use console.error/warn for anything that must survive in prod.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 TECH STACK
@@ -224,9 +290,13 @@ Note: Twilio is configured inside the Supabase dashboard
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 SUPABASE PATTERNS
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// In Server Components and API routes:
+// In cacheable PUBLIC pages (ISR — the default for public site):
+import { createStaticClient } from '@/lib/supabase/server'
+const supabase = createStaticClient()   // cookie-free, keeps ISR alive
+// In auth-aware Server Components and API routes (admin, lead routes,
+// and the plot detail page which needs live status):
 import { createServerClient } from '@/lib/supabase/server'
-const supabase = createServerClient()
+const supabase = await createServerClient()  // reads cookies → dynamic
 // In Client Components and hooks:
 import { createBrowserClient } from '@/lib/supabase/client'
 const supabase = createBrowserClient()

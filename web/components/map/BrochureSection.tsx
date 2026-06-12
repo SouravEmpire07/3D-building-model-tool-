@@ -10,10 +10,23 @@ gsap.registerPlugin(ScrollTrigger)
 
 interface Props {
   projectName?: string
-  sitePlanImageUrl?: string
+  projectSlug?: string
+  floatingPlaneImageUrl?: string
+  heroImageUrl?: string
   photos?: string[]
+  logoDark?: string
+  xsquaredLogo?: string | null
 }
 
+const parseStyleString = (css: string): Record<string, string> =>
+  Object.fromEntries(
+    css.split(';').filter(Boolean).map((s) => {
+      const [k, v] = s.split(':')
+      return [k.trim().replace(/-([a-z])/g, (_, c: string) => c.toUpperCase()), v.trim()]
+    })
+  )
+
+// Parsed once at module load instead of on every render
 const TILE_CONFIGS = [
   { scale: 5,  position: 'top:-30vh;left:5vw',     size: 'height:30vh;width:35vw' },
   { scale: 6,  position: 'top:-10vh;left:-25vw',   size: 'height:45vh;width:20vw' },
@@ -21,7 +34,10 @@ const TILE_CONFIGS = [
   { scale: 6,  position: 'top:27.5vh;left:5vw',    size: 'height:25vh;width:20vw' },
   { scale: 8,  position: 'top:27.5vh;left:-22.5vw',size: 'height:25vh;width:30vw' },
   { scale: 9,  position: 'top:22.5vh;left:25vw',   size: 'height:15vh;width:15vw' },
-]
+].map((cfg) => ({
+  scale: cfg.scale,
+  style: { ...parseStyleString(cfg.size), ...parseStyleString(cfg.position) },
+}))
 
 const PLACEHOLDER_PHOTOS = [
   '/images/surrounding-image-1.jpg',
@@ -34,7 +50,7 @@ const PLACEHOLDER_PHOTOS = [
 
 const HERO_PHOTO = '/images/center-image.jpg'
 
-export default function BrochureSection({ projectName = 'MANCHANBALE', sitePlanImageUrl, photos }: Props) {
+export default function BrochureSection({ projectName = 'MANCHANBALE', projectSlug, floatingPlaneImageUrl, heroImageUrl, photos, logoDark = '/logo-ink.png', xsquaredLogo = null }: Props) {
   const router = useRouter()
   const stageWrapRef = useRef<HTMLDivElement>(null)
   const tilesRef = useRef<HTMLDivElement[]>([])
@@ -108,17 +124,28 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', sitePlanI
       },
     })
 
-    // Continuous float loop
+    // Continuous float loop — only writes to the DOM while the effect is
+    // active (settle > 0); otherwise resets once and idles to avoid forcing
+    // style recalcs on every frame of the whole page lifetime.
     const t0 = performance.now()
     let rafId: number
+    let wasIdle = false
     function floatLoop(now: number) {
       const settle = Math.max(0, Math.min(1, (lastProgressRef.current - 0.7) / 0.18))
-      const tt = (now - t0) / 1000
-      const fX = Math.sin(tt * 0.85) * 1.4 * settle
-      const fY = Math.cos(tt * 0.6) * 1.0 * settle
-      const fz = Math.sin(tt * 0.85) * 12 * settle
-      if (plane3dRef.current) {
-        plane3dRef.current.style.transform = `translateZ(${fz}px) rotateX(${mouseRef.current.y * settle + fX}deg) rotateY(${mouseRef.current.x * settle + fY}deg)`
+      if (settle === 0) {
+        if (!wasIdle && plane3dRef.current) {
+          plane3dRef.current.style.transform = 'translateZ(0px) rotateX(0deg) rotateY(0deg)'
+          wasIdle = true
+        }
+      } else {
+        wasIdle = false
+        const tt = (now - t0) / 1000
+        const fX = Math.sin(tt * 0.85) * 1.4 * settle
+        const fY = Math.cos(tt * 0.6) * 1.0 * settle
+        const fz = Math.sin(tt * 0.85) * 12 * settle
+        if (plane3dRef.current) {
+          plane3dRef.current.style.transform = `translateZ(${fz}px) rotateX(${mouseRef.current.y * settle + fX}deg) rotateY(${mouseRef.current.x * settle + fY}deg)`
+        }
       }
       rafId = requestAnimationFrame(floatLoop)
     }
@@ -151,21 +178,13 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', sitePlanI
         padding: '20px 34px',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
-          <Image src="/logo-ink.png" alt="NAVA" height={28} width={70} style={{ height: 28, width: 'auto' }} />
-          <span style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 10,
-            letterSpacing: '0.22em',
-            textTransform: 'uppercase',
-            color: 'var(--n-500)',
-            borderLeft: '1px solid var(--n-300)',
-            paddingLeft: 10,
-          }}>
-            by XSquared
-          </span>
+          <Image src={logoDark} alt="Company logo" height={28} width={70} style={{ height: 28, width: 'auto' }} unoptimized />
+          {xsquaredLogo && (
+            <Image src={xsquaredLogo} alt="" height={20} width={70} style={{ height: 20, width: 'auto', paddingLeft: 10, borderLeft: '1px solid var(--n-300)' }} unoptimized />
+          )}
         </div>
         <button
-          onClick={() => router.push('/map')}
+          onClick={() => router.push(projectSlug ? `/map?project=${projectSlug}` : '/map')}
           style={{
             fontFamily: 'var(--font-body)',
             fontSize: 12,
@@ -179,7 +198,7 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', sitePlanI
             padding: 0,
           }}
         >
-          Skip to map â†’
+          Skip to map
         </button>
       </header>
 
@@ -226,20 +245,7 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', sitePlanI
                 overflow: 'hidden',
                 borderRadius: 3,
                 boxShadow: '0 26px 60px rgba(22,19,15,.28)',
-                ...Object.fromEntries(
-                  cfg.size.split(';').filter(Boolean).map(s => {
-                    const [k, v] = s.split(':')
-                    const camelKey = k.trim().replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())
-                    return [camelKey, v.trim()]
-                  })
-                ),
-                ...Object.fromEntries(
-                  cfg.position.split(';').filter(Boolean).map(s => {
-                    const [k, v] = s.split(':')
-                    const camelKey = k.trim().replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())
-                    return [camelKey, v.trim()]
-                  })
-                ),
+                ...cfg.style,
               }}>
                 {tilePhotos[i] ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -309,7 +315,7 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', sitePlanI
               <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={HERO_PHOTO}
+                  src={heroImageUrl ?? HERO_PHOTO}
                   alt="Aerial landscape"
                   style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                 />
@@ -328,7 +334,7 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', sitePlanI
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={sitePlanImageUrl ?? '/plot-view.png'}
+                  src={floatingPlaneImageUrl ?? '/plot-view.png'}
                   alt="Plot view"
                   style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                 />
@@ -387,7 +393,7 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', sitePlanI
                 }}>
                   by
                 </span>
-                <Image src="/logo-ink.png" alt="NAVA" height={22} width={56} style={{ height: 'clamp(17px, 2vw, 26px)', width: 'auto', opacity: 0.75 }} />
+                <Image src={logoDark} alt="Company logo" height={22} width={56} style={{ height: 'clamp(17px, 2vw, 26px)', width: 'auto', opacity: 0.75 }} unoptimized />
               </div>
             </div>
 
@@ -408,7 +414,7 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', sitePlanI
               }}
             >
               <button
-                onClick={() => router.push('/map')}
+                onClick={() => router.push(projectSlug ? `/map?project=${projectSlug}` : '/map')}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -442,6 +448,42 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', sitePlanI
                 }}
               >
                 XPLORE THE MAP <span style={{ transition: 'transform .25s' }}>â†’</span>
+              </button>
+
+              <button
+                onClick={() => router.push(projectSlug ? `/book?project=${projectSlug}` : '/book')}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  fontFamily: 'var(--font-display)',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.04em',
+                  fontSize: 15,
+                  background: 'transparent',
+                  color: 'var(--forest-deep)',
+                  border: '1px solid var(--forest-deep)',
+                  cursor: 'pointer',
+                  padding: '11px 28px',
+                  borderRadius: 4,
+                  transition: 'background .25s, color .25s, transform .25s',
+                  whiteSpace: 'nowrap',
+                }}
+                onMouseEnter={(e) => {
+                  const el = e.currentTarget as HTMLElement
+                  el.style.background = 'var(--forest-deep)'
+                  el.style.color = '#fff'
+                  el.style.transform = 'translateY(-2px)'
+                }}
+                onMouseLeave={(e) => {
+                  const el = e.currentTarget as HTMLElement
+                  el.style.background = 'transparent'
+                  el.style.color = 'var(--forest-deep)'
+                  el.style.transform = ''
+                }}
+              >
+                Book a Site Visit
               </button>
             </div>
           </div>

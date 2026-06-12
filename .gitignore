@@ -15,6 +15,9 @@ web/.vercel/
 # Next.js type declarations (auto-generated)
 web/next-env.d.ts
 
+# Claude Code local worktrees / agent scratch
+.claude/
+
 # OS
 .DS_Store
 Thumbs.db

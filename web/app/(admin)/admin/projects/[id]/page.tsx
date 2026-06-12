@@ -4,6 +4,7 @@ import { createServerClient } from '@/lib/supabase/server'
 import ProjectForm from '@/components/admin/ProjectForm'
 import LandmarkManager from '@/components/admin/LandmarkManager'
 
+
 interface PageProps {
   params: Promise<{ id: string }>
   searchParams: Promise<{ tab?: string }>

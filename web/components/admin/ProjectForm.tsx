@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import FileUpload from './FileUpload'
+import SitePlanGeoTagger from './SitePlanGeoTagger'
 import { createBrowserClient } from '@/lib/supabase/client'
 import type { Tables } from '@/types/database'
 
@@ -37,12 +38,19 @@ export default function ProjectForm({ project }: ProjectFormProps) {
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(isEdit)
   const [latitude, setLatitude] = useState(project?.latitude?.toString() ?? '')
   const [longitude, setLongitude] = useState(project?.longitude?.toString() ?? '')
+  const [description, setDescription] = useState(project?.description ?? '')
   const [isPublished, setIsPublished] = useState(project?.is_published ?? false)
   const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(project?.thumbnail_url ?? null)
   const [brochureUrl, setBrochureUrl] = useState<string | null>(project?.brochure_url ?? null)
   const [sitePlanUrl, setSitePlanUrl] = useState<string | null>((project as unknown as { site_plan_image_url?: string | null })?.site_plan_image_url ?? null)
   const [sitePlanWidth, setSitePlanWidth] = useState<number | null>((project as unknown as { site_plan_width?: number | null })?.site_plan_width ?? null)
   const [sitePlanHeight, setSitePlanHeight] = useState<number | null>((project as unknown as { site_plan_height?: number | null })?.site_plan_height ?? null)
+  const [heroImageUrl, setHeroImageUrl] = useState<string | null>(project?.hero_image_url ?? null)
+  const [floatingPlaneUrl, setFloatingPlaneUrl] = useState<string | null>((project as unknown as { floating_plane_image_url?: string | null })?.floating_plane_image_url ?? null)
+  const [tileImages, setTileImages] = useState<(string | null)[]>(() => {
+    const stored = Array.isArray(project?.tile_images) ? project.tile_images as string[] : []
+    return Array.from({ length: 6 }, (_, i) => stored[i] ?? null)
+  })
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -69,12 +77,16 @@ export default function ProjectForm({ project }: ProjectFormProps) {
       slug: slug.trim(),
       latitude: lat,
       longitude: lng,
+      description: description.trim() || null,
       is_published: isPublished,
       thumbnail_url: thumbnailUrl,
       brochure_url: brochureUrl,
       site_plan_image_url: sitePlanUrl,
       site_plan_width: sitePlanWidth,
       site_plan_height: sitePlanHeight,
+      hero_image_url: heroImageUrl,
+      floating_plane_image_url: floatingPlaneUrl,
+      tile_images: tileImages.filter((u): u is string => !!u),
     }
 
     try {
@@ -150,6 +162,20 @@ export default function ProjectForm({ project }: ProjectFormProps) {
         <p className="mt-1 text-xs text-gray-400">
           Public URL: /project/<span className="font-medium">{slug || '…'}</span>
         </p>
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">
+          Project Description{' '}
+          <span className="font-normal text-gray-400">— shown on the NAVA landing page</span>
+        </label>
+        <textarea
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          rows={3}
+          placeholder="e.g. Premium plotted development nestled in the heart of Manchanbale, offering world-class amenities and serene surroundings."
+          className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent resize-none"
+        />
       </div>
 
       <div>
@@ -236,6 +262,98 @@ export default function ProjectForm({ project }: ProjectFormProps) {
             Dimensions detected: {sitePlanWidth} × {sitePlanHeight}px
           </p>
         )}
+
+        {isEdit && (
+          <SitePlanGeoTagger
+            projectId={formId}
+            sitePlanImageUrl={sitePlanUrl}
+            projectLat={latitude ? parseFloat(latitude) : null}
+            projectLng={longitude ? parseFloat(longitude) : null}
+            initialGeoBounds={Array.isArray(project?.geo_bounds) ? (project.geo_bounds as number[][]) : null}
+          />
+        )}
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-2">
+          Hero Image{' '}
+          <span className="font-normal text-gray-400">— center aerial photo in the scrolling plane</span>
+        </label>
+        {heroImageUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={heroImageUrl}
+            alt="Hero preview"
+            className="mb-2 w-full h-40 object-cover rounded-md border border-gray-200"
+          />
+        )}
+        <FileUpload
+          label=""
+          bucket="project-media"
+          storagePath={`${formId}/hero.jpg`}
+          accept="image/*"
+          currentUrl={heroImageUrl}
+          onUpload={setHeroImageUrl}
+        />
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-2">
+          Floating Plane Image{' '}
+          <span className="font-normal text-gray-400">— image shown on the 3D plane after the landing scroll docks</span>
+        </label>
+        {floatingPlaneUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={floatingPlaneUrl}
+            alt="Floating plane preview"
+            className="mb-2 w-full h-40 object-cover rounded-md border border-gray-200"
+          />
+        )}
+        <FileUpload
+          label=""
+          bucket="project-media"
+          storagePath={`${formId}/floating-plane.jpg`}
+          accept="image/*"
+          currentUrl={floatingPlaneUrl}
+          onUpload={setFloatingPlaneUrl}
+        />
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">
+          Surrounding Tile Photos{' '}
+          <span className="font-normal text-gray-400">— 6 parallax tiles (order matters)</span>
+        </label>
+        <div className="grid grid-cols-3 gap-3">
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i}>
+              <p className="text-xs text-gray-500 mb-1">Tile {i + 1}</p>
+              {tileImages[i] && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={tileImages[i]!}
+                  alt={`Tile ${i + 1} preview`}
+                  className="mb-1 w-full h-24 object-cover rounded border border-gray-200"
+                />
+              )}
+              <FileUpload
+                label=""
+                bucket="project-media"
+                storagePath={`${formId}/tile-${i + 1}.jpg`}
+                accept="image/*"
+                currentUrl={tileImages[i]}
+                onUpload={(url) => {
+                  setTileImages((prev) => {
+                    const next = [...prev]
+                    next[i] = url
+                    return next
+                  })
+                }}
+              />
+            </div>
+          ))}
+        </div>
       </div>
 
       <FileUpload

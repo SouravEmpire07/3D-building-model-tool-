@@ -1,18 +1,21 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
+import { useRouter } from 'next/navigation'
 import { gsap } from 'gsap'
 import Image from 'next/image'
-import Link from 'next/link'
-import type { MapProject, PanelData, Landmark } from './MaplibreMap'
+import type { MapProject, PanelData, Landmark, SelectedPlot } from './MaplibreMap'
 
 interface Props {
   project: MapProject | null
   data: PanelData | null
   loading: boolean
   activeLandmark: Landmark | null
+  selectedPlot: SelectedPlot | null
   onClose: () => void
   onLandmarkSelect: (landmark: Landmark | null) => void
+  onPlotBack: () => void
+  onViewSitePlan: () => void
 }
 
 function formatPrice(price: number) {
@@ -33,6 +36,17 @@ function formatDist(km: number) {
   return km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)}km`
 }
 
+const STATUS_COLOR: Record<string, string> = {
+  available: '#22c55e',
+  booked: '#ef4444',
+  blocked: '#9ca3af',
+}
+const STATUS_LABEL: Record<string, string> = {
+  available: 'Available',
+  booked: 'Booked',
+  blocked: 'Blocked',
+}
+
 const Skeleton = ({ h = 56 }: { h?: number }) => (
   <div style={{
     height: h,
@@ -48,10 +62,15 @@ export default function SidePanel({
   data,
   loading,
   activeLandmark,
+  selectedPlot,
   onClose,
   onLandmarkSelect,
+  onPlotBack,
+  onViewSitePlan,
 }: Props) {
   const panelRef = useRef<HTMLDivElement>(null)
+  const plotCardRef = useRef<HTMLDivElement>(null)
+  const router = useRouter()
 
   useEffect(() => {
     if (!panelRef.current) return
@@ -63,6 +82,17 @@ export default function SidePanel({
       )
     }
   }, [project])
+
+  useEffect(() => {
+    if (!plotCardRef.current) return
+    if (selectedPlot) {
+      gsap.fromTo(
+        plotCardRef.current,
+        { x: 40, opacity: 0 },
+        { x: 0, opacity: 1, duration: 0.22, ease: 'power2.out' }
+      )
+    }
+  }, [selectedPlot])
 
   if (!project) return null
 
@@ -121,96 +151,200 @@ export default function SidePanel({
         </div>
 
         {/* Scrollable body */}
-        <div style={{ flex: 1, overflowY: 'auto' }}>
-          {/* Project lockup */}
-          <div style={{ padding: '16px 26px 0' }}>
-            <div style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: 10,
-              letterSpacing: '0.22em',
-              textTransform: 'uppercase',
-              color: 'var(--indian-red)',
-              fontWeight: 700,
-            }}>
-              By Nava
-            </div>
-            <h2 style={{
-              fontFamily: 'var(--font-display)',
-              fontWeight: 700,
-              fontSize: 'var(--t-h2)',
-              lineHeight: 0.96,
-              textTransform: 'uppercase',
-              margin: '3px 0 6px',
-              color: 'var(--ink)',
-            }}>
-              {project.name}
-            </h2>
-          </div>
+        <div style={{ flex: 1, overflowY: 'auto', position: 'relative' }}>
 
-          {loading ? (
-            <div style={{ padding: '16px 26px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                <Skeleton /><Skeleton />
+          {selectedPlot ? (
+            /* ── Plot detail card ────────────────────────────── */
+            <div ref={plotCardRef} style={{ padding: '16px 26px' }}>
+              {/* Back button */}
+              <button
+                onClick={onPlotBack}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 6,
+                  background: 'none', border: 'none', padding: 0,
+                  fontFamily: 'var(--font-body)', fontSize: 11,
+                  letterSpacing: '0.08em', textTransform: 'uppercase',
+                  color: 'var(--n-500)', cursor: 'pointer',
+                }}
+              >
+                ← {project.name}
+              </button>
+
+              {/* Status + identifier */}
+              <div style={{ marginTop: 16, marginBottom: 4, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{
+                  width: 8, height: 8, borderRadius: '50%', flexShrink: 0,
+                  background: STATUS_COLOR[selectedPlot.status] ?? '#9ca3af',
+                }} />
+                <span style={{
+                  fontFamily: 'var(--font-body)', fontSize: 11,
+                  letterSpacing: '0.1em', textTransform: 'uppercase',
+                  color: STATUS_COLOR[selectedPlot.status] ?? '#9ca3af',
+                  fontWeight: 600,
+                }}>
+                  {STATUS_LABEL[selectedPlot.status] ?? selectedPlot.status}
+                </span>
+                {selectedPlot.phaseName && (
+                  <span style={{
+                    fontFamily: 'var(--font-body)', fontSize: 10,
+                    padding: '2px 8px', borderRadius: 999,
+                    background: 'var(--n-100)', color: 'var(--n-500)',
+                    letterSpacing: '0.06em',
+                  }}>
+                    {selectedPlot.phaseName}
+                  </span>
+                )}
               </div>
-              <Skeleton h={11} />
-              <div style={{ display: 'flex', gap: 6 }}>
-                <Skeleton h={26} /><Skeleton h={26} /><Skeleton h={26} />
+              <h3 style={{
+                fontFamily: 'var(--font-display)', fontWeight: 700,
+                fontSize: 'var(--t-h2)', textTransform: 'uppercase',
+                lineHeight: 0.96, margin: '4px 0 20px', color: 'var(--ink)',
+              }}>
+                Plot {selectedPlot.identifier}
+              </h3>
+
+              {/* Dimensions */}
+              {selectedPlot.widthFt && selectedPlot.depthFt && (
+                <div style={{ background: 'var(--n-50)', borderRadius: 6, padding: 10, marginBottom: 10 }}>
+                  <div style={{ fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--n-500)', fontFamily: 'var(--font-body)' }}>Dimensions</div>
+                  <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--t-h3)', lineHeight: 1, marginTop: 5, color: 'var(--ink)' }}>
+                    {selectedPlot.widthFt}×{selectedPlot.depthFt} <small style={{ fontSize: 10, fontWeight: 500, color: 'var(--n-500)' }}>ft</small>
+                  </div>
+                </div>
+              )}
+
+              {/* Area + price */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <div style={{ background: 'var(--n-50)', borderRadius: 6, padding: 10 }}>
+                  <div style={{ fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--n-500)', fontFamily: 'var(--font-body)' }}>Area</div>
+                  <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--t-h3)', lineHeight: 1, marginTop: 5, color: 'var(--ink)' }}>
+                    {selectedPlot.areaSqft
+                      ? <>{selectedPlot.areaSqft.toLocaleString('en-IN')} <small style={{ fontSize: 10, fontWeight: 500, color: 'var(--n-500)' }}>sqft</small></>
+                      : '—'}
+                  </div>
+                </div>
+                <div style={{ background: 'var(--n-50)', borderRadius: 6, padding: 10 }}>
+                  <div style={{ fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--n-500)', fontFamily: 'var(--font-body)' }}>Price</div>
+                  <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--t-h3)', lineHeight: 1, marginTop: 5, color: 'var(--ink)' }}>
+                    {selectedPlot.totalPrice ? formatPrice(selectedPlot.totalPrice) : '—'}
+                  </div>
+                </div>
               </div>
             </div>
           ) : (
+            /* ── Project info ────────────────────────────────── */
             <>
-              {/* Stats */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, padding: '16px 26px 0' }}>
-                <div style={{ background: 'var(--n-50)', borderRadius: 6, padding: 10 }}>
-                  <div style={{ fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--n-500)', fontFamily: 'var(--font-body)' }}>Available</div>
-                  <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--t-h3)', lineHeight: 1, marginTop: 5, color: 'var(--ink)' }}>
-                    {data?.availableCount ?? 0}{' '}
-                    <small style={{ fontSize: 11, fontWeight: 500, color: 'var(--n-500)' }}>plots</small>
-                  </div>
+              <div style={{ padding: '16px 26px 0' }}>
+                <div style={{
+                  fontFamily: 'var(--font-body)',
+                  fontSize: 10,
+                  letterSpacing: '0.22em',
+                  textTransform: 'uppercase',
+                  color: 'var(--indian-red)',
+                  fontWeight: 700,
+                }}>
+                  By Nava
                 </div>
-                <div style={{ background: 'var(--n-50)', borderRadius: 6, padding: 10 }}>
-                  <div style={{ fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--n-500)', fontFamily: 'var(--font-body)' }}>Starting price</div>
-                  <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--t-h3)', lineHeight: 1, marginTop: 5, color: 'var(--ink)' }}>
-                    {data?.startingPrice ? formatPrice(data.startingPrice) : '—'}
-                  </div>
-                </div>
+                <h2 style={{
+                  fontFamily: 'var(--font-display)',
+                  fontWeight: 700,
+                  fontSize: 'var(--t-h2)',
+                  lineHeight: 0.96,
+                  textTransform: 'uppercase',
+                  margin: '3px 0 6px',
+                  color: 'var(--ink)',
+                }}>
+                  {project.name}
+                </h2>
               </div>
 
-              {/* Landmarks */}
-              {data && data.landmarks.length > 0 && (
-                <div style={{ padding: '16px 26px 0' }}>
-                  <div style={{ fontSize: 10, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--n-500)', fontFamily: 'var(--font-body)', marginBottom: 8 }}>
-                    Nearby · tap for route
+              {loading ? (
+                <div style={{ padding: '16px 26px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                    <Skeleton /><Skeleton />
                   </div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                    {data.landmarks.map((lm) => {
-                      const isActive = activeLandmark?.id === lm.id
-                      const dist = project?.latitude && project?.longitude
-                        ? formatDist(haversineKm(project.latitude, project.longitude, lm.latitude, lm.longitude))
-                        : null
-                      return (
-                        <button
-                          key={lm.id}
-                          onClick={() => onLandmarkSelect(isActive ? null : lm)}
-                          style={{
-                            fontFamily: 'var(--font-body)',
-                            fontSize: 11,
-                            fontWeight: 500,
-                            padding: '5px 10px',
-                            borderRadius: 999,
-                            border: `1px solid ${isActive ? 'var(--forest-green)' : 'var(--n-300)'}`,
-                            background: isActive ? 'var(--forest-green)' : 'var(--surface)',
-                            color: isActive ? '#fff' : 'var(--n-600)',
-                            cursor: 'pointer',
-                            transition: 'all .15s',
-                          }}
-                        >
-                          {lm.name}{dist ? <span style={{ opacity: 0.65, marginLeft: 5 }}>· {dist}</span> : null}
-                        </button>
-                      )
-                    })}
+                  <Skeleton h={11} />
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <Skeleton h={26} /><Skeleton h={26} /><Skeleton h={26} />
                   </div>
                 </div>
+              ) : (
+                <>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, padding: '16px 26px 0' }}>
+                    <div style={{ background: 'var(--n-50)', borderRadius: 6, padding: 10 }}>
+                      <div style={{ fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--n-500)', fontFamily: 'var(--font-body)' }}>Available</div>
+                      <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--t-h3)', lineHeight: 1, marginTop: 5, color: 'var(--ink)' }}>
+                        {data?.availableCount ?? 0}{' '}
+                        <small style={{ fontSize: 11, fontWeight: 500, color: 'var(--n-500)' }}>plots</small>
+                      </div>
+                    </div>
+                    <div style={{ background: 'var(--n-50)', borderRadius: 6, padding: 10 }}>
+                      <div style={{ fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--n-500)', fontFamily: 'var(--font-body)' }}>Starting price</div>
+                      <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--t-h3)', lineHeight: 1, marginTop: 5, color: 'var(--ink)' }}>
+                        {data?.startingPrice ? formatPrice(data.startingPrice) : '—'}
+                      </div>
+                    </div>
+                  </div>
+
+                  {project.brochure_url && (
+                    <div style={{ padding: '16px 26px 0' }}>
+                      <a
+                        href={project.brochure_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{
+                          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+                          padding: '10px 12px',
+                          background: 'var(--n-50)', color: 'var(--ink)',
+                          border: '1px solid var(--n-200)', borderRadius: 4,
+                          fontFamily: 'var(--font-body)', fontWeight: 500, fontSize: 12,
+                          textDecoration: 'none', cursor: 'pointer',
+                        }}
+                      >
+                        <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+                        </svg>
+                        View brochure
+                      </a>
+                    </div>
+                  )}
+
+                  {data && data.landmarks.length > 0 && (
+                    <div style={{ padding: '16px 26px 0' }}>
+                      <div style={{ fontSize: 10, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--n-500)', fontFamily: 'var(--font-body)', marginBottom: 8 }}>
+                        Nearby · tap for route
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                        {data.landmarks.map((lm) => {
+                          const isActive = activeLandmark?.id === lm.id
+                          const dist = project?.latitude && project?.longitude
+                            ? formatDist(haversineKm(project.latitude, project.longitude, lm.latitude, lm.longitude))
+                            : null
+                          return (
+                            <button
+                              key={lm.id}
+                              onClick={() => onLandmarkSelect(isActive ? null : lm)}
+                              style={{
+                                fontFamily: 'var(--font-body)',
+                                fontSize: 11,
+                                fontWeight: 500,
+                                padding: '5px 10px',
+                                borderRadius: 999,
+                                border: `1px solid ${isActive ? 'var(--forest-green)' : 'var(--n-300)'}`,
+                                background: isActive ? 'var(--forest-green)' : 'var(--surface)',
+                                color: isActive ? '#fff' : 'var(--n-600)',
+                                cursor: 'pointer',
+                                transition: 'all .15s',
+                              }}
+                            >
+                              {lm.name}{dist ? <span style={{ opacity: 0.65, marginLeft: 5 }}>· {dist}</span> : null}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </>
               )}
             </>
           )}
@@ -226,7 +360,7 @@ export default function SidePanel({
             flexShrink: 0,
           }}>
             <button
-              onClick={() => window.dispatchEvent(new CustomEvent('open-entry-popup'))}
+              onClick={() => router.push(`/book?project=${encodeURIComponent(project.slug)}`)}
               style={{
                 flex: 1,
                 padding: '10px 12px',
@@ -243,8 +377,8 @@ export default function SidePanel({
             >
               Book visit
             </button>
-            <Link
-              href={`/project/${project.slug}`}
+            <button
+              onClick={onViewSitePlan}
               style={{
                 flex: 1.618,
                 padding: '10px 12px',
@@ -256,15 +390,11 @@ export default function SidePanel({
                 fontWeight: 500,
                 fontSize: 12,
                 cursor: 'pointer',
-                textDecoration: 'none',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
                 transition: 'background .18s',
               }}
             >
               View site plan ›
-            </Link>
+            </button>
           </div>
         )}
       </div>

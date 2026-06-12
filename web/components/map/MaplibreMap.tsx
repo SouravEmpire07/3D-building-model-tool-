@@ -10,6 +10,8 @@ import { createProjectPinElement } from './ProjectPin'
 import SidePanel from './SidePanel'
 import BottomSheet from './BottomSheet'
 import LandmarkRoute from './LandmarkRoute'
+import SitePlanLayer from './SitePlanLayer'
+import type { PlotClickPayload } from './SitePlanLayer'
 
 export type MapProject = {
   id: string
@@ -18,6 +20,7 @@ export type MapProject = {
   latitude: number | null
   longitude: number | null
   thumbnail_url: string | null
+  brochure_url: string | null
   available_count: number
   starting_price: number | null
 }
@@ -35,8 +38,14 @@ export type PanelData = {
   landmarks: Landmark[]
 }
 
+export type SelectedPlot = PlotClickPayload
+
 interface Props {
   projects: MapProject[]
+  initialSlug?: string
+  logoDark?: string
+  logoWhite?: string
+  xsquaredLogo?: string | null
 }
 
 // Strip BOM character if accidentally included in env var
@@ -47,7 +56,7 @@ const DEFAULT_ZOOM = 10
 
 const PANEL_W = 312
 
-export default function MaplibreMap({ projects }: Props) {
+export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-ink.png', logoWhite = '/logo-white.png', xsquaredLogo = null }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const markersRef = useRef<Array<{ marker: maplibregl.Marker; el: HTMLElement }>>([])
   const mapRef = useRef<maplibregl.Map | null>(null)
@@ -57,6 +66,8 @@ export default function MaplibreMap({ projects }: Props) {
   const [panelData, setPanelData] = useState<PanelData | null>(null)
   const [isPanelLoading, setIsPanelLoading] = useState(false)
   const [activeLandmark, setActiveLandmark] = useState<Landmark | null>(null)
+  const [selectedPlot, setSelectedPlot] = useState<SelectedPlot | null>(null)
+  const [highZoom, setHighZoom] = useState(false)
 
   const totalProjects = projects.filter((p) => p.available_count > 0).length
   const totalAvailable = projects.reduce((s, p) => s + p.available_count, 0)
@@ -74,23 +85,26 @@ export default function MaplibreMap({ projects }: Props) {
 
     const map = new maplibregl.Map({
       container,
-      style: `https://api.maptiler.com/maps/streets-v2/style.json?key=${MAPTILER_KEY}`,
+      style: '/api/map/esri-style',
       center: DEFAULT_CENTER,
       zoom: DEFAULT_ZOOM,
       scrollZoom: true,
       dragPan: true,
-      dragRotate: false,
+      dragRotate: true,
+      pitchWithRotate: true,
     })
 
     mapRef.current = map
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
+    map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: true }), 'bottom-right')
     map.on('load', () => setMapInstance(map))
+    map.on('zoom', () => setHighZoom(map.getZoom() >= 16))
 
     return () => {
       container.removeEventListener('wheel', stopWheel)
       map.remove()
       mapRef.current = null
       setMapInstance(null)
+      setHighZoom(false)
     }
   }, [])
 
@@ -116,7 +130,7 @@ export default function MaplibreMap({ projects }: Props) {
     }
 
     validProjects.forEach((project) => {
-      const el = createProjectPinElement(project)
+      const el = createProjectPinElement(project, logoWhite)
       el.addEventListener('click', () => handlePinClick(project, el))
 
       const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' })
@@ -126,8 +140,13 @@ export default function MaplibreMap({ projects }: Props) {
       markersRef.current.push({ marker, el })
     })
 
-    if (validProjects.length === 1 && markersRef.current.length === 1) {
-      handlePinClick(validProjects[0], markersRef.current[0].el)
+    // Auto-select: prefer ?project=slug, fall back to solo project
+    const preselect = initialSlug
+      ? validProjects.findIndex((p) => p.slug === initialSlug)
+      : validProjects.length === 1 ? 0 : -1
+
+    if (preselect !== -1) {
+      handlePinClick(validProjects[preselect], markersRef.current[preselect].el)
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapInstance, projects])
@@ -140,6 +159,7 @@ export default function MaplibreMap({ projects }: Props) {
     setIsPanelLoading(true)
     setPanelData(null)
     setActiveLandmark(null)
+    setSelectedPlot(null)
 
     // Re-center the pin in the visible area left of the side panel
     if (mapRef.current && project.latitude != null && project.longitude != null) {
@@ -165,15 +185,35 @@ export default function MaplibreMap({ projects }: Props) {
     ])
 
     const plots = (plotsRes.data ?? []) as { status: string; total_price: number | null }[]
-    const availableCount = plots.filter((pl) => pl.status === 'available').length
-    const prices = plots.map((pl) => pl.total_price).filter((v): v is number => v !== null)
+    let availableCount = 0
+    let minPrice: number | null = null
+    for (const pl of plots) {
+      if (pl.status === 'available') availableCount++
+      if (pl.total_price !== null && (minPrice === null || pl.total_price < minPrice)) {
+        minPrice = pl.total_price
+      }
+    }
 
     setPanelData({
       availableCount,
-      startingPrice: prices.length > 0 ? Math.min(...prices) : null,
+      startingPrice: minPrice,
       landmarks: (landmarksRes.data ?? []) as Landmark[],
     })
     setIsPanelLoading(false)
+  }
+
+  function handlePlotClick(plot: SelectedPlot) {
+    setSelectedPlot(plot)
+  }
+
+  function handleViewSitePlan() {
+    if (!mapRef.current || !selectedProject?.latitude || !selectedProject?.longitude) return
+    mapRef.current.flyTo({
+      center: [selectedProject.longitude, selectedProject.latitude],
+      zoom: 16.5,
+      duration: 1400,
+      padding: { right: PANEL_W, top: 0, bottom: 0, left: 0 },
+    })
   }
 
   function handleClose() {
@@ -181,6 +221,7 @@ export default function MaplibreMap({ projects }: Props) {
     setSelectedProject(null)
     setPanelData(null)
     setActiveLandmark(null)
+    setSelectedPlot(null)
     mapRef.current?.easeTo({ padding: { right: 0, top: 0, bottom: 0, left: 0 }, duration: 350 })
   }
 
@@ -215,18 +256,10 @@ export default function MaplibreMap({ projects }: Props) {
       >
         {/* Left: logo (links back to brochure) */}
         <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none' }}>
-          <Image src="/logo-ink.png" alt="NAVA" height={30} width={75} style={{ height: 30, width: 'auto' }} />
-          <span style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: 10,
-            letterSpacing: '0.22em',
-            textTransform: 'uppercase',
-            color: 'var(--n-500)',
-            borderLeft: '1px solid var(--n-300)',
-            paddingLeft: 10,
-          }}>
-            by XSquared
-          </span>
+          <Image src={logoDark} alt="Company logo" height={30} width={75} style={{ height: 30, width: 'auto' }} unoptimized />
+          {xsquaredLogo && (
+            <Image src={xsquaredLogo} alt="" height={22} width={75} style={{ height: 22, width: 'auto', borderLeft: '1px solid var(--n-300)', paddingLeft: 10 }} unoptimized />
+          )}
         </Link>
 
         {/* Right: counts + callback button */}
@@ -270,6 +303,16 @@ export default function MaplibreMap({ projects }: Props) {
 
         <LandmarkRoute map={mapInstance} from={routeFrom} to={routeTo} />
 
+        {/* Site plan layer — mounts when zoom ≥ 16 and a project is selected */}
+        {highZoom && selectedProject && mapInstance && (
+          <SitePlanLayer
+            key={selectedProject.id}
+            map={mapInstance}
+            projectId={selectedProject.id}
+            onPlotClick={handlePlotClick}
+          />
+        )}
+
         {/* Desktop side panel — outer wrapper is pointer-events-none so it never
             blocks the map; SidePanel returns null when closed and has
             pointer-events:auto on its own root element */}
@@ -279,8 +322,11 @@ export default function MaplibreMap({ projects }: Props) {
             data={panelData}
             loading={isPanelLoading}
             activeLandmark={activeLandmark}
+            selectedPlot={selectedPlot}
             onClose={handleClose}
             onLandmarkSelect={handleLandmarkSelect}
+            onPlotBack={() => setSelectedPlot(null)}
+            onViewSitePlan={handleViewSitePlan}
           />
         </div>
 
@@ -291,8 +337,11 @@ export default function MaplibreMap({ projects }: Props) {
             data={panelData}
             loading={isPanelLoading}
             activeLandmark={activeLandmark}
+            selectedPlot={selectedPlot}
             onClose={handleClose}
             onLandmarkSelect={handleLandmarkSelect}
+            onPlotBack={() => setSelectedPlot(null)}
+            onViewSitePlan={handleViewSitePlan}
           />
         </div>
       </div>

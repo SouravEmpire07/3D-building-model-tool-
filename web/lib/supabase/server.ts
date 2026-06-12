@@ -1,6 +1,18 @@
 import { createServerClient as createSupabaseServerClient } from '@supabase/ssr'
+import { createClient } from '@supabase/supabase-js'
 import { cookies } from 'next/headers'
 import type { Database } from '@/types/database'
+
+// Cookie-free anon client for public pages. Reading cookies() opts a route
+// into per-request dynamic rendering, so cacheable (ISR) pages must use this
+// instead of createServerClient. Anon key only — RLS still applies.
+export function createStaticClient() {
+  return createClient<Database>(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    { auth: { persistSession: false } }
+  )
+}
 
 export async function createServerClient() {
   const cookieStore = await cookies()

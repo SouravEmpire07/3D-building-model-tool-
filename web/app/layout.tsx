@@ -15,9 +15,11 @@ const poppins = Poppins({
 })
 
 export const metadata: Metadata = {
-  title: 'NAVA by Xsquared',
+  title: 'BookSFT',
   description: 'Premium plotted development — discover your future address',
 }
+
+const SUPABASE_ORIGIN = process.env.NEXT_PUBLIC_SUPABASE_URL
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -25,7 +27,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       lang="en"
       className={`${barlowSemiCondensed.variable} ${poppins.variable} h-full antialiased`}
     >
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full">
+        {/* Warm the Supabase connection early — storage images and client-side
+            queries all hit this origin. React hoists this into <head>. */}
+        {SUPABASE_ORIGIN && <link rel="preconnect" href={SUPABASE_ORIGIN} crossOrigin="anonymous" />}
+        {children}
+      </body>
     </html>
   )
 }
