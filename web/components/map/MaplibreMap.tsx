@@ -68,6 +68,7 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
   const [activeLandmark, setActiveLandmark] = useState<Landmark | null>(null)
   const [selectedPlot, setSelectedPlot] = useState<SelectedPlot | null>(null)
   const [highZoom, setHighZoom] = useState(false)
+  const [baseView, setBaseView] = useState<'satellite' | 'normal'>('satellite')
 
   const totalProjects = projects.filter((p) => p.available_count > 0).length
   const totalAvailable = projects.reduce((s, p) => s + p.available_count, 0)
@@ -97,7 +98,8 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
     mapRef.current = map
     map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: true }), 'bottom-right')
     map.on('load', () => setMapInstance(map))
-    map.on('zoom', () => setHighZoom(map.getZoom() >= 16))
+    // Reveal the site plan + decorators earlier so they appear at a lower zoom.
+    map.on('zoom', () => setHighZoom(map.getZoom() >= 14))
 
     return () => {
       container.removeEventListener('wheel', stopWheel)
@@ -150,6 +152,21 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapInstance, projects])
+
+  // Toggle the base layers between Esri satellite imagery and the MapTiler
+  // streets ("normal") raster. Overlay layers (site plan, decorators, polygons)
+  // are added on top by SitePlanLayer, so they are unaffected by this switch.
+  useEffect(() => {
+    if (!mapInstance) return
+    const sat = baseView === 'satellite'
+    const apply = () => {
+      if (mapInstance.getLayer('imagery'))   mapInstance.setLayoutProperty('imagery',   'visibility', sat ? 'visible' : 'none')
+      if (mapInstance.getLayer('reference')) mapInstance.setLayoutProperty('reference', 'visibility', sat ? 'visible' : 'none')
+      if (mapInstance.getLayer('streets'))   mapInstance.setLayoutProperty('streets',   'visibility', sat ? 'none' : 'visible')
+    }
+    if (mapInstance.isStyleLoaded()) apply()
+    else mapInstance.once('styledata', apply)
+  }, [mapInstance, baseView])
 
   async function handlePinClick(project: MapProject, clickedEl: HTMLElement) {
     markersRef.current.forEach(({ el }) => el.classList.remove('active'))
@@ -302,6 +319,35 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
         <div ref={containerRef} className="w-full h-full" style={{ touchAction: 'none' }} />
 
         <LandmarkRoute map={mapInstance} from={routeFrom} to={routeTo} />
+
+        {/* Base-view toggle — satellite vs normal street map */}
+        <div
+          style={{
+            position: 'absolute', left: 12, bottom: 12, zIndex: 30,
+            display: 'flex', gap: 2, padding: 3,
+            background: 'var(--surface)', borderRadius: 8,
+            border: '1px solid var(--n-100)', boxShadow: 'var(--shadow-md)',
+          }}
+        >
+          {([['satellite', 'Satellite'], ['normal', 'Map']] as const).map(([v, label]) => {
+            const active = baseView === v
+            return (
+              <button
+                key={v}
+                onClick={() => setBaseView(v)}
+                style={{
+                  fontFamily: 'var(--font-body)', fontSize: 12, fontWeight: 500,
+                  padding: '6px 14px', border: 'none', borderRadius: 6, cursor: 'pointer',
+                  background: active ? 'var(--ink)' : 'transparent',
+                  color: active ? 'var(--paper)' : 'var(--n-500)',
+                  transition: 'background .15s, color .15s',
+                }}
+              >
+                {label}
+              </button>
+            )
+          })}
+        </div>
 
         {/* Site plan layer — mounts when zoom ≥ 16 and a project is selected */}
         {highZoom && selectedProject && mapInstance && (

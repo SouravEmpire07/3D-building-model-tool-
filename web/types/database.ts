@@ -127,6 +127,47 @@ export type Database = {
           },
         ]
       }
+      map_decorators: {
+        Row: {
+          created_at: string
+          display_order: number
+          geo_bounds: Json | null
+          id: string
+          image_url: string
+          name: string | null
+          opacity: number
+          project_id: string
+        }
+        Insert: {
+          created_at?: string
+          display_order?: number
+          geo_bounds?: Json | null
+          id?: string
+          image_url: string
+          name?: string | null
+          opacity?: number
+          project_id: string
+        }
+        Update: {
+          created_at?: string
+          display_order?: number
+          geo_bounds?: Json | null
+          id?: string
+          image_url?: string
+          name?: string | null
+          opacity?: number
+          project_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "map_decorators_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       plot_charges: {
         Row: {
           charge_type: Database["public"]["Enums"]["charge_type"]

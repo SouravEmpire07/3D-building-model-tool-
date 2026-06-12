@@ -751,7 +751,7 @@ function BookPageInner() {
         }
 
         /* Layout */
-        .shell { min-height: 100vh; display: grid; grid-template-columns: minmax(340px, 470px) 1fr; }
+        .shell { min-height: 100vh; display: grid; grid-template-columns: minmax(340px, 470px) 1fr; align-items: start; }
 
         /* Form grid helpers */
         .fgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
@@ -761,7 +761,7 @@ function BookPageInner() {
 
         @media (max-width: 920px) {
           .shell { grid-template-columns: 1fr; }
-          .brandpane-sticky { position: static !important; height: auto !important; }
+          .brandpane-sticky { position: static !important; height: auto !important; overflow: visible !important; }
           .brandpane-facts { display: none !important; }
           .whenwrap { grid-template-columns: 1fr; }
           .fgrid { grid-template-columns: 1fr; }
@@ -783,7 +783,7 @@ function BookPageInner() {
             background: N.paper,
             color: N.ink,
             borderRight: `1px solid ${N.n100}`,
-            padding: "44px 48px",
+            padding: "clamp(24px, 4vh, 44px) clamp(28px, 3vw, 48px)",
             display: "flex", flexDirection: "column",
             position: "sticky", top: 0, height: "100vh",
             overflow: "hidden",
@@ -802,7 +802,7 @@ function BookPageInner() {
           </a>
 
           {/* Middle: heading + description */}
-          <div style={{ margin: "auto 0", display: "flex", flexDirection: "column", gap: "21px", padding: "55px 0" }}>
+          <div style={{ margin: "auto 0", display: "flex", flexDirection: "column", gap: "clamp(12px, 2.2vh, 21px)", padding: "clamp(16px, 3vh, 40px) 0" }}>
             <span style={{
               fontFamily: BODY, fontWeight: 700, fontSize: "12px",
               letterSpacing: "0.18em", textTransform: "uppercase",
@@ -812,7 +812,7 @@ function BookPageInner() {
             </span>
             <h1 style={{
               fontFamily: DISPLAY, fontWeight: 700, lineHeight: 1.0,
-              fontSize: "clamp(44px, 4.6vw, 68px)",
+              fontSize: "clamp(38px, min(4.6vw, 6vh), 68px)",
               textTransform: "uppercase", margin: 0,
               color: N.ink,
             }}>
@@ -833,7 +833,7 @@ function BookPageInner() {
             ].map(({ k, v }) => (
               <div key={k} style={{
                 display: "flex", alignItems: "baseline", justifyContent: "space-between",
-                gap: "16px", padding: "13px 0",
+                gap: "16px", padding: "clamp(8px, 1.5vh, 13px) 0",
                 borderBottom: `1px solid ${N.n200}`,
               }}>
                 <span style={{ fontFamily: BODY, fontSize: "11px", letterSpacing: ".14em", textTransform: "uppercase", color: N.n500 }}>{k}</span>
@@ -843,7 +843,7 @@ function BookPageInner() {
           </div>
 
           {/* Spectrum bar */}
-          <div style={{ height: "5px", background: SPECTRUM, borderRadius: "999px", marginTop: "34px" }} />
+          <div style={{ height: "5px", background: SPECTRUM, borderRadius: "999px", marginTop: "clamp(14px, 3vh, 34px)" }} />
         </aside>
 
         {/* ── Form pane (right) ──────────────────────────────────────────── */}

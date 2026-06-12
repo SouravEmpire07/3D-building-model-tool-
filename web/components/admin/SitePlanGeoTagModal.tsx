@@ -22,6 +22,11 @@ interface Props {
   initialGeoBounds: number[][] | null
   onClose: () => void
   onSaved: (bounds: number[][]) => void
+  /** Heading shown in the modal toolbar. Defaults to the site-plan wording. */
+  title?: string
+  /** When provided, the modal calls this to persist the bounds instead of
+   *  updating projects.geo_bounds. Return an error string, or null on success. */
+  onPersist?: (bounds: number[][]) => Promise<string | null>
 }
 
 export default function SitePlanGeoTagModal({
@@ -32,6 +37,8 @@ export default function SitePlanGeoTagModal({
   initialGeoBounds,
   onClose,
   onSaved,
+  title = 'Georeference Site Plan',
+  onPersist,
 }: Props) {
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
@@ -248,6 +255,17 @@ export default function SitePlanGeoTagModal({
       [sw.lng, sw.lat],
     ]
 
+    if (onPersist) {
+      const errMsg = await onPersist(geoBounds)
+      if (errMsg) {
+        setError(errMsg)
+        setSaving(false)
+        return
+      }
+      onSaved(geoBounds)
+      return
+    }
+
     const supabase = createBrowserClient()
     const { error: err } = await supabase
       .from('projects')
@@ -289,7 +307,7 @@ export default function SitePlanGeoTagModal({
         gap: 16,
       }}>
         <div style={{ flexShrink: 0 }}>
-          <p style={{ fontSize: 14, fontWeight: 600, margin: 0 }}>Georeference Site Plan</p>
+          <p style={{ fontSize: 14, fontWeight: 600, margin: 0 }}>{title}</p>
           <p style={{ fontSize: 12, color: '#9ca3af', margin: '3px 0 0' }}>
             Drag to move · Corner handles to resize · Rotation handle to rotate · Right-click drag to rotate/tilt map
           </p>

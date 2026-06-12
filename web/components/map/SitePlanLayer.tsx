@@ -62,7 +62,7 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
     async function load() {
       const supabase = createBrowserClient()
 
-      const [{ data: project }, { data: plots }] = await Promise.all([
+      const [{ data: project }, { data: plots }, { data: decorators }] = await Promise.all([
         supabase
           .from('projects')
           .select('site_plan_image_url, geo_bounds, site_plan_width, site_plan_height')
@@ -73,6 +73,11 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
           .select('id, plot_identifier, status, phase_name, polygon_coordinates, area_sqft, total_price, width_ft, depth_ft')
           .eq('project_id', projectId)
           .not('polygon_coordinates', 'is', null),
+        supabase
+          .from('map_decorators')
+          .select('id, image_url, geo_bounds, opacity, display_order')
+          .eq('project_id', projectId)
+          .order('display_order', { ascending: true }),
       ])
 
       if (cancelled) return
@@ -83,6 +88,41 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
       const imgH      = project?.site_plan_height ?? 1
 
       if (!geoBounds || geoBounds.length < 4) return
+
+      // ── Decorator overlays (garden, trees, etc.) ───────────────────
+      // Added FIRST so they stack beneath the site plan image; the plot
+      // polygons are added afterwards and always sit on top of everything.
+      const decoratorLayerIds: string[] = []
+      const decoratorSourceIds: string[] = []
+      for (const deco of decorators ?? []) {
+        const db = Array.isArray(deco.geo_bounds) ? (deco.geo_bounds as number[][]) : null
+        if (!db || db.length < 4 || !deco.image_url) continue
+        const srcId = `decorator-img-${deco.id}`
+        const layerId = `decorator-raster-${deco.id}`
+        if (map.getSource(srcId)) continue
+        const [dnw, dne, dse, dsw] = db
+        map.addSource(srcId, {
+          type: 'image',
+          url: deco.image_url,
+          coordinates: [
+            [dnw[0], dnw[1]],
+            [dne[0], dne[1]],
+            [dse[0], dse[1]],
+            [dsw[0], dsw[1]],
+          ],
+        })
+        map.addLayer({
+          id: layerId,
+          type: 'raster',
+          source: srcId,
+          paint: {
+            'raster-opacity': typeof deco.opacity === 'number' ? deco.opacity : 1,
+            'raster-fade-duration': 0,
+          },
+        })
+        decoratorSourceIds.push(srcId)
+        decoratorLayerIds.push(layerId)
+      }
 
       // ── Image overlay ──────────────────────────────────────────────
       if (imageUrl && !map.getSource('site-plan-image')) {
@@ -245,6 +285,8 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
           if (map.getLayer('site-plan-raster'))  map.removeLayer('site-plan-raster')
           if (map.getSource('plot-polygons'))    map.removeSource('plot-polygons')
           if (map.getSource('site-plan-image'))  map.removeSource('site-plan-image')
+          for (const id of decoratorLayerIds)  if (map.getLayer(id))  map.removeLayer(id)
+          for (const id of decoratorSourceIds) if (map.getSource(id)) map.removeSource(id)
         } catch { /* map may already be removed */ }
         map.getCanvas().style.cursor = ''
       }

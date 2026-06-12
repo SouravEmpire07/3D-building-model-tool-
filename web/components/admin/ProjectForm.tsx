@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import FileUpload from './FileUpload'
 import SitePlanGeoTagger from './SitePlanGeoTagger'
+import MapDecoratorManager from './MapDecoratorManager'
 import { createBrowserClient } from '@/lib/supabase/client'
 import type { Tables } from '@/types/database'
 
@@ -270,6 +271,14 @@ export default function ProjectForm({ project }: ProjectFormProps) {
             projectLat={latitude ? parseFloat(latitude) : null}
             projectLng={longitude ? parseFloat(longitude) : null}
             initialGeoBounds={Array.isArray(project?.geo_bounds) ? (project.geo_bounds as number[][]) : null}
+          />
+        )}
+
+        {isEdit && (
+          <MapDecoratorManager
+            projectId={formId}
+            projectLat={latitude ? parseFloat(latitude) : null}
+            projectLng={longitude ? parseFloat(longitude) : null}
           />
         )}
       </div>

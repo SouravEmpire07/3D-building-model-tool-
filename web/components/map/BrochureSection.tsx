@@ -447,43 +447,7 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', projectSl
                   el.style.boxShadow = 'var(--shadow-md)'
                 }}
               >
-                XPLORE THE MAP <span style={{ transition: 'transform .25s' }}>â†’</span>
-              </button>
-
-              <button
-                onClick={() => router.push(projectSlug ? `/book?project=${projectSlug}` : '/book')}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 10,
-                  fontFamily: 'var(--font-display)',
-                  fontWeight: 700,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.04em',
-                  fontSize: 15,
-                  background: 'transparent',
-                  color: 'var(--forest-deep)',
-                  border: '1px solid var(--forest-deep)',
-                  cursor: 'pointer',
-                  padding: '11px 28px',
-                  borderRadius: 4,
-                  transition: 'background .25s, color .25s, transform .25s',
-                  whiteSpace: 'nowrap',
-                }}
-                onMouseEnter={(e) => {
-                  const el = e.currentTarget as HTMLElement
-                  el.style.background = 'var(--forest-deep)'
-                  el.style.color = '#fff'
-                  el.style.transform = 'translateY(-2px)'
-                }}
-                onMouseLeave={(e) => {
-                  const el = e.currentTarget as HTMLElement
-                  el.style.background = 'transparent'
-                  el.style.color = 'var(--forest-deep)'
-                  el.style.transform = ''
-                }}
-              >
-                Book a Site Visit
+                XPLORE THE MAP
               </button>
             </div>
           </div>
