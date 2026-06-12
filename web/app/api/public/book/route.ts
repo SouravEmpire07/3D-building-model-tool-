@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
+import { withCors, handleCorsPreflight } from "@/lib/cors";
 
 // Fri / Sat / Sun only
 const OPEN_DAYS = new Set([0, 5, 6]); // Sun, Fri, Sat
@@ -31,7 +32,7 @@ function isPast(dateStr: string): boolean {
   return new Date(dateStr + "T00:00:00") < today;
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   let body: {
     name?: string; phone?: string; email?: string;
     date?: string; time?: string;
@@ -184,3 +185,6 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({ ok: true });
 }
+
+export const POST = withCors(handlePOST);
+export const OPTIONS = handleCorsPreflight;

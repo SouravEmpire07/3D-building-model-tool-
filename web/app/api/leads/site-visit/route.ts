@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { createServerClient as createAnonClient } from '@/lib/supabase/server'
 import type { Database } from '@/types/database'
+import { withCors, handleCorsPreflight } from '@/lib/cors'
 
 function createServiceClient() {
   return createClient<Database>(
@@ -10,7 +11,7 @@ function createServiceClient() {
   )
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   let body: unknown
   try {
     body = await request.json()
@@ -78,3 +79,6 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({ success: true, id: booking.id })
 }
+
+export const POST = withCors(handlePOST)
+export const OPTIONS = handleCorsPreflight
