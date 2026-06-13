@@ -5,6 +5,13 @@ import { useRouter } from 'next/navigation'
 import { gsap } from 'gsap'
 import type { MapProject, PanelData, Landmark, SelectedPlot } from './MaplibreMap'
 
+const DIMENSION_SIDES: { key: 'north_ft' | 'east_ft' | 'south_ft' | 'west_ft'; label: string }[] = [
+  { key: 'north_ft', label: 'N' },
+  { key: 'east_ft', label: 'E' },
+  { key: 'south_ft', label: 'S' },
+  { key: 'west_ft', label: 'W' },
+]
+
 interface Props {
   project: MapProject | null
   data: PanelData | null
@@ -188,6 +195,27 @@ export default function BottomSheet({
                 {selectedPlot.totalPrice ? formatPrice(selectedPlot.totalPrice) : '—'}
               </div>
             </div>
+            {selectedPlot.facing && (
+              <div style={{ background: 'var(--n-50)', borderRadius: 8, padding: 13, gridColumn: '1 / -1' }}>
+                <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--n-500)', fontFamily: 'var(--font-body)' }}>Facing</div>
+                <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--t-h3)', lineHeight: 1, marginTop: 4, color: 'var(--ink)' }}>
+                  {selectedPlot.facing}
+                </div>
+              </div>
+            )}
+            {selectedPlot.siteDimension && DIMENSION_SIDES.some((s) => selectedPlot.siteDimension?.[s.key] != null) && (
+              <div style={{ gridColumn: '1 / -1' }}>
+                <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--n-500)', fontFamily: 'var(--font-body)', marginBottom: 6 }}>Site dimension (ft)</div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
+                  {DIMENSION_SIDES.filter((s) => selectedPlot.siteDimension?.[s.key] != null).map((s) => (
+                    <div key={s.key} style={{ background: 'var(--n-50)', borderRadius: 8, padding: '8px 4px', textAlign: 'center' }}>
+                      <div style={{ fontSize: 10, color: 'var(--n-500)', fontFamily: 'var(--font-body)' }}>{s.label}</div>
+                      <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14, color: 'var(--ink)' }}>{selectedPlot.siteDimension![s.key]}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* CTA */}

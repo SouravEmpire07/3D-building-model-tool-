@@ -4,6 +4,7 @@ import { useState } from 'react'
 import dynamic from 'next/dynamic'
 import { createBrowserClient } from '@/lib/supabase/client'
 import type { Tables } from '@/types/database'
+import { LANDMARK_ICON_SLUGS, LandmarkIcon, landmarkIconLabel } from '@/lib/landmark-icons'
 
 const LandmarkMapPicker = dynamic(() => import('./LandmarkMapPicker'), { ssr: false })
 
@@ -26,6 +27,7 @@ export default function LandmarkManager({
   const [name, setName] = useState('')
   const [lat, setLat] = useState('')
   const [lng, setLng] = useState('')
+  const [icon, setIcon] = useState('poi')
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
@@ -46,7 +48,7 @@ export default function LandmarkManager({
     const supabase = createBrowserClient()
     const { data, error: insertError } = await supabase
       .from('landmarks')
-      .insert({ project_id: projectId, name: name.trim(), latitude: latNum, longitude: lngNum })
+      .insert({ project_id: projectId, name: name.trim(), latitude: latNum, longitude: lngNum, icon })
       .select()
       .single()
 
@@ -61,6 +63,14 @@ export default function LandmarkManager({
     setName('')
     setLat('')
     setLng('')
+    setIcon('poi')
+  }
+
+  async function handleIconChange(id: string, newIcon: string) {
+    setLandmarks((prev) => prev.map((l) => (l.id === id ? { ...l, icon: newIcon } : l)))
+    const supabase = createBrowserClient()
+    const { error: updateError } = await supabase.from('landmarks').update({ icon: newIcon }).eq('id', id)
+    if (updateError) setError(updateError.message)
   }
 
   async function handleDelete(id: string) {
@@ -100,6 +110,7 @@ export default function LandmarkManager({
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-gray-200 bg-gray-50">
+                <th className="text-left px-4 py-2.5 font-medium text-gray-500">Icon</th>
                 <th className="text-left px-4 py-2.5 font-medium text-gray-500">Name</th>
                 <th className="text-left px-4 py-2.5 font-medium text-gray-500">Latitude</th>
                 <th className="text-left px-4 py-2.5 font-medium text-gray-500">Longitude</th>
@@ -109,6 +120,9 @@ export default function LandmarkManager({
             <tbody className="divide-y divide-gray-100">
               {landmarks.map((lm) => (
                 <tr key={lm.id} className="hover:bg-gray-50 transition-colors">
+                  <td className="px-4 py-2.5">
+                    <RowIconPicker value={lm.icon} onChange={(v) => handleIconChange(lm.id, v)} />
+                  </td>
                   <td className="px-4 py-2.5 text-gray-900">{lm.name}</td>
                   <td className="px-4 py-2.5 text-gray-500 font-mono text-xs">{lm.latitude}</td>
                   <td className="px-4 py-2.5 text-gray-500 font-mono text-xs">{lm.longitude}</td>
@@ -131,6 +145,10 @@ export default function LandmarkManager({
       {/* Add form */}
       <div className="bg-gray-50 rounded-lg border border-gray-200 p-4">
         <p className="text-sm font-medium text-gray-700 mb-3">Add Landmark</p>
+        <div className="mb-3">
+          <p className="text-xs text-gray-500 mb-1.5">Icon — <span className="font-medium text-gray-700">{landmarkIconLabel(icon)}</span></p>
+          <IconGrid value={icon} onChange={setIcon} />
+        </div>
         <div className="grid grid-cols-3 gap-3 mb-3">
           <input
             type="text"
@@ -165,6 +183,53 @@ export default function LandmarkManager({
         </div>
         {error && <p className="text-xs text-red-600">{error}</p>}
       </div>
+    </div>
+  )
+}
+
+function IconGrid({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {LANDMARK_ICON_SLUGS.map((slug) => {
+        const active = value === slug
+        return (
+          <button
+            key={slug}
+            type="button"
+            title={landmarkIconLabel(slug)}
+            onClick={() => onChange(slug)}
+            className={`flex items-center justify-center w-9 h-9 rounded-md border transition-colors ${
+              active ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-300 bg-white text-gray-500 hover:border-gray-400 hover:text-gray-800'
+            }`}
+          >
+            <LandmarkIcon slug={slug} size={18} />
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function RowIconPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        title={`${landmarkIconLabel(value)} — click to change`}
+        className="flex items-center justify-center w-9 h-9 rounded-md border border-gray-200 bg-white text-gray-700 hover:border-gray-400"
+      >
+        <LandmarkIcon slug={value} size={18} />
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
+          <div className="absolute z-20 mt-1 p-2 bg-white border border-gray-200 rounded-lg shadow-lg w-[200px]">
+            <IconGrid value={value} onChange={(v) => { onChange(v); setOpen(false) }} />
+          </div>
+        </>
+      )}
     </div>
   )
 }

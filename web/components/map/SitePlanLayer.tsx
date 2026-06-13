@@ -4,18 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import type maplibregl from 'maplibre-gl'
 import { createBrowserClient } from '@/lib/supabase/client'
 import { pixelToLatLng } from '@/lib/geo-coords'
-
-const STATUS_COLOR: Record<string, string> = {
-  available: '#22c55e',
-  booked:    '#ef4444',
-  blocked:   '#9ca3af',
-}
-
-const STATUS_LABEL: Record<string, string> = {
-  available: 'Available',
-  booked:    'Booked',
-  blocked:   'Blocked',
-}
+import FilterBar, { STATUS_COLOR, sortFacings, type StatusCounts } from '@/components/site-plan/FilterBar'
+import type { SiteDimension } from '@/components/site-plan/types'
 
 // Normalise a plot's dimensions to an orientation-agnostic label so that
 // 30×40 and 40×30 collapse into the same filter group ("30x40").
@@ -34,6 +24,8 @@ export type PlotClickPayload = {
   totalPrice: number | null
   widthFt: number | null
   depthFt: number | null
+  facing: string | null
+  siteDimension: SiteDimension | null
 }
 
 interface Props {
@@ -43,10 +35,10 @@ interface Props {
 }
 
 export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
-  const [phases, setPhases] = useState<string[]>([])
   const [dimensions, setDimensions] = useState<string[]>([])
-  const [activePhase, setActivePhase] = useState('all')
+  const [facings, setFacings] = useState<string[]>([])
   const [activeDimension, setActiveDimension] = useState('all')
+  const [activeFacing, setActiveFacing] = useState('all')
   const [activeStatus, setActiveStatus] = useState('all')
   const [ready, setReady] = useState(false)
   const allFeaturesRef = useRef<GeoJSON.Feature[]>([])
@@ -70,7 +62,7 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
           .single(),
         supabase
           .from('plots')
-          .select('id, plot_identifier, status, phase_name, polygon_coordinates, area_sqft, total_price, width_ft, depth_ft')
+          .select('id, plot_identifier, status, phase_name, polygon_coordinates, area_sqft, total_price, width_ft, depth_ft, facing, site_dimension')
           .eq('project_id', projectId)
           .not('polygon_coordinates', 'is', null),
         supabase
@@ -147,18 +139,19 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
 
       // ── Build GeoJSON features ─────────────────────────────────────
       const features: GeoJSON.Feature[] = []
-      const phaseSet = new Set<string>()
       const dimensionSet = new Set<string>()
+      const facingSet = new Set<string>()
 
       for (const plot of plots ?? []) {
         const coords = plot.polygon_coordinates as number[][] | null
         if (!Array.isArray(coords) || coords.length < 3) continue
-        if (plot.phase_name) phaseSet.add(plot.phase_name)
 
         const widthFt = (plot as { width_ft?: number | null }).width_ft ?? null
         const depthFt = (plot as { depth_ft?: number | null }).depth_ft ?? null
         const dimension = dimensionKey(widthFt, depthFt)
         if (dimension) dimensionSet.add(dimension)
+        const facing = (plot as { facing?: string | null }).facing ?? null
+        if (facing) facingSet.add(facing)
 
         const ring: [number, number][] = coords.map(([px, py]) =>
           pixelToLatLng(px, py, imgW, imgH, geoBounds)
@@ -181,6 +174,8 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
             width_ft: widthFt,
             depth_ft: depthFt,
             dimension,
+            facing,
+            site_dimension: JSON.stringify((plot as { site_dimension?: SiteDimension | null }).site_dimension ?? null),
           },
           geometry: { type: 'Polygon', coordinates: [ring] },
         })
@@ -258,6 +253,11 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
       const onClick = (e: maplibregl.MapMouseEvent & { features?: maplibregl.MapGeoJSONFeature[] }) => {
         const f = e.features?.[0]
         if (f?.properties?.id) {
+          let siteDimension: SiteDimension | null = null
+          try {
+            const raw = f.properties.site_dimension as string | undefined
+            siteDimension = raw ? (JSON.parse(raw) as SiteDimension | null) : null
+          } catch { siteDimension = null }
           onPlotClickRef.current?.({
             id: f.properties.id as string,
             identifier: f.properties.plot_identifier as string,
@@ -267,6 +267,8 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
             totalPrice: f.properties.total_price as number | null,
             widthFt: f.properties.width_ft as number | null,
             depthFt: f.properties.depth_ft as number | null,
+            facing: (f.properties.facing as string | null) ?? null,
+            siteDimension,
           })
         }
       }
@@ -291,7 +293,6 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
         map.getCanvas().style.cursor = ''
       }
 
-      setPhases(Array.from(phaseSet).sort())
       // Sort dimension groups by smaller side, then larger side (numeric)
       setDimensions(
         Array.from(dimensionSet).sort((a, b) => {
@@ -300,6 +301,7 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
           return a1 - b1 || a2 - b2
         })
       )
+      setFacings(sortFacings(Array.from(facingSet)))
       setReady(true)
     }
 
@@ -319,207 +321,35 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
     if (!src) return
     const filtered = allFeaturesRef.current.filter((f) => {
       const p = f.properties ?? {}
-      if (activePhase !== 'all' && p.phase_name !== activePhase) return false
+      if (activeFacing !== 'all' && p.facing !== activeFacing) return false
       if (activeDimension !== 'all' && p.dimension !== activeDimension) return false
       if (activeStatus !== 'all' && p.status !== activeStatus) return false
       return true
     })
     src.setData({ type: 'FeatureCollection', features: filtered })
-  }, [activePhase, activeDimension, activeStatus, ready, map])
+  }, [activeFacing, activeDimension, activeStatus, ready, map])
 
-  // Only render toolbar when there is at least one dimension worth filtering by
-  // (or multiple phases). Status is always offered alongside.
-  if (!ready || (phases.length < 2 && dimensions.length < 2)) return null
+  if (!ready) return null
 
-  const labelStyle: React.CSSProperties = {
-    fontFamily: 'var(--font-body)', fontSize: 11, fontWeight: 500,
-    letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--n-400)',
-    flexShrink: 0,
+  const counts: StatusCounts = { available: 0, booked: 0, blocked: 0, total: 0 }
+  for (const f of allFeaturesRef.current) {
+    const s = (f.properties?.status as 'available' | 'booked' | 'blocked') ?? 'blocked'
+    if (s === 'available' || s === 'booked' || s === 'blocked') counts[s]++
+    counts.total++
   }
-
-  const dimensionOptions: DropdownOption[] = [
-    { value: 'all', label: 'All sizes' },
-    ...dimensions.map((d) => ({ value: d, label: `${d.replace('x', '×')} ft` })),
-  ]
-  const statusOptions: DropdownOption[] = [
-    { value: 'all', label: 'All' },
-    ...(['available', 'booked', 'blocked'] as const).map((s) => ({
-      value: s, label: STATUS_LABEL[s], color: STATUS_COLOR[s],
-    })),
-  ]
+  if (counts.total === 0) return null
 
   return (
-    <div
-      style={{
-        position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10,
-        pointerEvents: 'auto',
-        display: 'flex', alignItems: 'center', gap: 10,
-        padding: '8px 16px',
-        background: 'rgba(246,243,237,0.94)',
-        backdropFilter: 'blur(8px)',
-        borderBottom: '1px solid var(--n-100)',
-        flexWrap: 'wrap', rowGap: 8,
-      }}
-    >
-      {phases.length >= 2 && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-          <span style={labelStyle}>Phase</span>
-          {['all', ...phases].map((phase) => {
-            const active = activePhase === phase
-            return (
-              <button
-                key={phase}
-                onClick={() => setActivePhase(phase)}
-                style={{
-                  fontFamily: 'var(--font-body)', fontSize: 12, fontWeight: active ? 500 : 400,
-                  letterSpacing: '0.05em', textTransform: 'capitalize',
-                  padding: '4px 12px', border: 'none', borderRadius: 99,
-                  background: active ? 'var(--ink)' : 'transparent',
-                  color: active ? 'var(--paper)' : 'var(--n-500)',
-                  cursor: 'pointer', transition: 'background .15s, color .15s',
-                  flexShrink: 0,
-                }}
-              >
-                {phase === 'all' ? 'All' : phase}
-              </button>
-            )
-          })}
-        </div>
-      )}
-
-      {dimensions.length >= 2 && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-          <span style={labelStyle}>Dimension</span>
-          <FilterDropdown
-            label="Filter by site dimension"
-            options={dimensionOptions}
-            value={activeDimension}
-            onChange={setActiveDimension}
-          />
-        </div>
-      )}
-
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-        <span style={labelStyle}>Status</span>
-        <FilterDropdown
-          label="Filter by status"
-          options={statusOptions}
-          value={activeStatus}
-          onChange={setActiveStatus}
-        />
-      </div>
-    </div>
-  )
-}
-
-type DropdownOption = { value: string; label: string; color?: string }
-
-// Custom select styled to the site's pill/popover aesthetic — native <select>
-// option lists can't be themed, so we roll our own lightweight dropdown.
-function FilterDropdown({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string
-  options: DropdownOption[]
-  value: string
-  onChange: (v: string) => void
-}) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  const selected = options.find((o) => o.value === value) ?? options[0]
-
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
-
-  return (
-    <div ref={ref} style={{ position: 'relative', flexShrink: 0 }}>
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label={label}
-        style={{
-          display: 'flex', alignItems: 'center', gap: 7,
-          fontFamily: 'var(--font-body)', fontSize: 12, fontWeight: 500,
-          padding: '5px 10px', borderRadius: 99, cursor: 'pointer',
-          border: `1px solid ${open ? 'var(--forest-green)' : 'var(--n-200)'}`,
-          background: 'var(--surface)', color: 'var(--ink)',
-          transition: 'border-color .15s',
-        }}
-      >
-        {selected.color && (
-          <span style={{ width: 8, height: 8, borderRadius: '50%', background: selected.color, flexShrink: 0 }} />
-        )}
-        {selected.label}
-        <svg
-          width="11" height="11" viewBox="0 0 24 24" fill="none"
-          stroke="var(--n-400)" strokeWidth={3}
-          style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }}
-        >
-          <path strokeLinecap="round" strokeLinejoin="round" d="M6 9l6 6 6-6" />
-        </svg>
-      </button>
-
-      {open && (
-        <div
-          role="listbox"
-          style={{
-            position: 'absolute', top: 'calc(100% + 6px)', left: 0, zIndex: 20,
-            minWidth: '100%', whiteSpace: 'nowrap',
-            background: 'var(--surface)', border: '1px solid var(--n-100)',
-            borderRadius: 8, boxShadow: 'var(--shadow-lg)', padding: 4,
-          }}
-        >
-          {options.map((o) => {
-            const active = o.value === value
-            return (
-              <button
-                key={o.value}
-                type="button"
-                role="option"
-                aria-selected={active}
-                onClick={() => { onChange(o.value); setOpen(false) }}
-                onMouseEnter={(e) => { if (!active) (e.currentTarget as HTMLElement).style.background = 'var(--n-50)' }}
-                onMouseLeave={(e) => { if (!active) (e.currentTarget as HTMLElement).style.background = 'transparent' }}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: 8, width: '100%',
-                  textAlign: 'left', fontFamily: 'var(--font-body)', fontSize: 12,
-                  fontWeight: active ? 500 : 400,
-                  padding: '7px 10px', borderRadius: 6, border: 'none', cursor: 'pointer',
-                  background: active ? 'color-mix(in srgb, var(--forest-green) 12%, #fff)' : 'transparent',
-                  color: active ? 'var(--forest-deep)' : 'var(--n-600)',
-                  transition: 'background .12s',
-                }}
-              >
-                {o.color && (
-                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: o.color, flexShrink: 0 }} />
-                )}
-                <span style={{ flex: 1 }}>{o.label}</span>
-                {active && (
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                  </svg>
-                )}
-              </button>
-            )
-          })}
-        </div>
-      )}
-    </div>
+    <FilterBar
+      sizes={dimensions}
+      facings={facings}
+      activeStatus={activeStatus}
+      activeSize={activeDimension}
+      activeFacing={activeFacing}
+      onStatusChange={setActiveStatus}
+      onSizeChange={setActiveDimension}
+      onFacingChange={setActiveFacing}
+      counts={counts}
+    />
   )
 }

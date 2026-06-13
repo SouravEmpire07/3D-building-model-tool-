@@ -68,6 +68,11 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', projectSl
 
   const tilePhotos = photos && photos.length > 0 ? photos : PLACEHOLDER_PHOTOS
 
+  // router.push() doesn't prefetch — warm the site-plan route for the CTA.
+  useEffect(() => {
+    if (projectSlug) router.prefetch(`/project/${projectSlug}/plan`)
+  }, [projectSlug, router])
+
   useEffect(() => {
     const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v))
     const lerp = (a: number, b: number, t: number) => a + (b - a) * t
@@ -414,7 +419,7 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', projectSl
               }}
             >
               <button
-                onClick={() => router.push(projectSlug ? `/map?project=${projectSlug}` : '/map')}
+                onClick={() => router.push(projectSlug ? `/project/${projectSlug}/plan` : '/map')}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -447,7 +452,7 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', projectSl
                   el.style.boxShadow = 'var(--shadow-md)'
                 }}
               >
-                XPLORE THE MAP
+                XPLORE THE SITE
               </button>
             </div>
           </div>

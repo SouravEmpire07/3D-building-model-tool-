@@ -3,9 +3,11 @@
 import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { createBrowserClient } from '@/lib/supabase/client'
+import { createLandmarkPinElement } from '@/lib/landmark-icons'
 import { createProjectPinElement } from './ProjectPin'
 import SidePanel from './SidePanel'
 import BottomSheet from './BottomSheet'
@@ -30,6 +32,7 @@ export type Landmark = {
   name: string
   latitude: number
   longitude: number
+  icon: string
 }
 
 export type PanelData = {
@@ -59,7 +62,9 @@ const PANEL_W = 312
 export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-ink.png', logoWhite = '/logo-white.png', xsquaredLogo = null }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const markersRef = useRef<Array<{ marker: maplibregl.Marker; el: HTMLElement }>>([])
+  const landmarkMarkersRef = useRef<maplibregl.Marker[]>([])
   const mapRef = useRef<maplibregl.Map | null>(null)
+  const router = useRouter()
   const [mapInstance, setMapInstance] = useState<maplibregl.Map | null>(null)
 
   const [selectedProject, setSelectedProject] = useState<MapProject | null>(null)
@@ -186,6 +191,35 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
     else mapInstance.once('styledata', apply)
   }, [mapInstance, baseView])
 
+  // Keep latest activeLandmark accessible inside marker click handlers
+  const activeLandmarkRef = useRef<Landmark | null>(null)
+  activeLandmarkRef.current = activeLandmark
+
+  // Render aesthetic landmark pins (with admin-chosen icons) for the selected
+  // project. Rebuilt whenever the panel's landmark list changes; cleared on close.
+  useEffect(() => {
+    if (!mapInstance) return
+    landmarkMarkersRef.current.forEach((m) => m.remove())
+    landmarkMarkersRef.current = []
+    const lms = panelData?.landmarks ?? []
+    for (const lm of lms) {
+      const el = createLandmarkPinElement(lm.icon, lm.name)
+      el.addEventListener('click', (e) => {
+        e.stopPropagation()
+        handleLandmarkSelect(activeLandmarkRef.current?.id === lm.id ? null : lm)
+      })
+      const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' })
+        .setLngLat([lm.longitude, lm.latitude])
+        .addTo(mapInstance)
+      landmarkMarkersRef.current.push(marker)
+    }
+    return () => {
+      landmarkMarkersRef.current.forEach((m) => m.remove())
+      landmarkMarkersRef.current = []
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapInstance, panelData])
+
   async function handlePinClick(project: MapProject, clickedEl: HTMLElement) {
     markersRef.current.forEach(({ el }) => el.classList.remove('active'))
     clickedEl.classList.add('active')
@@ -196,13 +230,14 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
     setActiveLandmark(null)
     setSelectedPlot(null)
 
-    // Re-center the pin in the visible area left of the side panel
+    // Re-center the pin and zoom to an aesthetic, site-plan-focused level
+    // (close enough that the plot overlay reveals, not fully zoomed out).
     if (mapRef.current && project.latitude != null && project.longitude != null) {
       mapRef.current.easeTo({
         center: [project.longitude, project.latitude],
-        zoom: Math.max(mapRef.current.getZoom(), 13),
+        zoom: 15.3,
         padding: { right: PANEL_W, top: 0, bottom: 0, left: 0 },
-        duration: 500,
+        duration: 750,
       })
     }
 
@@ -215,7 +250,7 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
         .eq('project_id', project.id),
       supabase
         .from('landmarks')
-        .select('id, name, latitude, longitude')
+        .select('id, name, latitude, longitude, icon')
         .eq('project_id', project.id),
     ])
 
@@ -242,13 +277,7 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
   }
 
   function handleViewSitePlan() {
-    if (!mapRef.current || !selectedProject?.latitude || !selectedProject?.longitude) return
-    mapRef.current.flyTo({
-      center: [selectedProject.longitude, selectedProject.latitude],
-      zoom: 16.5,
-      duration: 1400,
-      padding: { right: PANEL_W, top: 0, bottom: 0, left: 0 },
-    })
+    if (selectedProject) router.push(`/project/${selectedProject.slug}/plan`)
   }
 
   function handleClose() {
@@ -262,6 +291,29 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
 
   function handleLandmarkSelect(landmark: Landmark | null) {
     setActiveLandmark(landmark)
+    const map = mapRef.current
+    if (!map || !selectedProject?.latitude || !selectedProject?.longitude) return
+
+    if (landmark) {
+      // Zoom out just enough to frame both the project and the landmark so the
+      // driving route between them is fully visible (leaving room for the panel).
+      const bounds = new maplibregl.LngLatBounds()
+      bounds.extend([selectedProject.longitude, selectedProject.latitude])
+      bounds.extend([landmark.longitude, landmark.latitude])
+      map.fitBounds(bounds, {
+        padding: { top: 90, bottom: 90, left: 90, right: PANEL_W + 50 },
+        maxZoom: 15,
+        duration: 800,
+      })
+    } else {
+      // Cleared — return to the focused project view
+      map.easeTo({
+        center: [selectedProject.longitude, selectedProject.latitude],
+        zoom: 15.3,
+        padding: { right: PANEL_W, top: 0, bottom: 0, left: 0 },
+        duration: 650,
+      })
+    }
   }
 
   const routeFrom =

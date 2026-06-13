@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { createServerClient } from '@/lib/supabase/server'
 import ProjectForm from '@/components/admin/ProjectForm'
 import LandmarkManager from '@/components/admin/LandmarkManager'
+import ProjectDocumentsManager from '@/components/admin/ProjectDocumentsManager'
 
 
 interface PageProps {
@@ -16,10 +17,11 @@ export default async function ProjectDetailPage({ params, searchParams }: PagePr
 
   const supabase = await createServerClient()
 
-  const [{ data: project }, { count }, { data: landmarks }] = await Promise.all([
+  const [{ data: project }, { count }, { data: landmarks }, { data: documents }] = await Promise.all([
     supabase.from('projects').select('*').eq('id', id).single(),
     supabase.from('plots').select('*', { count: 'exact', head: true }).eq('project_id', id).not('polygon_coordinates', 'is', null),
     supabase.from('landmarks').select('*').eq('project_id', id).order('created_at'),
+    supabase.from('project_documents').select('*').eq('project_id', id).order('display_order'),
   ])
 
   if (!project) notFound()
@@ -27,6 +29,7 @@ export default async function ProjectDetailPage({ params, searchParams }: PagePr
   const tabs = [
     { key: 'details', label: 'Project Details' },
     { key: 'landmarks', label: 'Landmarks' },
+    { key: 'documents', label: 'Documents & Media' },
   ]
 
   return (
@@ -119,6 +122,15 @@ export default async function ProjectDetailPage({ params, searchParams }: PagePr
             projectLongitude={project.longitude ? Number(project.longitude) : null}
             initialLandmarks={landmarks ?? []}
           />
+        </div>
+      )}
+
+      {tab === 'documents' && (
+        <div className="max-w-2xl">
+          <p className="text-sm text-gray-500 mb-6">
+            Project-level documents and media shown on the public Documents &amp; Media page (linked from the site plan). Grouped into Legal &amp; Approvals, Plot &amp; Layout, Brochures &amp; Pricing, and Walkthroughs &amp; Media.
+          </p>
+          <ProjectDocumentsManager projectId={id} initialDocuments={documents ?? []} />
         </div>
       )}
     </div>

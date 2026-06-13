@@ -1,10 +1,17 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { gsap } from 'gsap'
 import Image from 'next/image'
 import type { MapProject, PanelData, Landmark, SelectedPlot } from './MaplibreMap'
+
+const DIMENSION_SIDES: { key: 'north_ft' | 'east_ft' | 'south_ft' | 'west_ft'; label: string }[] = [
+  { key: 'north_ft', label: 'N' },
+  { key: 'east_ft', label: 'E' },
+  { key: 'south_ft', label: 'S' },
+  { key: 'west_ft', label: 'W' },
+]
 
 interface Props {
   project: MapProject | null
@@ -71,6 +78,7 @@ export default function SidePanel({
   const panelRef = useRef<HTMLDivElement>(null)
   const plotCardRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
+  const [collapsed, setCollapsed] = useState(false)
 
   useEffect(() => {
     if (!panelRef.current) return
@@ -106,7 +114,7 @@ export default function SidePanel({
           right: 0,
           top: 0,
           bottom: 0,
-          width: 312,
+          width: collapsed ? 54 : 312,
           maxWidth: '92vw',
           background: 'var(--surface)',
           boxShadow: 'var(--shadow-lg)',
@@ -116,8 +124,47 @@ export default function SidePanel({
           zIndex: 30,
           transform: 'translateX(100%)',
           pointerEvents: 'auto',
+          transition: 'width .32s cubic-bezier(0.16,1,0.3,1)',
         }}
       >
+        {/* Collapse / expand handle */}
+        <button
+          onClick={() => setCollapsed((c) => !c)}
+          aria-label={collapsed ? 'Expand panel' : 'Minimise panel'}
+          title={collapsed ? 'Expand' : 'Minimise'}
+          style={{
+            position: 'absolute', top: 12, left: 10, zIndex: 5,
+            width: 30, height: 30, borderRadius: '50%', border: '1px solid var(--n-200)',
+            background: 'color-mix(in srgb, var(--paper) 92%, transparent)', cursor: 'pointer',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--ink)',
+          }}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" style={{ transform: collapsed ? 'rotate(180deg)' : 'none' }}>
+            <path d="M9 6l6 6-6 6" />
+          </svg>
+        </button>
+
+        {/* Collapsed rail */}
+        {collapsed && (
+          <div
+            onClick={() => setCollapsed(false)}
+            style={{
+              position: 'absolute', inset: 0, zIndex: 4, cursor: 'pointer',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              background: 'var(--surface)',
+            }}
+          >
+            <span style={{
+              writingMode: 'vertical-rl', transform: 'rotate(180deg)',
+              fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14,
+              textTransform: 'uppercase', letterSpacing: '0.12em', color: 'var(--ink)',
+              whiteSpace: 'nowrap',
+            }}>
+              {project.name}
+            </span>
+          </div>
+        )}
+
         {/* Hero image */}
         <div style={{ position: 'relative', aspectRatio: '1.618', flexShrink: 0, background: 'var(--n-100)' }}>
           {project.thumbnail_url ? (
@@ -209,6 +256,31 @@ export default function SidePanel({
                   <div style={{ fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--n-500)', fontFamily: 'var(--font-body)' }}>Dimensions</div>
                   <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--t-h3)', lineHeight: 1, marginTop: 5, color: 'var(--ink)' }}>
                     {selectedPlot.widthFt}×{selectedPlot.depthFt} <small style={{ fontSize: 10, fontWeight: 500, color: 'var(--n-500)' }}>ft</small>
+                  </div>
+                </div>
+              )}
+
+              {/* Facing */}
+              {selectedPlot.facing && (
+                <div style={{ background: 'var(--n-50)', borderRadius: 6, padding: 10, marginBottom: 10 }}>
+                  <div style={{ fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--n-500)', fontFamily: 'var(--font-body)' }}>Facing</div>
+                  <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--t-h3)', lineHeight: 1, marginTop: 5, color: 'var(--ink)' }}>
+                    {selectedPlot.facing}
+                  </div>
+                </div>
+              )}
+
+              {/* Site dimension N/E/S/W */}
+              {selectedPlot.siteDimension && DIMENSION_SIDES.some((s) => selectedPlot.siteDimension?.[s.key] != null) && (
+                <div style={{ marginBottom: 10 }}>
+                  <div style={{ fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--n-500)', fontFamily: 'var(--font-body)', marginBottom: 6 }}>Site dimension (ft)</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
+                    {DIMENSION_SIDES.filter((s) => selectedPlot.siteDimension?.[s.key] != null).map((s) => (
+                      <div key={s.key} style={{ background: 'var(--n-50)', borderRadius: 6, padding: '6px 4px', textAlign: 'center' }}>
+                        <div style={{ fontSize: 9, color: 'var(--n-500)', fontFamily: 'var(--font-body)' }}>{s.label}</div>
+                        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 13, color: 'var(--ink)' }}>{selectedPlot.siteDimension![s.key]}</div>
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}

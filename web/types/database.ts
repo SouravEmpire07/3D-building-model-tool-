@@ -38,30 +38,6 @@ export type Database = {
         }
         Relationships: []
       }
-      company_settings: {
-        Row: {
-          company_logo_url: string | null
-          company_logo_white_url: string | null
-          id: number
-          updated_at: string | null
-          xsquared_logo_url: string | null
-        }
-        Insert: {
-          company_logo_url?: string | null
-          company_logo_white_url?: string | null
-          id?: number
-          updated_at?: string | null
-          xsquared_logo_url?: string | null
-        }
-        Update: {
-          company_logo_url?: string | null
-          company_logo_white_url?: string | null
-          id?: number
-          updated_at?: string | null
-          xsquared_logo_url?: string | null
-        }
-        Relationships: []
-      }
       callback_leads: {
         Row: {
           created_at: string | null
@@ -92,9 +68,34 @@ export type Database = {
         }
         Relationships: []
       }
+      company_settings: {
+        Row: {
+          company_logo_url: string | null
+          company_logo_white_url: string | null
+          id: number
+          updated_at: string | null
+          xsquared_logo_url: string | null
+        }
+        Insert: {
+          company_logo_url?: string | null
+          company_logo_white_url?: string | null
+          id?: number
+          updated_at?: string | null
+          xsquared_logo_url?: string | null
+        }
+        Update: {
+          company_logo_url?: string | null
+          company_logo_white_url?: string | null
+          id?: number
+          updated_at?: string | null
+          xsquared_logo_url?: string | null
+        }
+        Relationships: []
+      }
       landmarks: {
         Row: {
           created_at: string | null
+          icon: string
           id: string
           latitude: number
           longitude: number
@@ -103,6 +104,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string | null
+          icon?: string
           id?: string
           latitude: number
           longitude: number
@@ -111,6 +113,7 @@ export type Database = {
         }
         Update: {
           created_at?: string | null
+          icon?: string
           id?: string
           latitude?: number
           longitude?: number
@@ -257,8 +260,8 @@ export type Database = {
           created_at?: string | null
           display_order?: number
           id?: string
-          image_url: string
-          plot_id: string
+          image_url?: string
+          plot_id?: string
         }
         Relationships: [
           {
@@ -337,6 +340,50 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "plots_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_documents: {
+        Row: {
+          category: string
+          created_at: string
+          display_order: number
+          file_url: string
+          id: string
+          kind: string
+          meta: string | null
+          project_id: string
+          title: string
+        }
+        Insert: {
+          category: string
+          created_at?: string
+          display_order?: number
+          file_url: string
+          id?: string
+          kind: string
+          meta?: string | null
+          project_id: string
+          title: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          display_order?: number
+          file_url?: string
+          id?: string
+          kind?: string
+          meta?: string | null
+          project_id?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_documents_project_id_fkey"
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"

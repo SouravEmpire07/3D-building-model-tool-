@@ -69,3 +69,46 @@
 .project-pin-wrapper.zero .project-pin__badge {
   background: var(--n-400);
 }
+
+/* ── Landmark pins ─────────────────────────────────────────────────────────── */
+/* Wrapper never transforms — keeps MapLibre's anchor at the tip. Only the
+   inner assembly scales on hover, identical pattern to .project-pin-wrapper. */
+.landmark-pin {
+  cursor: pointer;
+  display: block;
+}
+
+/* 34×34 head needs a ~42px tall container so the rotated tip sits at the bottom */
+.landmark-pin__inner {
+  position: relative;
+  width: 34px;
+  height: 42px;
+  transition: transform 0.15s ease;
+}
+
+.landmark-pin:hover .landmark-pin__inner {
+  transform: scale(1.1);
+}
+
+/* Teardrop: BL corner (4px radius) rotated –45° becomes the downward tip */
+.landmark-pin__head {
+  width: 34px;
+  height: 34px;
+  border-radius: 50% 50% 50% 4px;
+  transform: rotate(-45deg);
+  background: #F6F3ED;
+  border: 1.5px solid var(--forest-deep, #1f3d2f);
+  box-shadow: 0 3px 10px rgba(10,9,7,.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Counter-rotate so the icon stays upright inside the teardrop */
+.landmark-pin__icon {
+  transform: rotate(45deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--forest-deep, #1f3d2f);
+}
