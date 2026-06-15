@@ -26,6 +26,7 @@ Core Stack
 - Package manager: pnpm.
 
 Hard Rules
+- **⛔ CRITICAL: Do NOT push to git or Vercel unless the user explicitly tells you to in their message.** Even if work is complete, local testing passes, or the code is ready — wait for explicit instruction to deploy.
 - Never run `git push`, trigger Vercel deployments, or create PRs unless the user explicitly asks in that message.
 - Never expose `SUPABASE_SERVICE_ROLE_KEY` in client code.
 - Never store Supabase session access tokens in localStorage or sessionStorage.
@@ -75,6 +76,19 @@ Known Gotchas
 - Landmark pin hover: never apply `transform` or `translateY` to the MapLibre marker
   wrapper element — it shifts the geo-anchor. Animate only an inner child element,
   same pattern as `.project-pin` inside `.project-pin-wrapper` in `project-pin.css`.
+- GSAP/Lenis isolation: GSAP + Lenis are loaded only on routes with animations (landing, project
+  landing). Non-animated routes (/book, /plan, /plot, /documents) are Server Components that don't
+  pay the animation bundle cost. AnimationsProvider wraps animation-heavy routes.
+- Component memoization: FilterBar, PlotPopup, Gallery are wrapped in React.memo() to prevent
+  unnecessary re-renders when parent state (zoom/pan/hover) updates. Prop identity matters.
+- Mobile viewport heights: Use `100dvh` (dynamic viewport height) instead of `100vh` for layouts that must 
+  respect iOS address/navigation bars. `100vh` locks and can hide content on iOS. Check NavaLandingClient, 
+  BrochureSection, map/page, book/page for examples.
+- Mobile-first responsive strategy: Use inline `isMobile = window.innerWidth < 768` checks in components
+  that need conditional rendering. Hide heavy content (xsquaredLogo, navigation text) on mobile; keep
+  critical actions visible (buttons, links). FilterBar and SitePlanViewer have examples.
+- Mobile grid layouts: Specs grids should be 1 column on mobile (`grid-cols-1 sm:grid-cols-2...`), not 2+,
+  to ensure readability. Examples: plot detail specs, site dimension grids.
 
 Current Public Routes
 - `/` landing.
