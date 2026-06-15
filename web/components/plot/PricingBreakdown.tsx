@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { gsap } from 'gsap'
 
-type ChargeType = 'percentage' | 'flat'
+type ChargeType = 'percentage' | 'flat' | 'per_sqft'
 
 interface Charge {
   id: string
@@ -26,9 +26,12 @@ function formatPrice(amount: number): string {
   return `₹${amount.toLocaleString('en-IN')}`
 }
 
-function computeChargeAmount(charge: Charge, basePrice: number): number {
+function computeChargeAmount(charge: Charge, basePrice: number, areaSqft: number | null): number {
   if (charge.charge_type === 'percentage') {
     return (basePrice * charge.value) / 100
+  }
+  if (charge.charge_type === 'per_sqft') {
+    return areaSqft ? charge.value * areaSqft : 0
   }
   return charge.value
 }
@@ -58,17 +61,17 @@ export default function PricingBreakdown({ costPerSqft, totalPrice, areaSqft, ch
   const sortedCharges = [...charges].sort((a, b) => a.display_order - b.display_order)
   const base = totalPrice ?? 0
   const totalCharges = sortedCharges.reduce(
-    (sum, c) => sum + computeChargeAmount(c, base),
+    (sum, c) => sum + computeChargeAmount(c, base, areaSqft),
     0
   )
   const grandTotal = base + totalCharges
 
   return (
     <section className="space-y-4">
-      <h2 className="text-lg font-semibold text-neutral-900">Pricing</h2>
+      <h2 className="text-lg sm:text-lg font-semibold text-neutral-900">Pricing</h2>
 
       {/* Base price summary */}
-      <div className="bg-neutral-50 rounded-xl p-5 space-y-3">
+      <div className="bg-neutral-50 rounded-xl p-4 sm:p-5 space-y-3">
         {costPerSqft !== null && (
           <div className="flex justify-between items-baseline">
             <span className="text-sm text-neutral-500">Rate</span>
@@ -123,13 +126,16 @@ export default function PricingBreakdown({ costPerSqft, totalPrice, areaSqft, ch
             <div ref={panelRef} className="overflow-hidden h-0 opacity-0">
               <div className="pt-3 space-y-2">
                 {sortedCharges.map((charge) => {
-                  const amount = computeChargeAmount(charge, base)
+                  const amount = computeChargeAmount(charge, base, areaSqft)
                   return (
                     <div key={charge.id} className="flex justify-between items-baseline text-sm">
                       <span className="text-neutral-500">
                         {charge.label}
                         {charge.charge_type === 'percentage' && (
                           <span className="ml-1 text-neutral-400">({charge.value}%)</span>
+                        )}
+                        {charge.charge_type === 'per_sqft' && (
+                          <span className="ml-1 text-neutral-400">(₹{charge.value}/sqft × {areaSqft?.toLocaleString('en-IN')})</span>
                         )}
                       </span>
                       <span className="text-neutral-700">{formatPrice(amount)}</span>

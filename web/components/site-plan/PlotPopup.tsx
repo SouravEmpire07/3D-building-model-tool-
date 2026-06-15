@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, memo, useRef } from 'react'
 import Link from 'next/link'
 import { createBrowserClient } from '@/lib/supabase/client'
 import Gallery from '@/components/plot/Gallery'
@@ -29,7 +29,9 @@ const DIMENSION_SIDES: { key: keyof SiteDimension; label: string }[] = [
   { key: 'west_ft', label: 'West' },
 ]
 
-export default function PlotPopup({ plot, projectName, projectSlug, onClose, onBook }: Props) {
+function PlotPopup({ plot, projectName, projectSlug, onClose, onBook }: Props) {
+  const cardRef = useRef<HTMLDivElement>(null)
+  const [cardTop, setCardTop] = useState('50%')
   const [images, setImages] = useState<PlotImage[]>([])
   const [documents, setDocuments] = useState<PlotDoc[]>([])
   const [charges, setCharges] = useState<PlotCharge[]>([])
@@ -59,6 +61,37 @@ export default function PlotPopup({ plot, projectName, projectSlug, onClose, onB
     return () => document.removeEventListener('keydown', onKey)
   }, [onClose])
 
+  useEffect(() => {
+    const adjustPosition = () => {
+      if (!cardRef.current) return
+      const rect = cardRef.current.getBoundingClientRect()
+      const parentRect = cardRef.current.parentElement?.getBoundingClientRect()
+      if (!parentRect) return
+
+      const padding = 16
+      let top = '50%'
+
+      if (rect.height > 0) {
+        const cardTop = rect.top - parentRect.top
+        const cardBottom = cardTop + rect.height
+
+        if (cardBottom + padding > parentRect.height) {
+          const newTop = Math.max(padding, parentRect.height - rect.height - padding)
+          top = `${newTop}px`
+        }
+      }
+
+      setCardTop(top)
+    }
+
+    const timer = setTimeout(adjustPosition, 0)
+    window.addEventListener('resize', adjustPosition)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('resize', adjustPosition)
+    }
+  }, [images, documents, charges, loading])
+
   const dimension = plot.site_dimension ?? null
   const dimensionSides = DIMENSION_SIDES.filter((s) => dimension?.[s.key] != null)
   const statusColor = STATUS_COLOR[plot.status] ?? '#9ca3af'
@@ -77,12 +110,13 @@ export default function PlotPopup({ plot, projectName, projectSlug, onClose, onB
       />
       {/* Card */}
       <div
+        ref={cardRef}
         role="dialog"
         aria-modal="true"
         onPointerDown={(e) => e.stopPropagation()}
         style={{
           position: 'absolute', zIndex: 51,
-          top: '50%', left: '50%', transform: 'translate(-50%, -50%)',
+          top: cardTop, left: '50%', transform: cardTop === '50%' ? 'translate(-50%, -50%)' : 'translate(-50%, 0)',
           width: 'min(460px, 94vw)', maxHeight: '90vh', overflowY: 'auto',
           background: 'var(--surface)', borderRadius: 14, boxShadow: 'var(--shadow-lg)',
           animation: 'pp-rise .26s cubic-bezier(0.16,1,0.3,1) both',
@@ -105,7 +139,7 @@ export default function PlotPopup({ plot, projectName, projectSlug, onClose, onB
             {projectName}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4 }}>
-            <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 28, textTransform: 'uppercase', lineHeight: 1, color: 'var(--ink)', margin: 0 }}>
+            <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'clamp(22px, 5vw, 28px)', textTransform: 'uppercase', lineHeight: 1, color: 'var(--ink)', margin: 0 }}>
               Plot {plot.plot_identifier}
             </h2>
           </div>
@@ -208,6 +242,8 @@ export default function PlotPopup({ plot, projectName, projectSlug, onClose, onB
     </>
   )
 }
+
+export default memo(PlotPopup)
 
 function SpecCard({ label, value }: { label: string; value: string }) {
   return (

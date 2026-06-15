@@ -751,7 +751,7 @@ function BookPageInner() {
         }
 
         /* Layout */
-        .shell { min-height: 100vh; display: grid; grid-template-columns: minmax(340px, 470px) 1fr; align-items: start; }
+        .shell { min-height: 100dvh; display: grid; grid-template-columns: minmax(340px, 470px) 1fr; align-items: start; }
 
         /* Form grid helpers */
         .fgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
@@ -769,8 +769,13 @@ function BookPageInner() {
           .choicegrid { grid-template-columns: 1fr; }
           .slot-grid { grid-template-columns: repeat(4, 1fr) !important; }
         }
+        @media (max-width: 768px) {
+          .shell { min-height: 100dvh; }
+          .brandpane-sticky { padding: 24px 20px !important; padding-bottom: max(20px, env(safe-area-inset-bottom)) !important; }
+        }
         @media (max-width: 480px) {
           .slot-grid { grid-template-columns: repeat(2, 1fr) !important; }
+          .brandpane-sticky { padding: 20px 16px !important; padding-bottom: max(16px, env(safe-area-inset-bottom)) !important; }
         }
       `}</style>
 
@@ -785,7 +790,7 @@ function BookPageInner() {
             borderRight: `1px solid ${N.n100}`,
             padding: "clamp(24px, 4vh, 44px) clamp(28px, 3vw, 48px)",
             display: "flex", flexDirection: "column",
-            position: "sticky", top: 0, height: "100vh",
+            position: "sticky", top: 0, height: "100dvh",
             overflow: "hidden",
           }}
         >

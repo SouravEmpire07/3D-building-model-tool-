@@ -26,6 +26,7 @@ type DragState =
 
 const SOFT_BG = '#F0ECE3'
 const VIEW_PADDING = 42
+const VIEW_PADDING_MOBILE = 20
 const MIN_IMAGE_SIZE = 1
 const MAX_ZOOM_MULTIPLIER = 6
 
@@ -39,6 +40,7 @@ export default function SitePlanViewer({
   const dragRef = useRef<DragState | null>(null)
   const tooltipRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
+  const [isMobile, setIsMobile] = useState(false)
 
   const imageW = Math.max(project.imgW || MIN_IMAGE_SIZE, MIN_IMAGE_SIZE)
   const imageH = Math.max(project.imgH || MIN_IMAGE_SIZE, MIN_IMAGE_SIZE)
@@ -54,19 +56,30 @@ export default function SitePlanViewer({
   const [hoveredPlotId, setHoveredPlotId] = useState<string | null>(null)
   const [selectedPlot, setSelectedPlot] = useState<SitePlanPlot | null>(null)
 
+  // Detect mobile on mount
+  useEffect(() => {
+    setIsMobile(window.innerWidth < 768)
+    const handleResize = () => setIsMobile(window.innerWidth < 768)
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+  }, [])
+
   const [statusById, setStatusById] = useState<Record<string, PlotStatus>>(() => {
     const m: Record<string, PlotStatus> = {}
     for (const p of plots) m[p.id] = p.status
     return m
   })
 
+  // Use smaller padding on mobile, add bottom padding for drawer
+  const padding = isMobile ? 12 : VIEW_PADDING
+
   const fitScale = useMemo(() => {
     if (!viewport.w || !viewport.h) return 1
     return Math.min(
-      (viewport.w - VIEW_PADDING * 2) / imageW,
-      (viewport.h - VIEW_PADDING * 2) / imageH
+      (viewport.w - padding * 2) / imageW,
+      (viewport.h - padding * 2) / imageH
     )
-  }, [imageH, imageW, viewport.h, viewport.w])
+  }, [imageH, imageW, viewport.h, viewport.w, padding])
 
   const minScale = Math.max(fitScale * 0.85, 0.05)
   const defaultScale = fitScale
@@ -188,7 +201,10 @@ export default function SitePlanViewer({
       )
       .subscribe()
 
-    return () => { supabase.removeChannel(channel) }
+    return () => {
+      channel.unsubscribe()
+      supabase.removeChannel(channel)
+    }
   }, [project.id])
 
   useEffect(() => {
@@ -313,35 +329,43 @@ export default function SitePlanViewer({
     <div className="flex flex-col h-full">
       <div
         style={{
-          height: 68, flexShrink: 0, display: 'flex', alignItems: 'center',
-          justifyContent: 'space-between', padding: '0 24px',
+          height: isMobile ? 56 : 68, flexShrink: 0, display: 'flex', alignItems: 'center',
+          justifyContent: 'space-between', padding: isMobile ? '0 12px' : '0 24px',
           background: 'var(--paper)', borderBottom: '1px solid var(--n-100)', zIndex: 40,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16, minWidth: 0 }}>
-          <Link href={`/project/${project.slug}`} style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none', flexShrink: 0 }}>
-            <Image src={logoDark} alt="Logo" height={28} width={70} style={{ height: 28, width: 'auto' }} unoptimized />
-            {xsquaredLogo && (
-              <Image src={xsquaredLogo} alt="" height={20} width={70} style={{ height: 20, width: 'auto', borderLeft: '1px solid var(--n-300)', paddingLeft: 10 }} unoptimized />
+        <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 8 : 16, minWidth: 0, flex: 1 }}>
+          <Link href={`/project/${project.slug}`} style={{ display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none', flexShrink: 0 }}>
+            <Image src={logoDark} alt="Logo" height={isMobile ? 20 : 28} width={isMobile ? 50 : 70} style={{ height: isMobile ? 20 : 28, width: 'auto' }} unoptimized />
+            {xsquaredLogo && !isMobile && (
+              <Image src={xsquaredLogo} alt="" height={20} width={70} style={{ height: 20, width: 'auto', borderLeft: '1px solid var(--n-300)', paddingLeft: 8 }} unoptimized />
             )}
           </Link>
-          <div style={{ borderLeft: '1px solid var(--n-200)', paddingLeft: 16, minWidth: 0 }}>
-            <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 18, textTransform: 'uppercase', lineHeight: 1, color: 'var(--ink)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {project.name}
+          {!isMobile && (
+            <div style={{ borderLeft: '1px solid var(--n-200)', paddingLeft: 16, minWidth: 0 }}>
+              <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 16, textTransform: 'uppercase', lineHeight: 1, color: 'var(--ink)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {project.name}
+              </div>
+              <div style={{ fontFamily: 'var(--font-body)', fontSize: 11, color: 'var(--n-500)', textTransform: 'uppercase', marginTop: 2 }}>
+                Site Plan - Live availability
+              </div>
             </div>
-            <div style={{ fontFamily: 'var(--font-body)', fontSize: 11, color: 'var(--n-500)', textTransform: 'uppercase', marginTop: 2 }}>
-              Site Plan - Live availability
-            </div>
-          </div>
+          )}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button onClick={handleShare} aria-label="Share" style={iconBtnStyle}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 4 : 8 }}>
+          <button onClick={handleShare} aria-label="Share" style={{ ...iconBtnStyle, width: isMobile ? 32 : 36, height: isMobile ? 32 : 36 }}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" /></svg>
           </button>
-          <Link href={`/project/${project.slug}/documents`} style={ghostBtnStyle}>Documents</Link>
-          <Link href={`/map?project=${project.slug}`} style={ghostBtnStyle}>Map view</Link>
-          <Link href={`/book?project=${project.slug}`} style={primaryBtnStyle}>Schedule visit</Link>
+          {!isMobile && (
+            <>
+              <Link href={`/project/${project.slug}/documents`} style={ghostBtnStyle}>Documents</Link>
+              <Link href={`/map?project=${project.slug}`} style={ghostBtnStyle}>Map view</Link>
+            </>
+          )}
+          <Link href={`/book?project=${project.slug}`} style={{ ...primaryBtnStyle, padding: isMobile ? '8px 12px' : '9px 18px', fontSize: isMobile ? 12 : 13 }}>
+            {isMobile ? 'Visit' : 'Schedule visit'}
+          </Link>
         </div>
       </div>
 

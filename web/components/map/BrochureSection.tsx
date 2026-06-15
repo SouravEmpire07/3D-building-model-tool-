@@ -1,6 +1,6 @@
 ﻿'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { gsap } from 'gsap'
@@ -26,14 +26,27 @@ const parseStyleString = (css: string): Record<string, string> =>
     })
   )
 
-// Parsed once at module load instead of on every render
-const TILE_CONFIGS = [
+// Desktop tile layout with off-screen positioning for parallax effect
+const DESKTOP_TILE_CONFIGS = [
   { scale: 5,  position: 'top:-30vh;left:5vw',     size: 'height:30vh;width:35vw' },
   { scale: 6,  position: 'top:-10vh;left:-25vw',   size: 'height:45vh;width:20vw' },
   { scale: 5,  position: 'top:0;left:27.5vw',      size: 'height:25vh;width:25vw' },
   { scale: 6,  position: 'top:27.5vh;left:5vw',    size: 'height:25vh;width:20vw' },
   { scale: 8,  position: 'top:27.5vh;left:-22.5vw',size: 'height:25vh;width:30vw' },
   { scale: 9,  position: 'top:22.5vh;left:25vw',   size: 'height:15vh;width:15vw' },
+].map((cfg) => ({
+  scale: cfg.scale,
+  style: { ...parseStyleString(cfg.size), ...parseStyleString(cfg.position) },
+}))
+
+// Mobile tile layout: safe positioning within viewport, staggered vertically
+const MOBILE_TILE_CONFIGS = [
+  { scale: 2,  position: 'top:5vh;left:10%',   size: 'height:20vh;width:35vw' },
+  { scale: 2,  position: 'top:5vh;right:10%',  size: 'height:20vh;width:35vw' },
+  { scale: 2,  position: 'top:28vh;left:10%',  size: 'height:18vh;width:30vw' },
+  { scale: 2,  position: 'top:28vh;right:10%', size: 'height:18vh;width:30vw' },
+  { scale: 2,  position: 'top:50vh;left:12.5%',size: 'height:20vh;width:25vw' },
+  { scale: 2,  position: 'top:50vh;right:12.5%',size: 'height:20vh;width:25vw' },
 ].map((cfg) => ({
   scale: cfg.scale,
   style: { ...parseStyleString(cfg.size), ...parseStyleString(cfg.position) },
@@ -52,6 +65,7 @@ const HERO_PHOTO = '/images/center-image.jpg'
 
 export default function BrochureSection({ projectName = 'MANCHANBALE', projectSlug, floatingPlaneImageUrl, heroImageUrl, photos, logoDark = '/logo-ink.png', xsquaredLogo = null }: Props) {
   const router = useRouter()
+  const [isMobile, setIsMobile] = useState(false)
   const stageWrapRef = useRef<HTMLDivElement>(null)
   const tilesRef = useRef<HTMLDivElement[]>([])
   const heroPlaneRef = useRef<HTMLDivElement>(null)
@@ -67,6 +81,14 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', projectSl
   const mouseRef = useRef({ x: 0, y: 0 })
 
   const tilePhotos = photos && photos.length > 0 ? photos : PLACEHOLDER_PHOTOS
+  const TILE_CONFIGS = isMobile ? MOBILE_TILE_CONFIGS : DESKTOP_TILE_CONFIGS
+
+  useEffect(() => {
+    setIsMobile(window.innerWidth < 768)
+    const handleResize = () => setIsMobile(window.innerWidth < 768)
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+  }, [])
 
   // router.push() doesn't prefetch — warm the site-plan route for the CTA.
   useEffect(() => {
@@ -74,6 +96,44 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', projectSl
   }, [projectSlug, router])
 
   useEffect(() => {
+    if (isMobile) {
+      // Mobile: simplified design with static hero + tiles, minimal scroll
+      if (stageWrapRef.current) stageWrapRef.current.style.height = '220vh'
+      if (scrollHintRef.current) scrollHintRef.current.style.display = 'none'
+      if (projLockupRef.current) {
+        projLockupRef.current.style.opacity = '1'
+        projLockupRef.current.style.transform = 'translateX(-50%) translateY(0px)'
+      }
+      if (navaCTARef.current) navaCTARef.current.style.opacity = '1'
+      if (heroPlaneRef.current) {
+        heroPlaneRef.current.style.transform = 'scale(0.35)'
+      }
+
+      // Simple fade in for tiles on mobile scroll
+      const handleMobileScroll = () => {
+        if (!stageWrapRef.current) return
+        const scrollPos = window.scrollY
+        const stageStart = stageWrapRef.current.offsetTop
+        const stageHeight = stageWrapRef.current.offsetHeight
+        const progress = Math.max(0, Math.min(1, (scrollPos - stageStart + window.innerHeight) / (stageHeight + window.innerHeight)))
+
+        tilesRef.current.forEach((tile, i) => {
+          if (!tile) return
+          const delay = (i * 0.1)
+          const tileProgress = Math.max(0, Math.min(1, (progress - delay) / 0.4))
+          gsap.set(tile, { opacity: tileProgress * 0.9, scale: 0.9 + tileProgress * 0.1 })
+        })
+
+        if (heroPlaneRef.current) {
+          const planeProgress = Math.max(0, Math.min(1, (progress - 0.3) / 0.4))
+          heroPlaneRef.current.style.opacity = String(planeProgress)
+        }
+      }
+
+      window.addEventListener('scroll', handleMobileScroll, { passive: true })
+      return () => window.removeEventListener('scroll', handleMobileScroll)
+    }
+
     const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v))
     const lerp = (a: number, b: number, t: number) => a + (b - a) * t
     const ease = (t: number) => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
@@ -168,7 +228,7 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', projectSl
       cancelAnimationFrame(rafId)
       window.removeEventListener('mousemove', onMouseMove)
     }
-  }, [])
+  }, [isMobile])
 
   return (
     <>
@@ -180,11 +240,11 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', projectSl
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: '20px 34px',
+        padding: isMobile ? '14px 16px' : '20px 34px',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
-          <Image src={logoDark} alt="Company logo" height={28} width={70} style={{ height: 28, width: 'auto' }} unoptimized />
-          {xsquaredLogo && (
+          <Image src={logoDark} alt="Company logo" height={isMobile ? 20 : 28} width={70} style={{ height: isMobile ? 20 : 28, width: 'auto' }} unoptimized />
+          {xsquaredLogo && !isMobile && (
             <Image src={xsquaredLogo} alt="" height={20} width={70} style={{ height: 20, width: 'auto', paddingLeft: 10, borderLeft: '1px solid var(--n-300)' }} unoptimized />
           )}
         </div>
@@ -192,7 +252,7 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', projectSl
           onClick={() => router.push(projectSlug ? `/map?project=${projectSlug}` : '/map')}
           style={{
             fontFamily: 'var(--font-body)',
-            fontSize: 12,
+            fontSize: isMobile ? 10 : 12,
             letterSpacing: '0.14em',
             textTransform: 'uppercase',
             color: 'var(--n-600)',
@@ -200,7 +260,8 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', projectSl
             border: 'none',
             cursor: 'pointer',
             opacity: 0.8,
-            padding: 0,
+            padding: '8px 12px',
+            minHeight: 44,
           }}
         >
           Skip to map
@@ -219,12 +280,12 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', projectSl
         `,
       }} />
 
-      {/* Sticky cinematic stage â€” 520vh total scroll */}
-      <div ref={stageWrapRef} style={{ position: 'relative', height: '520vh', zIndex: 1 }}>
+      {/* Sticky cinematic stage â€” scroll container for animations */}
+      <div ref={stageWrapRef} style={{ position: 'relative', height: '350vh', zIndex: 1 }}>
         <div style={{
           position: 'sticky',
           top: 0,
-          height: '100vh',
+          height: '100dvh',
           overflow: 'hidden',
           perspective: '1700px',
         }}>
@@ -423,36 +484,41 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', projectSl
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: 12,
+                  gap: isMobile ? 8 : 12,
                   fontFamily: 'var(--font-display)',
                   fontWeight: 700,
                   textTransform: 'uppercase',
                   letterSpacing: '0.04em',
-                  fontSize: 20,
+                  fontSize: isMobile ? 14 : 20,
                   background: 'var(--forest-deep)',
                   color: '#fff',
                   border: 'none',
                   cursor: 'pointer',
-                  padding: '16px 38px',
+                  padding: isMobile ? '14px 28px' : '16px 38px',
                   borderRadius: 4,
                   boxShadow: 'var(--shadow-md)',
                   transition: 'background .25s, transform .25s, box-shadow .25s',
                   whiteSpace: 'nowrap',
+                  minHeight: 44,
                 }}
                 onMouseEnter={(e) => {
-                  const el = e.currentTarget as HTMLElement
-                  el.style.background = 'var(--indian-red)'
-                  el.style.transform = 'translateY(-3px)'
-                  el.style.boxShadow = 'var(--shadow-lg)'
+                  if (!isMobile) {
+                    const el = e.currentTarget as HTMLElement
+                    el.style.background = 'var(--indian-red)'
+                    el.style.transform = 'translateY(-3px)'
+                    el.style.boxShadow = 'var(--shadow-lg)'
+                  }
                 }}
                 onMouseLeave={(e) => {
-                  const el = e.currentTarget as HTMLElement
-                  el.style.background = 'var(--forest-deep)'
-                  el.style.transform = ''
-                  el.style.boxShadow = 'var(--shadow-md)'
+                  if (!isMobile) {
+                    const el = e.currentTarget as HTMLElement
+                    el.style.background = 'var(--forest-deep)'
+                    el.style.transform = ''
+                    el.style.boxShadow = 'var(--shadow-md)'
+                  }
                 }}
               >
-                XPLORE THE SITE
+                {isMobile ? 'EXPLORE' : 'XPLORE THE SITE'}
               </button>
             </div>
           </div>

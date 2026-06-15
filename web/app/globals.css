@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./mobile-responsive.css";
 
 /* ============================================================
    NAVA × XSQUARED — PDIM XPLORE
@@ -132,10 +133,72 @@ body {
   --font-body:    var(--font-body);
 }
 
+/* ─── Responsive type scale (mobile-first) ─── */
+@media (max-width: 640px) {
+  :root {
+    --t-d1: clamp(48px, 10vw, 72px);
+    --t-h1: 32px;
+    --t-h2: 24px;
+    --t-h3: 18px;
+    --t-body: 16px;
+    --t-small: 13px;
+    --t-caption: 11px;
+  }
+}
+
+/* ─── Responsive touch targets (min 44x44 for accessibility) ─── */
+@media (max-width: 768px) {
+  button, a[role="button"], input[type="button"], input[type="submit"],
+  .interactive-element, [role="button"], [role="menuitem"] {
+    min-height: 44px;
+    min-width: 44px;
+    padding: max(0.5rem, calc((44px - 1em) / 2)) !important;
+  }
+}
+
+/* ─── Mobile-friendly image scaling ─── */
+@media (max-width: 640px) {
+  img { max-width: 100%; height: auto; }
+  [role="img"] { max-width: 100%; height: auto; }
+}
+
 /* ─── NAVA Landing fullscreen slider ─── */
 @media (max-width: 640px) {
   .nava-slider-nav { display: none !important; }
-  .nava-slider-content { left: 24px !important; right: 24px !important; bottom: 55px !important; }
+  .nava-slider-content { left: 16px !important; right: 16px !important; bottom: 48px !important; }
+}
+
+/* ─── Mobile viewport optimization ─── */
+@media (max-width: 768px) {
+  html { font-size: 16px; }
+  body { overflow-x: hidden; }
+  /* Prevent zoom on input focus on iOS */
+  input, textarea, select { font-size: 16px !important; }
+}
+
+/* ─── Responsive grid and flex utilities ─── */
+@media (max-width: 640px) {
+  .grid-auto-fit {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: inherit;
+  }
+}
+
+@media (min-width: 641px) and (max-width: 1024px) {
+  .grid-auto-fit {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: inherit;
+  }
+}
+
+@media (min-width: 1025px) {
+  .grid-auto-fit {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: inherit;
+  }
 }
 
 /* ─── Leaflet polygon editor (admin only — do not touch) ─── */

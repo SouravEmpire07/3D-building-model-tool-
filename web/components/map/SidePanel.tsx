@@ -79,17 +79,33 @@ export default function SidePanel({
   const plotCardRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
   const [collapsed, setCollapsed] = useState(false)
+  const [isMobile, setIsMobile] = useState(false)
+
+  useEffect(() => {
+    setIsMobile(window.innerWidth < 768)
+    const handleResize = () => setIsMobile(window.innerWidth < 768)
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+  }, [])
 
   useEffect(() => {
     if (!panelRef.current) return
     if (project) {
-      gsap.fromTo(
-        panelRef.current,
-        { x: '100%', opacity: 0 },
-        { x: 0, opacity: 1, duration: 0.32, ease: 'power2.out' }
-      )
+      if (isMobile) {
+        gsap.fromTo(
+          panelRef.current,
+          { y: '100%', opacity: 0 },
+          { y: 0, opacity: 1, duration: 0.32, ease: 'power2.out' }
+        )
+      } else {
+        gsap.fromTo(
+          panelRef.current,
+          { x: '100%', opacity: 0 },
+          { x: 0, opacity: 1, duration: 0.32, ease: 'power2.out' }
+        )
+      }
     }
-  }, [project])
+  }, [project, isMobile])
 
   useEffect(() => {
     if (!plotCardRef.current) return
@@ -111,20 +127,24 @@ export default function SidePanel({
         ref={panelRef}
         style={{
           position: 'absolute',
-          right: 0,
-          top: 0,
-          bottom: 0,
-          width: collapsed ? 54 : 312,
-          maxWidth: '92vw',
+          right: isMobile ? 0 : 0,
+          top: isMobile ? 'auto' : 0,
+          bottom: isMobile ? 0 : 0,
+          left: isMobile ? 0 : 'auto',
+          width: isMobile ? '100%' : (collapsed ? 54 : 312),
+          height: isMobile ? (collapsed ? 'auto' : 'auto') : '100%',
+          maxHeight: isMobile ? (collapsed ? '110px' : '70vh') : '100%',
+          maxWidth: isMobile ? '100%' : '92vw',
           background: 'var(--surface)',
           boxShadow: 'var(--shadow-lg)',
           display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
+          flexDirection: isMobile ? 'column' : 'column',
+          overflow: collapsed && isMobile ? 'hidden' : 'auto',
           zIndex: 30,
-          transform: 'translateX(100%)',
+          transform: isMobile ? 'translateY(100%)' : 'translateX(100%)',
           pointerEvents: 'auto',
-          transition: 'width .32s cubic-bezier(0.16,1,0.3,1)',
+          transition: isMobile ? `max-height .32s cubic-bezier(0.16,1,0.3,1), transform .32s cubic-bezier(0.16,1,0.3,1)` : 'width .32s cubic-bezier(0.16,1,0.3,1)',
+          borderRadius: isMobile ? '24px 24px 0 0' : 0,
         }}
       >
         {/* Collapse / expand handle */}
