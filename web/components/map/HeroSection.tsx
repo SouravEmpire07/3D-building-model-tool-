@@ -18,20 +18,20 @@ export default function HeroSection() {
   }, [])
 
   return (
-    <div className="relative z-10 flex flex-col items-center justify-center h-full px-4 text-center text-white">
-      <p ref={taglineRef} className="text-xs tracking-[0.35em] uppercase mb-5 opacity-60">
+    <div className="relative z-10 flex flex-col items-center justify-center h-full px-4 sm:px-6 text-center text-white">
+      <p ref={taglineRef} className="text-xs tracking-[0.35em] uppercase mb-3 sm:mb-5 opacity-60">
         Xsquared Developments
       </p>
-      <h1 ref={titleRef} className="text-6xl md:text-8xl font-light tracking-tight mb-4">
+      <h1 ref={titleRef} className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-light tracking-tight mb-3 sm:mb-4">
         NAVA
       </h1>
-      <p ref={subtitleRef} className="text-base md:text-lg opacity-60 max-w-sm leading-relaxed">
+      <p ref={subtitleRef} className="text-sm sm:text-base md:text-lg opacity-60 max-w-xs sm:max-w-sm leading-relaxed px-2">
         Premium plotted development — discover your future address
       </p>
       <a
         ref={scrollRef}
         href="#discover"
-        className="mt-16 flex flex-col items-center gap-3 text-xs tracking-widest uppercase opacity-40 hover:opacity-80 transition-opacity"
+        className="mt-12 sm:mt-16 flex flex-col items-center gap-2 sm:gap-3 text-xs tracking-widest uppercase opacity-40 hover:opacity-80 transition-opacity"
       >
         <span>Explore projects</span>
         <svg

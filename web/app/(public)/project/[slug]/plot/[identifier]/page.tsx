@@ -90,56 +90,57 @@ export default async function PlotDetailPage({ params }: { params: Promise<Param
         className="sticky top-0 z-20 backdrop-blur-sm"
         style={{ background: 'color-mix(in srgb, var(--surface) 95%, transparent)', borderBottom: '1px solid var(--n-100)' }}
       >
-        <div className="max-w-3xl mx-auto px-4 md:px-6 py-3 flex items-center justify-between">
-          <nav className="flex items-center gap-1.5 overflow-hidden" style={{ fontSize: 12, fontFamily: 'var(--font-body)', color: 'var(--n-400)' }}>
+        <div className="max-w-3xl mx-auto px-4 md:px-6 py-2 sm:py-3 flex items-center justify-between min-h-12 sm:min-h-[56px]">
+          <nav className="flex items-center gap-1 sm:gap-1.5 overflow-hidden text-xs sm:text-sm" style={{ fontFamily: 'var(--font-body)', color: 'var(--n-400)' }}>
             <Link href="/" style={{ color: 'var(--n-400)', textDecoration: 'none' }} className="shrink-0">Home</Link>
-            <span>/</span>
+            <span className="hidden sm:inline">/</span>
             <Link
               href={`/project/${slug}`}
               style={{ color: 'var(--n-400)', textDecoration: 'none' }}
-              className="truncate max-w-[120px]"
+              className="truncate max-w-[100px] sm:max-w-[120px]"
             >
               {project.name}
             </Link>
-            <span>/</span>
-            <span style={{ color: 'var(--ink)', fontWeight: 500 }} className="shrink-0">{plot.plot_identifier}</span>
+            <span className="hidden sm:inline">/</span>
+            <span style={{ color: 'var(--ink)', fontWeight: 500 }} className="shrink-0 ml-auto sm:ml-0">{plot.plot_identifier}</span>
           </nav>
 
           <Link
             href={`/project/${slug}`}
-            className="shrink-0 flex items-center gap-1"
-            style={{ fontSize: 12, color: 'var(--n-500)', textDecoration: 'none', transition: 'color .15s' }}
+            className="shrink-0 flex items-center gap-1 ml-2"
+            style={{ fontSize: '0.75rem', color: 'var(--n-500)', textDecoration: 'none', transition: 'color .15s', padding: '8px 12px', minHeight: 44 }}
           >
             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
             </svg>
-            Site Plan
+            <span className="hidden sm:inline">Site Plan</span>
           </Link>
         </div>
       </div>
 
-      <div className="max-w-3xl mx-auto px-4 md:px-6 py-8 space-y-10">
+      <div className="max-w-3xl mx-auto px-4 md:px-6 py-6 sm:py-8 space-y-8 sm:space-y-10">
         {/* Plot header */}
-        <div className="space-y-4">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(24px,5vw,36px)', fontWeight: 700, color: 'var(--ink)', lineHeight: 1.1 }}>
+        <div className="space-y-3 sm:space-y-4">
+          <div className="flex items-start justify-between gap-3 sm:gap-4">
+            <div className="flex-1">
+              <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(20px,5vw,36px)', fontWeight: 700, color: 'var(--ink)', lineHeight: 1.2 }}>
                 {plot.plot_identifier}
               </h1>
-              <p style={{ fontSize: 13, color: 'var(--n-500)', fontFamily: 'var(--font-body)', marginTop: 6 }}>
+              <p style={{ fontSize: '0.8125rem', color: 'var(--n-500)', fontFamily: 'var(--font-body)', marginTop: 4 }}>
                 {plot.phase_name ? `${plot.phase_name} · ` : ''}{project.name}
               </p>
             </div>
             <span
               className="shrink-0"
               style={{
-                fontSize: 12,
+                fontSize: '0.75rem',
                 fontWeight: 600,
                 fontFamily: 'var(--font-body)',
-                padding: '6px 14px',
+                padding: '6px 12px',
                 borderRadius: 999,
                 background: STATUS_COLOR[plot.status] ?? 'var(--n-50)',
                 color: STATUS_TEXT_COLOR[plot.status] ?? 'var(--n-500)',
+                whiteSpace: 'nowrap',
               }}
             >
               {STATUS_LABEL[plot.status] ?? plot.status}
@@ -147,31 +148,31 @@ export default async function PlotDetailPage({ params }: { params: Promise<Param
           </div>
 
           {/* Key specs */}
-          <RevealSection stagger className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <RevealSection stagger className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3">
             {plot.width_ft && plot.depth_ft && (
-              <div style={{ background: 'var(--n-50)', borderRadius: 12, padding: '16px', display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <p style={{ fontSize: 10, color: 'var(--n-400)', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600, fontFamily: 'var(--font-body)' }}>Dimensions</p>
-                <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)', fontFamily: 'var(--font-body)' }}>{plot.width_ft}×{plot.depth_ft} ft</p>
+              <div style={{ background: 'var(--n-50)', borderRadius: 8, padding: '12px', display: 'flex', flexDirection: 'column', gap: 3 }}>
+                <p style={{ fontSize: '0.65rem', color: 'var(--n-400)', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600, fontFamily: 'var(--font-body)' }}>Dimensions</p>
+                <p style={{ fontSize: 'clamp(12px, 2.5vw, 14px)', fontWeight: 600, color: 'var(--ink)', fontFamily: 'var(--font-body)' }}>{plot.width_ft}×{plot.depth_ft} ft</p>
               </div>
             )}
             {plot.area_sqft && (
-              <div style={{ background: 'var(--n-50)', borderRadius: 12, padding: '16px', display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <p style={{ fontSize: 10, color: 'var(--n-400)', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600, fontFamily: 'var(--font-body)' }}>Area</p>
-                <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)', fontFamily: 'var(--font-body)' }}>
+              <div style={{ background: 'var(--n-50)', borderRadius: 8, padding: '12px', display: 'flex', flexDirection: 'column', gap: 3 }}>
+                <p style={{ fontSize: '0.65rem', color: 'var(--n-400)', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600, fontFamily: 'var(--font-body)' }}>Area</p>
+                <p style={{ fontSize: 'clamp(12px, 2.5vw, 14px)', fontWeight: 600, color: 'var(--ink)', fontFamily: 'var(--font-body)' }}>
                   {Number(plot.area_sqft).toLocaleString('en-IN')} sqft
                 </p>
               </div>
             )}
             {plot.facing && (
-              <div style={{ background: 'var(--n-50)', borderRadius: 12, padding: '16px', display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <p style={{ fontSize: 10, color: 'var(--n-400)', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600, fontFamily: 'var(--font-body)' }}>Facing</p>
-                <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)', fontFamily: 'var(--font-body)' }}>{plot.facing}</p>
+              <div style={{ background: 'var(--n-50)', borderRadius: 8, padding: '12px', display: 'flex', flexDirection: 'column', gap: 3 }}>
+                <p style={{ fontSize: '0.65rem', color: 'var(--n-400)', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600, fontFamily: 'var(--font-body)' }}>Facing</p>
+                <p style={{ fontSize: 'clamp(12px, 2.5vw, 14px)', fontWeight: 600, color: 'var(--ink)', fontFamily: 'var(--font-body)' }}>{plot.facing}</p>
               </div>
             )}
             {plot.survey_number && (
-              <div style={{ background: 'var(--n-50)', borderRadius: 12, padding: '16px', display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <p style={{ fontSize: 10, color: 'var(--n-400)', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600, fontFamily: 'var(--font-body)' }}>Survey No.</p>
-                <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)', fontFamily: 'var(--font-body)' }}>{plot.survey_number}</p>
+              <div style={{ background: 'var(--n-50)', borderRadius: 8, padding: '12px', display: 'flex', flexDirection: 'column', gap: 3 }}>
+                <p style={{ fontSize: '0.65rem', color: 'var(--n-400)', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600, fontFamily: 'var(--font-body)' }}>Survey No.</p>
+                <p style={{ fontSize: 'clamp(12px, 2.5vw, 14px)', fontWeight: 600, color: 'var(--ink)', fontFamily: 'var(--font-body)' }}>{plot.survey_number}</p>
               </div>
             )}
           </RevealSection>
@@ -207,12 +208,12 @@ export default async function PlotDetailPage({ params }: { params: Promise<Param
         {dimensionSides.length > 0 && (
           <RevealSection>
             <section className="space-y-3">
-              <h2 style={{ fontSize: 18, fontWeight: 600, color: 'var(--ink)', fontFamily: 'var(--font-body)' }}>Site Dimension</h2>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <h2 style={{ fontSize: 'clamp(16px, 4vw, 18px)', fontWeight: 600, color: 'var(--ink)', fontFamily: 'var(--font-body)' }}>Site Dimension</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3">
                 {dimensionSides.map((s) => (
-                  <div key={s.key} style={{ background: 'var(--n-50)', borderRadius: 12, padding: '16px', display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <p style={{ fontSize: 10, color: 'var(--n-400)', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600, fontFamily: 'var(--font-body)' }}>{s.label}</p>
-                    <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)', fontFamily: 'var(--font-body)' }}>{dimension![s.key]} ft</p>
+                  <div key={s.key} style={{ background: 'var(--n-50)', borderRadius: 8, padding: '12px', display: 'flex', flexDirection: 'column', gap: 3 }}>
+                    <p style={{ fontSize: '0.65rem', color: 'var(--n-400)', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600, fontFamily: 'var(--font-body)' }}>{s.label}</p>
+                    <p style={{ fontSize: 'clamp(12px, 2.5vw, 14px)', fontWeight: 600, color: 'var(--ink)', fontFamily: 'var(--font-body)' }}>{dimension![s.key]} ft</p>
                   </div>
                 ))}
               </div>
@@ -231,14 +232,14 @@ export default async function PlotDetailPage({ params }: { params: Promise<Param
         </RevealSection>
 
         <div style={{ borderTop: '1px solid var(--n-100)' }}>
-        <RevealSection className="flex flex-col sm:flex-row gap-3 pt-4">
+        <RevealSection className="flex flex-col gap-2 sm:gap-3 pt-4 sm:pt-6">
           <SiteVisitForm
             projectId={project.id}
             plotId={plot.id}
             trigger={
               <button
-                className="flex-1 py-3.5 text-sm font-medium"
-                style={{ background: 'var(--forest-deep)', color: '#fff', borderRadius: 8, border: 'none', cursor: 'pointer', fontFamily: 'var(--font-body)', transition: 'background .2s' }}
+                className="w-full py-3 sm:py-3.5 text-sm sm:text-base font-medium"
+                style={{ background: 'var(--forest-deep)', color: '#fff', borderRadius: 6, border: 'none', cursor: 'pointer', fontFamily: 'var(--font-body)', transition: 'background .2s', minHeight: 44 }}
                 onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--forest-700)' }}
                 onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--forest-deep)' }}
               >

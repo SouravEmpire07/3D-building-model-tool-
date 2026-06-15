@@ -10,8 +10,31 @@ type PlotUpdate = Database['public']['Tables']['plots']['Update']
 
 interface Charge {
   label: string
-  charge_type: 'percentage' | 'flat'
+  charge_type: 'percentage' | 'flat' | 'per_sqft'
   value: string
+}
+
+function calculateTotalPrice(costPerSqft: string, areaSqft: string, charges: Charge[]): number | null {
+  const cost = parseFloat(costPerSqft)
+  const area = parseFloat(areaSqft)
+  if (isNaN(cost) || isNaN(area) || cost < 0 || area < 0) return null
+
+  let total = cost * area
+
+  charges.forEach((charge) => {
+    const chargeValue = parseFloat(charge.value)
+    if (isNaN(chargeValue) || chargeValue < 0) return
+
+    if (charge.charge_type === 'percentage') {
+      total += (chargeValue / 100) * (cost * area)
+    } else if (charge.charge_type === 'flat') {
+      total += chargeValue
+    } else if (charge.charge_type === 'per_sqft') {
+      total += chargeValue * area
+    }
+  })
+
+  return total
 }
 
 interface Props {
@@ -50,8 +73,10 @@ export default function BulkEditModal({ plotIds, projectId, onClose, onSuccess }
 
   const [applyPricing, setApplyPricing] = useState(false)
   const [costPerSqft, setCostPerSqft] = useState('')
-  const [totalPrice, setTotalPrice] = useState('')
   const [charges, setCharges] = useState<Charge[]>([])
+
+  const previewArea = applyDims && areaSqft ? areaSqft : '1000'
+  const calculatedPreview = calculateTotalPrice(costPerSqft, previewArea, charges)
 
   const [applyDoc, setApplyDoc] = useState(false)
   const [docName, setDocName] = useState('')
@@ -91,16 +116,16 @@ export default function BulkEditModal({ plotIds, projectId, onClose, onSuccess }
       update.area_sqft = areaSqft ? parseFloat(areaSqft) : null
     }
 
-    if (applyPricing && (!costPerSqft || !totalPrice)) {
-      setError('Cost per sqft and total price are required when applying pricing.')
-      return
-    }
     if (applyPricing) {
       for (const c of charges) {
         if (!c.label.trim()) {
           setError('All charge labels are required.')
           return
         }
+      }
+      if (!costPerSqft && charges.length === 0) {
+        setError('Either cost per sqft or charges must be provided.')
+        return
       }
     }
 
@@ -120,7 +145,7 @@ export default function BulkEditModal({ plotIds, projectId, onClose, onSuccess }
         if (updErr) throw new Error(updErr.message)
       }
 
-      // ── Pricing (atomic RPC, overwrites pricing + charges) ──
+      // ── Pricing (fetch plots, calculate totals, update individually) ──
       if (applyPricing) {
         setProgress('Applying pricing…')
         const parsedCharges = charges.map((c, idx) => ({
@@ -129,13 +154,79 @@ export default function BulkEditModal({ plotIds, projectId, onClose, onSuccess }
           value: parseFloat(c.value) || 0,
           display_order: idx,
         }))
-        const { error: rpcErr } = await supabase.rpc('apply_bulk_pricing', {
-          plot_ids: plotIds,
-          p_cost_per_sqft: parseFloat(costPerSqft),
-          p_total_price: parseFloat(totalPrice),
-          p_charges: parsedCharges,
-        })
-        if (rpcErr) throw new Error(rpcErr.message)
+
+        // Update cost_per_sqft and total_price only if costPerSqft is provided
+        if (costPerSqft) {
+          const { data: plots, error: fetchErr } = await supabase
+            .from('plots')
+            .select('id, area_sqft')
+            .in('id', plotIds)
+
+          if (fetchErr) throw new Error(fetchErr.message)
+          if (!plots || plots.length === 0) throw new Error('No plots found')
+
+          const costPerSqftNum = parseFloat(costPerSqft)
+
+          // Calculate total for each plot based on its area
+          const updates = plots.map((plot) => {
+            const area = plot.area_sqft || 0
+            let total = costPerSqftNum * area
+
+            parsedCharges.forEach((charge) => {
+              if (charge.charge_type === 'percentage') {
+                total += (charge.value / 100) * (costPerSqftNum * area)
+              } else if (charge.charge_type === 'flat') {
+                total += charge.value
+              } else if (charge.charge_type === 'per_sqft') {
+                total += charge.value * area
+              }
+            })
+
+            return {
+              id: plot.id,
+              cost_per_sqft: costPerSqftNum,
+              total_price: total,
+            }
+          })
+
+          // Update each plot with its calculated total
+          for (const plotUpdate of updates) {
+            const { error: updateErr } = await supabase
+              .from('plots')
+              .update({ cost_per_sqft: plotUpdate.cost_per_sqft, total_price: plotUpdate.total_price })
+              .eq('id', plotUpdate.id)
+
+            if (updateErr) throw new Error(updateErr.message)
+          }
+        }
+
+        // Upsert charges for each plot (delete matching labels, insert new ones)
+        if (parsedCharges.length > 0) {
+          const chargeLabels = parsedCharges.map((c) => c.label)
+
+          // Delete existing charges with matching labels for these plots
+          const { error: deleteErr } = await supabase
+            .from('plot_charges')
+            .delete()
+            .in('plot_id', plotIds)
+            .in('label', chargeLabels)
+
+          if (deleteErr) throw new Error(deleteErr.message)
+
+          // Insert new charges for each plot
+          const chargeInserts = plotIds.flatMap((plotId) =>
+            parsedCharges.map((charge) => ({
+              plot_id: plotId,
+              label: charge.label,
+              charge_type: charge.charge_type,
+              value: charge.value,
+              display_order: charge.display_order,
+            }))
+          )
+
+          const { error: insertErr } = await supabase.from('plot_charges').insert(chargeInserts)
+          if (insertErr) throw new Error(insertErr.message)
+        }
       }
 
       // ── Document (upload once, link to every plot) ──
@@ -241,15 +332,18 @@ export default function BulkEditModal({ plotIds, projectId, onClose, onSuccess }
 
           {/* ── Pricing ── */}
           <Section title="Pricing & charges" enabled={applyPricing} onToggle={setApplyPricing}>
-            <p className="text-xs text-gray-400 -mt-1 mb-1">Overwrites existing pricing and charges on each plot.</p>
+            <p className="text-xs text-gray-400 -mt-1 mb-2">Overwrites existing pricing and charges on each plot. Total is calculated per plot based on its area.</p>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs text-gray-500 mb-1">Cost per sqft (₹)</label>
                 <input type="number" min="0" value={costPerSqft} disabled={!applyPricing} onChange={(e) => setCostPerSqft(e.target.value)} placeholder="5000" className={fieldCls} />
               </div>
               <div>
-                <label className="block text-xs text-gray-500 mb-1">Total price (₹)</label>
-                <input type="number" min="0" value={totalPrice} disabled={!applyPricing} onChange={(e) => setTotalPrice(e.target.value)} placeholder="3500000" className={fieldCls} />
+                <label className="block text-xs text-gray-500 mb-1">Total price preview (₹)</label>
+                <div className="px-3 py-2 border border-gray-300 rounded-md text-sm bg-gray-50 text-gray-700 font-medium flex items-center min-h-10">
+                  {calculatedPreview !== null ? `₹ ${calculatedPreview.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : '—'}
+                </div>
+                <p className="mt-1 text-xs text-gray-400">{applyDims ? 'Based on new area' : `Based on sample 1000 sqft`}</p>
               </div>
             </div>
             <div className="mt-3">
@@ -265,6 +359,7 @@ export default function BulkEditModal({ plotIds, projectId, onClose, onSuccess }
                   <div key={i} className="flex gap-2 items-start">
                     <input type="text" placeholder="Label" value={charge.label} disabled={!applyPricing} onChange={(e) => updateCharge(i, 'label', e.target.value)} className={fieldCls + ' flex-1'} />
                     <select value={charge.charge_type} disabled={!applyPricing} onChange={(e) => updateCharge(i, 'charge_type', e.target.value)} className="px-2 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 disabled:bg-gray-50">
+                      <option value="per_sqft">₹/sqft</option>
                       <option value="percentage">%</option>
                       <option value="flat">₹</option>
                     </select>

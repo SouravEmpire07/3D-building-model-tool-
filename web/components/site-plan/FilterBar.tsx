@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, memo } from 'react'
 
 // Shared, controlled filter bar used by BOTH the map's site-plan overlay
 // (components/map/SitePlanLayer.tsx) and the dedicated site-plan view
@@ -57,7 +57,7 @@ interface FilterBarProps {
   counts: StatusCounts
 }
 
-export default function FilterBar({
+function FilterBar({
   phases = [],
   sizes,
   facings,
@@ -72,6 +72,14 @@ export default function FilterBar({
   counts,
 }: FilterBarProps) {
   const [collapsed, setCollapsed] = useState(false)
+  const [isMobile, setIsMobile] = useState(false)
+
+  useEffect(() => {
+    setIsMobile(window.innerWidth < 768)
+    const handleResize = () => setIsMobile(window.innerWidth < 768)
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+  }, [])
 
   const labelStyle: React.CSSProperties = {
     fontFamily: 'var(--font-body)', fontSize: 11, fontWeight: 500,
@@ -106,7 +114,10 @@ export default function FilterBar({
         position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10,
         pointerEvents: 'none',
         display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between',
-        gap: 10, padding: '10px 14px', flexWrap: 'wrap', rowGap: 8,
+        gap: isMobile ? 8 : 10,
+        padding: isMobile ? '8px 12px' : '10px 14px',
+        flexWrap: isMobile ? 'wrap' : 'nowrap',
+        rowGap: isMobile ? 8 : 8,
       }}
     >
       {/* Controls cluster */}
@@ -114,13 +125,19 @@ export default function FilterBar({
         onPointerDown={(e) => e.stopPropagation()}
         style={{
           pointerEvents: 'auto',
-          display: 'flex', alignItems: 'center', gap: 10,
-          padding: collapsed ? '6px 8px' : '8px 12px',
+          display: 'flex',
+          alignItems: isMobile ? 'stretch' : 'center',
+          gap: isMobile ? 8 : 10,
+          padding: collapsed ? (isMobile ? '6px 8px' : '6px 8px') : (isMobile ? '8px 10px' : '8px 12px'),
           background: 'rgba(246,243,237,0.94)',
           backdropFilter: 'blur(8px)',
           border: '1px solid var(--n-100)',
-          borderRadius: 10, boxShadow: 'var(--shadow-md)',
-          flexWrap: 'wrap', rowGap: 8,
+          borderRadius: 10,
+          boxShadow: 'var(--shadow-md)',
+          flexWrap: 'wrap',
+          rowGap: 8,
+          flexDirection: isMobile && !collapsed ? 'column' : 'row',
+          width: isMobile && !collapsed ? '100%' : 'auto',
         }}
       >
         <button
@@ -181,27 +198,33 @@ export default function FilterBar({
       </div>
 
       {/* Legend */}
-      <div
-        onPointerDown={(e) => e.stopPropagation()}
-        style={{
-          pointerEvents: 'auto',
-          display: 'flex', alignItems: 'center', gap: 12,
-          padding: '8px 12px',
-          background: 'rgba(246,243,237,0.94)',
-          backdropFilter: 'blur(8px)',
-          border: '1px solid var(--n-100)',
-          borderRadius: 10, boxShadow: 'var(--shadow-md)',
-          flexWrap: 'wrap', rowGap: 6,
-        }}
-      >
-        {(['available', 'booked', 'blocked'] as const).map((s) => (
-          <span key={s} style={{ display: 'flex', alignItems: 'center', gap: 5, fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--n-600)' }}>
-            <span style={{ width: 9, height: 9, borderRadius: '50%', background: STATUS_COLOR[s] }} />
-            {STATUS_LABEL[s]}
-            <b style={{ fontFamily: 'var(--font-display)', color: 'var(--ink)' }}>{counts[s]}</b>
-          </span>
-        ))}
-      </div>
+      {!isMobile && (
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          style={{
+            pointerEvents: 'auto',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            padding: '8px 12px',
+            background: 'rgba(246,243,237,0.94)',
+            backdropFilter: 'blur(8px)',
+            border: '1px solid var(--n-100)',
+            borderRadius: 10,
+            boxShadow: 'var(--shadow-md)',
+            flexWrap: 'wrap',
+            rowGap: 6,
+          }}
+        >
+          {(['available', 'booked', 'blocked'] as const).map((s) => (
+            <span key={s} style={{ display: 'flex', alignItems: 'center', gap: 5, fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--n-600)' }}>
+              <span style={{ width: 9, height: 9, borderRadius: '50%', background: STATUS_COLOR[s] }} />
+              {STATUS_LABEL[s]}
+              <b style={{ fontFamily: 'var(--font-display)', color: 'var(--ink)' }}>{counts[s]}</b>
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -307,3 +330,5 @@ function FilterDropdown({
     </div>
   )
 }
+
+export default memo(FilterBar)

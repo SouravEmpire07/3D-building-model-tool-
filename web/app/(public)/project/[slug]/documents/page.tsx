@@ -70,33 +70,33 @@ export default async function ProjectDocumentsPage({ params }: { params: Promise
   })).filter((s) => s.items.length > 0)
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--paper)' }}>
+    <div style={{ minHeight: '100dvh', background: 'var(--paper)' }}>
       {/* Top bar */}
       <header
         style={{
           position: 'sticky', top: 0, zIndex: 10,
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          padding: '16px 24px', background: 'color-mix(in srgb, var(--surface) 94%, transparent)',
+          padding: '12px 16px', background: 'color-mix(in srgb, var(--surface) 94%, transparent)',
           backdropFilter: 'blur(8px)', borderBottom: '1px solid var(--n-100)',
         }}
       >
-        <Link href={`/project/${slug}/plan`} style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none' }}>
-          <Image src={logos.logoDark} alt="Logo" height={26} width={66} style={{ height: 26, width: 'auto' }} unoptimized />
+        <Link href={`/project/${slug}/plan`} style={{ display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none' }}>
+          <Image src={logos.logoDark} alt="Logo" height={20} width={50} style={{ height: 20, width: 'auto' }} unoptimized />
         </Link>
         <Link
           href={`/project/${slug}/plan`}
           style={{
-            display: 'inline-flex', alignItems: 'center', gap: 7, padding: '8px 14px',
-            border: '1px solid var(--n-200)', borderRadius: 8, background: 'var(--surface)',
-            color: 'var(--ink)', fontFamily: 'var(--font-body)', fontSize: 13, fontWeight: 500, textDecoration: 'none',
+            display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px',
+            border: '1px solid var(--n-200)', borderRadius: 6, background: 'var(--surface)',
+            color: 'var(--ink)', fontFamily: 'var(--font-body)', fontSize: 12, fontWeight: 500, textDecoration: 'none',
           }}
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M15 19l-7-7 7-7" /></svg>
-          Back to plan
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M15 19l-7-7 7-7" /></svg>
+          Back
         </Link>
       </header>
 
-      <div style={{ maxWidth: 1040, margin: '0 auto', padding: '40px 24px 80px' }}>
+      <div style={{ maxWidth: 1040, margin: '0 auto', padding: '24px 16px 40px' }}>
         <div style={{ marginBottom: 40 }}>
           <div style={{ fontFamily: 'var(--font-body)', fontSize: 11, letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--indian-red)', fontWeight: 700 }}>
             {project.name}

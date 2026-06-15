@@ -1,5 +1,6 @@
 import { createStaticClient } from '@/lib/supabase/server'
 import { notFound } from 'next/navigation'
+import { AnimationsProvider } from '@/components/providers/AnimationsProvider'
 import ProjectLandingClient from '@/components/map/ProjectLandingClient'
 import { getCompanyLogos } from '@/lib/company'
 
@@ -37,14 +38,16 @@ export default async function ProjectLandingPage({ params }: { params: Promise<P
     : []
 
   return (
-    <ProjectLandingClient
-      projectName={project.name}
-      projectSlug={project.slug}
-      heroImageUrl={project.hero_image_url ?? undefined}
-      floatingPlaneImageUrl={project.floating_plane_image_url ?? undefined}
-      photos={tilePhotos}
-      logoDark={logos.logoDark}
-      xsquaredLogo={logos.xsquared}
-    />
+    <AnimationsProvider>
+      <ProjectLandingClient
+        projectName={project.name}
+        projectSlug={project.slug}
+        heroImageUrl={project.hero_image_url ?? undefined}
+        floatingPlaneImageUrl={project.floating_plane_image_url ?? undefined}
+        photos={tilePhotos}
+        logoDark={logos.logoDark}
+        xsquaredLogo={logos.xsquared}
+      />
+    </AnimationsProvider>
   )
 }

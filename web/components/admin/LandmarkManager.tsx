@@ -212,11 +212,28 @@ function IconGrid({ value, onChange }: { value: string; onChange: (v: string) =>
 
 function RowIconPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const [open, setOpen] = useState(false)
+  const [positionAbove, setPositionAbove] = useState(false)
+  const buttonRef = useState<HTMLButtonElement | null>(null)[0]
+
+  function handleOpen() {
+    if (!buttonRef) {
+      setOpen(true)
+      return
+    }
+    const rect = buttonRef.getBoundingClientRect()
+    const spaceBelow = window.innerHeight - rect.bottom
+    const spaceAbove = rect.top
+    const dropdownHeight = 180
+    setPositionAbove(spaceBelow < dropdownHeight && spaceAbove > dropdownHeight)
+    setOpen(true)
+  }
+
   return (
     <div className="relative">
       <button
+        ref={buttonRef as any}
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={handleOpen}
         title={`${landmarkIconLabel(value)} — click to change`}
         className="flex items-center justify-center w-9 h-9 rounded-md border border-gray-200 bg-white text-gray-700 hover:border-gray-400"
       >
@@ -224,8 +241,12 @@ function RowIconPicker({ value, onChange }: { value: string; onChange: (v: strin
       </button>
       {open && (
         <>
-          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute z-20 mt-1 p-2 bg-white border border-gray-200 rounded-lg shadow-lg w-[200px]">
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          <div
+            className={`absolute z-50 p-2 bg-white border border-gray-200 rounded-lg shadow-2xl w-[200px] ${
+              positionAbove ? 'bottom-full mb-1' : 'top-full mt-1'
+            }`}
+          >
             <IconGrid value={value} onChange={(v) => { onChange(v); setOpen(false) }} />
           </div>
         </>

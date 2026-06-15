@@ -70,8 +70,7 @@ export default function SitePlanViewer({
     return m
   })
 
-  // Use smaller padding on mobile, add bottom padding for drawer
-  const padding = isMobile ? 12 : VIEW_PADDING
+  const padding = isMobile ? VIEW_PADDING_MOBILE : VIEW_PADDING
 
   const fitScale = useMemo(() => {
     if (!viewport.w || !viewport.h) return 1

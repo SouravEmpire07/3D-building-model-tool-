@@ -35,9 +35,32 @@ interface PlotFormProps {
 interface ChargeRow {
   id?: string
   label: string
-  charge_type: 'percentage' | 'flat'
+  charge_type: 'percentage' | 'flat' | 'per_sqft'
   value: string
   display_order: number
+}
+
+function calculateTotalPrice(costPerSqft: string, areaSqft: string, charges: ChargeRow[]): number | null {
+  const cost = parseFloat(costPerSqft)
+  const area = parseFloat(areaSqft)
+  if (isNaN(cost) || isNaN(area) || cost < 0 || area < 0) return null
+
+  let total = cost * area
+
+  charges.forEach((charge) => {
+    const chargeValue = parseFloat(charge.value)
+    if (isNaN(chargeValue) || chargeValue < 0) return
+
+    if (charge.charge_type === 'percentage') {
+      total += (chargeValue / 100) * (cost * area)
+    } else if (charge.charge_type === 'flat') {
+      total += chargeValue
+    } else if (charge.charge_type === 'per_sqft') {
+      total += chargeValue * area
+    }
+  })
+
+  return total
 }
 
 export default function PlotForm({
@@ -63,7 +86,6 @@ export default function PlotForm({
   const [eastFt, setEastFt] = useState(initialDim?.east_ft?.toString() ?? '')
   const [westFt, setWestFt] = useState(initialDim?.west_ft?.toString() ?? '')
   const [costPerSqft, setCostPerSqft] = useState(plot?.cost_per_sqft?.toString() ?? '')
-  const [totalPrice, setTotalPrice] = useState(plot?.total_price?.toString() ?? '')
   const [tour360Url, setTour360Url] = useState(plot?.tour_360_url ?? '')
   const [phaseName, setPhaseName] = useState((plot as unknown as { phase_name?: string | null })?.phase_name ?? '')
 
@@ -76,6 +98,8 @@ export default function PlotForm({
       display_order: c.display_order,
     }))
   )
+
+  const calculatedTotal = calculateTotalPrice(costPerSqft, areaSqft, charges)
 
   const [images, setImages] = useState<PlotImage[]>(initialImages)
   const [documents, setDocuments] = useState<PlotDocument[]>(initialDocs)
@@ -141,7 +165,7 @@ export default function PlotForm({
       survey_number: surveyNumber || null,
       site_dimension: (Object.keys(dim).length > 0 ? dim : null) as Json,
       cost_per_sqft: costPerSqft ? parseFloat(costPerSqft) : null,
-      total_price: totalPrice ? parseFloat(totalPrice) : null,
+      total_price: calculatedTotal,
       tour_360_url: tour360Url || null,
     }
 
@@ -420,13 +444,10 @@ export default function PlotForm({
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Total Price (₹)</label>
-            <input
-              type="number"
-              min="0"
-              value={totalPrice}
-              onChange={(e) => setTotalPrice(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
-            />
+            <div className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm bg-gray-50 text-gray-700 font-medium flex items-center min-h-10">
+              {calculatedTotal !== null ? `₹ ${calculatedTotal.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : '—'}
+            </div>
+            <p className="mt-1 text-xs text-gray-400">Calculated from cost/sqft, area, and charges.</p>
           </div>
         </div>
 
@@ -460,6 +481,7 @@ export default function PlotForm({
                     onChange={(e) => updateCharge(i, 'charge_type', e.target.value)}
                     className="px-2 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
                   >
+                    <option value="per_sqft">₹/sqft</option>
                     <option value="percentage">%</option>
                     <option value="flat">₹</option>
                   </select>

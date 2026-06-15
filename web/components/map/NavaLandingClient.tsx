@@ -6,6 +6,17 @@ import { gsap } from 'gsap'
 
 const SLIDE_DURATION = 6 // seconds per slide
 
+const useIsMobile = () => {
+  const [isMobile, setIsMobile] = useState(false)
+  useEffect(() => {
+    setIsMobile(window.innerWidth < 768)
+    const handleResize = () => setIsMobile(window.innerWidth < 768)
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+  }, [])
+  return isMobile
+}
+
 interface Project {
   id: string
   name: string
@@ -23,6 +34,7 @@ interface NavaLandingProps {
 export default function NavaLandingClient({ projects, logoWhite = '/logo-white.png', xsquaredLogo = null }: NavaLandingProps) {
   const router = useRouter()
   const [activeIdx, setActiveIdx] = useState(0)
+  const isMobile = useIsMobile()
 
   const activeIdxRef       = useRef(0)
   const isTransitioningRef = useRef(false)
@@ -141,7 +153,7 @@ export default function NavaLandingClient({ projects, logoWhite = '/logo-white.p
   if (!projects.length) {
     return (
       <div style={{
-        height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
+        height: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center',
         background: 'var(--ink)', color: 'var(--n-400)',
         fontFamily: 'var(--font-body)', fontSize: 14, letterSpacing: '0.1em', textTransform: 'uppercase',
       }}>
@@ -153,7 +165,7 @@ export default function NavaLandingClient({ projects, logoWhite = '/logo-white.p
   return (
     <div
       style={{
-        position: 'relative', height: '100vh', overflow: 'hidden',
+        position: 'relative', height: '100dvh', overflow: 'hidden',
         background: 'var(--ink)', cursor: 'pointer', userSelect: 'none',
       }}
       onClick={() => router.push(`/project/${projects[activeIdx].slug}`)}
@@ -188,15 +200,15 @@ export default function NavaLandingClient({ projects, logoWhite = '/logo-white.p
       <header style={{
         position: 'absolute', top: 0, left: 0, right: 0, zIndex: 30,
         display: 'flex', alignItems: 'center',
-        padding: '20px 34px', pointerEvents: 'none',
+        padding: isMobile ? '16px 16px' : '20px 34px', pointerEvents: 'none',
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 8 : 11 }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={logoWhite} alt="Company logo"
-            style={{ height: 26, width: 'auto' }}
+            style={{ height: isMobile ? 20 : 26, width: 'auto' }}
           />
-          {xsquaredLogo && (
+          {xsquaredLogo && !isMobile && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={xsquaredLogo} alt=""
@@ -210,8 +222,8 @@ export default function NavaLandingClient({ projects, logoWhite = '/logo-white.p
       <nav
         className="nava-slider-nav"
         style={{
-          position: 'absolute', left: 34, top: '50%', transform: 'translateY(-50%)',
-          zIndex: 20, display: 'flex', flexDirection: 'column', gap: 26,
+          position: 'absolute', left: isMobile ? -999 : 34, top: '50%', transform: 'translateY(-50%)',
+          zIndex: 20, display: isMobile ? 'none' : 'flex', flexDirection: 'column', gap: 26,
           pointerEvents: 'auto',
         }}
         onClick={(e) => e.stopPropagation()}
@@ -261,7 +273,10 @@ export default function NavaLandingClient({ projects, logoWhite = '/logo-white.p
       <div
         className="nava-slider-content"
         style={{
-          position: 'absolute', bottom: 89, left: 230, right: 89,
+          position: 'absolute',
+          bottom: isMobile ? 28 : 89,
+          left: isMobile ? 16 : 230,
+          right: isMobile ? 16 : 89,
           zIndex: 20, pointerEvents: 'none',
         }}
       >
@@ -287,20 +302,22 @@ export default function NavaLandingClient({ projects, logoWhite = '/logo-white.p
       </div>
 
       {/* ── Slide counter ────────────────────────────────────── */}
-      <div style={{
-        position: 'absolute', bottom: 89, right: 34,
-        zIndex: 20, pointerEvents: 'none',
-        display: 'flex', alignItems: 'baseline', gap: 5,
-        fontFamily: 'var(--font-body)',
-      }}>
-        <span style={{ fontSize: 22, fontWeight: 500, color: 'rgba(246,243,237,0.9)' }}>
-          {String(activeIdx + 1).padStart(2, '0')}
-        </span>
-        <span style={{ fontSize: 11, color: 'rgba(246,243,237,0.3)' }}>/</span>
-        <span style={{ fontSize: 13, color: 'rgba(246,243,237,0.4)' }}>
-          {String(projects.length).padStart(2, '0')}
-        </span>
-      </div>
+      {!isMobile && (
+        <div style={{
+          position: 'absolute', bottom: 89, right: 34,
+          zIndex: 20, pointerEvents: 'none',
+          display: 'flex', alignItems: 'baseline', gap: 5,
+          fontFamily: 'var(--font-body)',
+        }}>
+          <span style={{ fontSize: 22, fontWeight: 500, color: 'rgba(246,243,237,0.9)' }}>
+            {String(activeIdx + 1).padStart(2, '0')}
+          </span>
+          <span style={{ fontSize: 11, color: 'rgba(246,243,237,0.3)' }}>/</span>
+          <span style={{ fontSize: 13, color: 'rgba(246,243,237,0.4)' }}>
+            {String(projects.length).padStart(2, '0')}
+          </span>
+        </div>
+      )}
 
     </div>
   )

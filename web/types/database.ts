@@ -515,7 +515,7 @@ export type Database = {
       }
     }
     Enums: {
-      charge_type: "percentage" | "flat"
+      charge_type: "percentage" | "flat" | "per_sqft"
       plot_facing:
         | "North"
         | "South"
@@ -654,7 +654,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      charge_type: ["percentage", "flat"],
+      charge_type: ["percentage", "flat", "per_sqft"],
       plot_facing: [
         "North",
         "South",

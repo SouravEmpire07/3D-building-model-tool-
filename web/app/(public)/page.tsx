@@ -1,4 +1,5 @@
 import { createStaticClient } from '@/lib/supabase/server'
+import { AnimationsProvider } from '@/components/providers/AnimationsProvider'
 import NavaLandingClient from '@/components/map/NavaLandingClient'
 import { getCompanyLogos } from '@/lib/company'
 
@@ -17,5 +18,9 @@ export default async function NavaLandingPage() {
     getCompanyLogos(),
   ])
 
-  return <NavaLandingClient projects={projects ?? []} logoWhite={logos.logoWhite} xsquaredLogo={logos.xsquared} />
+  return (
+    <AnimationsProvider>
+      <NavaLandingClient projects={projects ?? []} logoWhite={logos.logoWhite} xsquaredLogo={logos.xsquared} />
+    </AnimationsProvider>
+  )
 }

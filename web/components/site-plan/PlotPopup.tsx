@@ -139,7 +139,7 @@ function PlotPopup({ plot, projectName, projectSlug, onClose, onBook }: Props) {
             {projectName}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4 }}>
-            <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'clamp(22px, 5vw, 28px)', textTransform: 'uppercase', lineHeight: 1, color: 'var(--ink)', margin: 0 }}>
+            <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 28, textTransform: 'uppercase', lineHeight: 1, color: 'var(--ink)', margin: 0 }}>
               Plot {plot.plot_identifier}
             </h2>
           </div>

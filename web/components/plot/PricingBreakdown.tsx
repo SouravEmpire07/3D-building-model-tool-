@@ -68,10 +68,10 @@ export default function PricingBreakdown({ costPerSqft, totalPrice, areaSqft, ch
 
   return (
     <section className="space-y-4">
-      <h2 className="text-lg sm:text-lg font-semibold text-neutral-900">Pricing</h2>
+      <h2 className="text-lg font-semibold text-neutral-900">Pricing</h2>
 
       {/* Base price summary */}
-      <div className="bg-neutral-50 rounded-xl p-4 sm:p-5 space-y-3">
+      <div className="bg-neutral-50 rounded-xl p-5 space-y-3">
         {costPerSqft !== null && (
           <div className="flex justify-between items-baseline">
             <span className="text-sm text-neutral-500">Rate</span>
