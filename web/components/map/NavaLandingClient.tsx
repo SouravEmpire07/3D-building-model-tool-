@@ -218,12 +218,13 @@ export default function NavaLandingClient({ projects, logoWhite = '/logo-white.p
         </div>
       </header>
 
-      {/* ── Left slide navigation ─────────────────────────────── */}
+      {/* ── Left slide navigation (desktop) ───────────────────── */}
+      {!isMobile && (
       <nav
         className="nava-slider-nav"
         style={{
-          position: 'absolute', left: isMobile ? -999 : 34, top: '50%', transform: 'translateY(-50%)',
-          zIndex: 20, display: isMobile ? 'none' : 'flex', flexDirection: 'column', gap: 26,
+          position: 'absolute', left: 34, top: '50%', transform: 'translateY(-50%)',
+          zIndex: 20, display: 'flex', flexDirection: 'column', gap: 26,
           pointerEvents: 'auto',
         }}
         onClick={(e) => e.stopPropagation()}
@@ -268,13 +269,14 @@ export default function NavaLandingClient({ projects, logoWhite = '/logo-white.p
           )
         })}
       </nav>
+      )}
 
       {/* ── Title + description ───────────────────────────────── */}
       <div
         className="nava-slider-content"
         style={{
           position: 'absolute',
-          bottom: isMobile ? 28 : 89,
+          bottom: isMobile ? 150 : 89,
           left: isMobile ? 16 : 230,
           right: isMobile ? 16 : 89,
           zIndex: 20, pointerEvents: 'none',
@@ -284,7 +286,7 @@ export default function NavaLandingClient({ projects, logoWhite = '/logo-white.p
           ref={titleRef}
           style={{
             fontFamily: 'var(--font-display)', fontWeight: 700,
-            fontSize: 'clamp(44px, 7vw, 108px)',
+            fontSize: isMobile ? 'clamp(38px, 11vw, 60px)' : 'clamp(44px, 7vw, 108px)',
             textTransform: 'uppercase', lineHeight: 0.9,
             color: '#F6F3ED', letterSpacing: 0,
             marginBottom: 'var(--s-4)', minHeight: '1em',
@@ -295,11 +297,91 @@ export default function NavaLandingClient({ projects, logoWhite = '/logo-white.p
           ref={descRef as React.RefObject<HTMLParagraphElement>}
           style={{
             fontFamily: 'var(--font-body)', fontWeight: 300,
-            fontSize: 'clamp(14px, 1.3vw, 17px)', lineHeight: 1.7,
+            fontSize: isMobile ? 14 : 'clamp(14px, 1.3vw, 17px)', lineHeight: 1.7,
             color: 'rgba(246,243,237,0.62)', maxWidth: '44ch', margin: 0,
+            ...(isMobile && {
+              display: '-webkit-box',
+              WebkitLineClamp: 3,
+              WebkitBoxOrient: 'vertical' as const,
+              overflow: 'hidden',
+            }),
           }}
         />
       </div>
+
+      {/* ── Mobile bottom project switcher ────────────────────── */}
+      {isMobile && (
+        <div
+          style={{
+            position: 'absolute',
+            bottom: 'calc(20px + env(safe-area-inset-bottom))',
+            left: 16, right: 16, zIndex: 25,
+            display: 'flex', flexDirection: 'column', gap: 16,
+            pointerEvents: 'auto',
+          }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Segmented slider bar — one segment per project, active fill slides over time */}
+          {projects.length > 1 && (
+            <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end' }}>
+              {projects.map((project, i) => {
+                const active = i === activeIdx
+                return (
+                  <div
+                    key={project.id}
+                    onClick={() => goToSlideRef.current(i)}
+                    style={{ cursor: 'pointer', flex: 1, minWidth: 0 }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginBottom: 8 }}>
+                      <span style={{
+                        fontFamily: 'var(--font-body)', fontWeight: 700,
+                        fontSize: 9, letterSpacing: '0.2em', textTransform: 'uppercase',
+                        color: active ? 'rgba(246,243,237,0.9)' : 'rgba(246,243,237,0.3)',
+                        transition: 'color .4s', flexShrink: 0,
+                      }}>
+                        {String(i + 1).padStart(2, '0')}
+                      </span>
+                      <span style={{
+                        fontFamily: 'var(--font-body)', fontWeight: active ? 500 : 300,
+                        fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase',
+                        color: active ? 'rgba(246,243,237,0.85)' : 'rgba(246,243,237,0.3)',
+                        transition: 'color .4s', whiteSpace: 'nowrap',
+                        overflow: 'hidden', textOverflow: 'ellipsis',
+                      }}>
+                        {project.name}
+                      </span>
+                    </div>
+                    <div style={{ height: 4, width: '100%', borderRadius: 999, background: 'rgba(246,243,237,0.18)', overflow: 'hidden' }}>
+                      <div
+                        ref={(el) => { progressFillRefs.current[i] = el }}
+                        style={{ height: '100%', width: '0%', borderRadius: 999, background: 'var(--indian-red)', opacity: 0 }}
+                      />
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+
+          {/* Explicit Enter project CTA — resolves the tap-to-enter ambiguity */}
+          <button
+            onClick={() => router.push(`/project/${projects[activeIdx].slug}`)}
+            style={{
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10,
+              width: '100%', padding: '15px 20px',
+              fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 15,
+              letterSpacing: '0.08em', textTransform: 'uppercase',
+              background: 'rgba(246,243,237,0.95)', color: 'var(--ink)',
+              border: 'none', borderRadius: 4, cursor: 'pointer',
+            }}
+          >
+            Enter project
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+              <path d="M5 12h14M13 6l6 6-6 6" />
+            </svg>
+          </button>
+        </div>
+      )}
 
       {/* ── Slide counter ────────────────────────────────────── */}
       {!isMobile && (

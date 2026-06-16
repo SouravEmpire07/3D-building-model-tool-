@@ -23,12 +23,18 @@ type Transform = { scale: number; x: number; y: number; pitch: number; bearing: 
 type DragState =
   | { mode: 'pan'; pointerId: number; start: Point; origin: Point }
   | { mode: 'angle'; pointerId: number; start: Point; pitch: number; bearing: number }
+type TouchGesture =
+  | { mode: 'touch-pan'; pointerId: number; start: Point; origin: Point }
+  | { mode: 'pinch'; startDist: number; startAngle: number; startMid: Point; origin: { scale: number; x: number; y: number; bearing: number } }
 
 const SOFT_BG = '#F0ECE3'
 const VIEW_PADDING = 42
 const VIEW_PADDING_MOBILE = 20
 const MIN_IMAGE_SIZE = 1
 const MAX_ZOOM_MULTIPLIER = 6
+// CSS perspective distance for the tilt. MUST match the viewport's `perspective`
+// style so our custom hit-test unprojects with the same camera the browser renders.
+const PERSPECTIVE = 1400
 
 export default function SitePlanViewer({
   project,
@@ -38,6 +44,9 @@ export default function SitePlanViewer({
 }: Props) {
   const viewportRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<DragState | null>(null)
+  const pointersRef = useRef<Map<number, Point>>(new Map())
+  const touchRef = useRef<TouchGesture | null>(null)
+  const tapRef = useRef<{ x: number; y: number; moved: boolean; plotId: string | null } | null>(null)
   const tooltipRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
   const [isMobile, setIsMobile] = useState(false)
@@ -151,6 +160,7 @@ export default function SitePlanViewer({
 
       return [{
         plot,
+        coords,
         points: coords.map(([x, y]) => `${x},${y}`).join(' '),
         phase,
         dimension: dim,
@@ -235,11 +245,135 @@ export default function SitePlanViewer({
     }))
   }
 
+  // Distance / twist-angle / midpoint between the two active touch pointers.
+  function twoPointerMetrics() {
+    const pts = [...pointersRef.current.values()]
+    const a = pts[0]
+    const b = pts[1]
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    return {
+      dist: Math.hypot(dx, dy),
+      angle: (Math.atan2(dy, dx) * 180) / Math.PI,
+      mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+    }
+  }
+
+  // (Re)start a touch gesture based on how many fingers are currently down.
+  function startTouchGesture(el: HTMLElement) {
+    const count = pointersRef.current.size
+    if (count === 1) {
+      const id = [...pointersRef.current.keys()][0]
+      const p = pointersRef.current.get(id)!
+      touchRef.current = {
+        mode: 'touch-pan',
+        pointerId: id,
+        start: { x: p.x, y: p.y },
+        origin: { x: transform.x, y: transform.y },
+      }
+    } else if (count >= 2) {
+      const rect = el.getBoundingClientRect()
+      const m = twoPointerMetrics()
+      touchRef.current = {
+        mode: 'pinch',
+        startDist: m.dist,
+        startAngle: m.angle,
+        startMid: { x: m.mid.x - rect.left, y: m.mid.y - rect.top },
+        origin: { scale: transform.scale, x: transform.x, y: transform.y, bearing: transform.bearing },
+      }
+    }
+  }
+
+  // Custom hit-testing. The plan is drawn with a CSS 3D perspective tilt, and the
+  // browser's native pointer hit-test (e.target) is unreliable on the receding
+  // half of the tilt — top-row plots become unclickable at any non-zero pitch.
+  // So we unproject the screen point through the exact transform chain
+  // (perspective · translate · scale · rotateX · rotateZ) back to image space and
+  // run point-in-polygon ourselves. Works at every angle, like MapLibre's picking.
+  function localPointFromClient(clientX: number, clientY: number): Point | null {
+    const vp = viewportRef.current
+    if (!vp) return null
+    const rect = vp.getBoundingClientRect()
+    const vx = clientX - rect.left
+    const vy = clientY - rect.top
+    const M = planMatrix(transform, imageW, imageH, rect.width, rect.height)
+    // Solve perspective-projected M·(x,y,0,1) == (vx,vy) for image-space (x,y).
+    const A = M[0] - vx * M[12]
+    const B = M[1] - vx * M[13]
+    const C = vx * M[15] - M[3]
+    const D = M[4] - vy * M[12]
+    const E = M[5] - vy * M[13]
+    const F = vy * M[15] - M[7]
+    const det = A * E - B * D
+    if (Math.abs(det) < 1e-9) return null
+    return { x: (C * E - B * F) / det, y: (A * F - C * D) / det }
+  }
+
+  function plotIdAtPoint(clientX: number, clientY: number): string | null {
+    // Primary: let the BROWSER do the picking, exactly like the MapLibre map view.
+    // The rotate div is flat (coplanar img + SVG), so Chrome composites the
+    // polygons into ONE projected plane and hit-tests them correctly at EVERY
+    // tilt angle via elementFromPoint — no hand-rolled 3D math that could drift
+    // from the real render. (Per-polygon native hit-testing only failed earlier
+    // because preserve-3d kept each polygon as a separate, mis-tested 3D layer.)
+    if (typeof document !== 'undefined') {
+      const el = document.elementFromPoint(clientX, clientY)
+      const hit = el?.closest('[data-plot-id]')
+      const id = hit?.getAttribute('data-plot-id')
+      if (id) return id
+    }
+
+    // Fallback: geometric un-projection through the exact transform chain, for
+    // any browser that returns nothing on the receding half of the tilt.
+    const p = localPointFromClient(clientX, clientY)
+    if (!p) return null
+    const items = plotItems.items
+    // Topmost-first: the last-drawn polygon wins where they overlap.
+    for (let i = items.length - 1; i >= 0; i--) {
+      if (pointInPolygon(p.x, p.y, items[i].coords)) return items[i].plot.id
+    }
+    return null
+  }
+
+  // Mouse hover highlight + tooltip, also driven by the custom hit-test so it
+  // tracks plots across the whole tilted surface (not just the front half).
+  function updateHover(clientX: number, clientY: number) {
+    const id = plotIdAtPoint(clientX, clientY)
+    setHoveredPlotId((prev) => (prev === id ? prev : id))
+    const tip = tooltipRef.current
+    const vp = viewportRef.current
+    if (!tip || !vp) return
+    const plot = id ? plotById.get(id) : null
+    if (!plot) { tip.style.opacity = '0'; return }
+    const dim = plot.width_ft && plot.depth_ft ? ` - ${plot.width_ft}x${plot.depth_ft}` : ''
+    tip.innerHTML = `<b>Plot ${plot.plot_identifier}</b>${dim}`
+    tip.style.opacity = '1'
+    const rect = vp.getBoundingClientRect()
+    tip.style.left = `${clientX - rect.left}px`
+    tip.style.top = `${clientY - rect.top - 14}px`
+  }
+
   function handlePointerDown(e: React.PointerEvent<HTMLDivElement>) {
-    if (e.button !== 0 && e.button !== 2) return
     setShowHint(false)
+
+    // ── Touch: 1 finger = pan/tap, 2 fingers = pinch-zoom + twist-rotate ──
+    if (e.pointerType === 'touch') {
+      e.currentTarget.setPointerCapture(e.pointerId)
+      pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      // A single finger that barely moves is a tap → select the plot under it.
+      // A second finger (pinch) or any drag cancels the tap candidate.
+      tapRef.current = pointersRef.current.size === 1
+        ? { x: e.clientX, y: e.clientY, moved: false, plotId: plotIdAtPoint(e.clientX, e.clientY) }
+        : null
+      startTouchGesture(e.currentTarget)
+      return
+    }
+
+    // ── Mouse / pen: left = pan + click-select, right = tilt/rotate ──
+    if (e.button !== 0 && e.button !== 2) return
     e.currentTarget.setPointerCapture(e.pointerId)
     if (e.button === 2) {
+      tapRef.current = null
       dragRef.current = {
         mode: 'angle',
         pointerId: e.pointerId,
@@ -248,6 +382,7 @@ export default function SitePlanViewer({
         bearing: transform.bearing,
       }
     } else {
+      tapRef.current = { x: e.clientX, y: e.clientY, moved: false, plotId: plotIdAtPoint(e.clientX, e.clientY) }
       dragRef.current = {
         mode: 'pan',
         pointerId: e.pointerId,
@@ -258,8 +393,65 @@ export default function SitePlanViewer({
   }
 
   function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    // ── Touch gestures ──
+    if (e.pointerType === 'touch') {
+      if (!pointersRef.current.has(e.pointerId)) return
+      pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      // Cancel the tap candidate once the finger travels past a small threshold.
+      if (tapRef.current && !tapRef.current.moved) {
+        if (Math.hypot(e.clientX - tapRef.current.x, e.clientY - tapRef.current.y) > 10) {
+          tapRef.current.moved = true
+        }
+      }
+      const g = touchRef.current
+      if (!g) return
+
+      if (g.mode === 'pinch' && pointersRef.current.size >= 2) {
+        const rect = e.currentTarget.getBoundingClientRect()
+        const m = twoPointerMetrics()
+        const mid = { x: m.mid.x - rect.left, y: m.mid.y - rect.top }
+        const scaleFactor = m.dist / (g.startDist || 1)
+        const nextScale = Math.min(Math.max(g.origin.scale * scaleFactor, minScale), maxScale)
+        // Keep the image point under the initial finger-midpoint anchored as we zoom.
+        const imagePoint = {
+          x: (g.startMid.x - g.origin.x) / g.origin.scale,
+          y: (g.startMid.y - g.origin.y) / g.origin.scale,
+        }
+        setTransform((current) => clampTransform({
+          scale: nextScale,
+          x: mid.x - imagePoint.x * nextScale,
+          y: mid.y - imagePoint.y * nextScale,
+          pitch: current.pitch,
+          bearing: g.origin.bearing + (m.angle - g.startAngle),
+        }))
+        return
+      }
+
+      if (g.mode === 'touch-pan' && pointersRef.current.size === 1) {
+        const p = pointersRef.current.get(e.pointerId)!
+        setTransform((current) => clampTransform({
+          ...current,
+          x: g.origin.x + p.x - g.start.x,
+          y: g.origin.y + p.y - g.start.y,
+        }))
+      }
+      return
+    }
+
+    // ── Mouse / pen ──
     const drag = dragRef.current
-    if (!drag || drag.pointerId !== e.pointerId) return
+    if (!drag || drag.pointerId !== e.pointerId) {
+      // Not dragging → run the hover hit-test so highlight/tooltip follow the cursor.
+      if (e.pointerType === 'mouse') updateHover(e.clientX, e.clientY)
+      return
+    }
+
+    // Cancel the click-to-select candidate once the cursor moves past a threshold.
+    if (tapRef.current && !tapRef.current.moved) {
+      if (Math.hypot(e.clientX - tapRef.current.x, e.clientY - tapRef.current.y) > 6) {
+        tapRef.current.moved = true
+      }
+    }
 
     if (drag.mode === 'angle') {
       const dx = e.clientX - drag.start.x
@@ -279,9 +471,42 @@ export default function SitePlanViewer({
     }))
   }
 
+  // A tap/click that didn't move and landed on a plot → open that plot.
+  function selectTappedPlot() {
+    if (tapRef.current && !tapRef.current.moved && tapRef.current.plotId) {
+      const plot = plotById.get(tapRef.current.plotId)
+      if (plot) setSelectedPlot(plot)
+    }
+  }
+
   function endDrag(e: React.PointerEvent<HTMLDivElement>) {
+    if (e.pointerType === 'touch') {
+      pointersRef.current.delete(e.pointerId)
+      if (pointersRef.current.size === 0) {
+        selectTappedPlot()
+        tapRef.current = null
+        touchRef.current = null
+      } else if (pointersRef.current.size === 1) {
+        // Drop from 2→1 fingers: hand off to a fresh pan with the remaining finger
+        // (using current transform as origin) so the view doesn't jump.
+        tapRef.current = null
+        startTouchGesture(e.currentTarget)
+      }
+      return
+    }
+
+    // ── Mouse / pen ──
     const drag = dragRef.current
     if (drag?.pointerId === e.pointerId) dragRef.current = null
+    selectTappedPlot()
+    tapRef.current = null
+  }
+
+  function tiltBy(delta: number) {
+    setTransform((current) => clampTransform({
+      ...current,
+      pitch: Math.min(62, Math.max(0, current.pitch + delta)),
+    }))
   }
 
   function zoomBy(multiplier: number) {
@@ -305,18 +530,6 @@ export default function SitePlanViewer({
     const url = typeof window !== 'undefined' ? window.location.href : ''
     if (navigator.share) { navigator.share({ title: `${project.name} - Site Plan`, url }).catch(() => {}) }
     else if (navigator.clipboard) { navigator.clipboard.writeText(url).catch(() => {}) }
-  }
-
-  function showTooltip(e: React.PointerEvent<SVGPolygonElement>, plot: SitePlanPlot) {
-    setHoveredPlotId(plot.id)
-    const tip = tooltipRef.current
-    if (!tip || !viewportRef.current) return
-    const dim = plot.width_ft && plot.depth_ft ? ` - ${plot.width_ft}x${plot.depth_ft}` : ''
-    tip.innerHTML = `<b>Plot ${plot.plot_identifier}</b>${dim}`
-    tip.style.opacity = '1'
-    const rect = viewportRef.current.getBoundingClientRect()
-    tip.style.left = `${e.clientX - rect.left}px`
-    tip.style.top = `${e.clientY - rect.top - 14}px`
   }
 
   function hideTooltip() {
@@ -353,15 +566,31 @@ export default function SitePlanViewer({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 4 : 8 }}>
-          <button onClick={handleShare} aria-label="Share" style={{ ...iconBtnStyle, width: isMobile ? 32 : 36, height: isMobile ? 32 : 36 }}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" /></svg>
-          </button>
           {!isMobile && (
             <>
+              <button onClick={handleShare} aria-label="Share" style={iconBtnStyle}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" /></svg>
+              </button>
               <Link href={`/project/${project.slug}/documents`} style={ghostBtnStyle}>Documents</Link>
               <Link href={`/map?project=${project.slug}`} style={ghostBtnStyle}>Map view</Link>
             </>
           )}
+
+          {/* Mobile: compact icon buttons so every secondary action stays visible */}
+          {isMobile && (
+            <>
+              <Link href={`/map?project=${project.slug}`} aria-label="Map view" style={{ ...iconBtnStyle, width: 34, height: 34 }}>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" /><line x1="8" y1="2" x2="8" y2="18" /><line x1="16" y1="6" x2="16" y2="22" /></svg>
+              </Link>
+              <Link href={`/project/${project.slug}/documents`} aria-label="Documents" style={{ ...iconBtnStyle, width: 34, height: 34 }}>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /></svg>
+              </Link>
+              <button onClick={handleShare} aria-label="Share" style={{ ...iconBtnStyle, width: 34, height: 34 }}>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" /></svg>
+              </button>
+            </>
+          )}
+
           <Link href={`/book?project=${project.slug}`} style={{ ...primaryBtnStyle, padding: isMobile ? '8px 12px' : '9px 18px', fontSize: isMobile ? 12 : 13 }}>
             {isMobile ? 'Visit' : 'Schedule visit'}
           </Link>
@@ -377,13 +606,14 @@ export default function SitePlanViewer({
         onPointerMove={handlePointerMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
+        onPointerLeave={hideTooltip}
         onDoubleClick={resetView}
         onContextMenu={(e) => e.preventDefault()}
         style={{
           background: SOFT_BG,
           touchAction: 'none',
           cursor: dragRef.current?.mode === 'angle' ? 'grabbing' : dragRef.current ? 'grabbing' : 'grab',
-          perspective: 1400,
+          perspective: PERSPECTIVE,
         }}
       >
         <div
@@ -415,7 +645,12 @@ export default function SitePlanViewer({
                 height: imageH,
                 transformOrigin: '50% 50%',
                 transform: `rotateX(${transform.pitch}deg) rotateZ(${transform.bearing}deg)`,
-                transformStyle: 'preserve-3d',
+                // MUST stay flat (no preserve-3d). The img + polygon SVG are coplanar,
+                // so flattening looks identical but composites them into ONE projected
+                // plane. With preserve-3d here, Chrome keeps each polygon as a separate
+                // 3D layer and its native hit-test fails on the receding (top) half of
+                // the rotateX tilt — making top-half plots unclickable. Flattening fixes
+                // the hit-test while the outer/scale divs keep perspective on the tilt.
               }}
             >
               {project.imageUrl ? (
@@ -448,6 +683,7 @@ export default function SitePlanViewer({
                   return (
                     <polygon
                       key={plot.id}
+                      data-plot-id={plot.id}
                       points={points}
                       fill={fill}
                       fillOpacity={matches ? (hovered ? 0.64 : 0.42) : 0.05}
@@ -456,13 +692,6 @@ export default function SitePlanViewer({
                       strokeWidth={Math.max(1.5 / transform.scale, 0.8)}
                       vectorEffect="non-scaling-stroke"
                       style={{ cursor: 'pointer', transition: 'fill-opacity .12s, stroke-opacity .12s' }}
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onPointerMove={(e) => showTooltip(e, plot)}
-                      onPointerLeave={hideTooltip}
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        setSelectedPlot(plot)
-                      }}
                     />
                   )
                 })}
@@ -499,6 +728,16 @@ export default function SitePlanViewer({
         )}
 
         <div style={{ position: 'absolute', right: 16, bottom: 16, zIndex: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {isMobile && (
+            <>
+              <button onClick={() => tiltBy(10)} aria-label="Tilt up" style={viewerControlStyle}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M18 15l-6-6-6 6" /></svg>
+              </button>
+              <button onClick={() => tiltBy(-10)} aria-label="Tilt down" style={viewerControlStyle}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
+              </button>
+            </>
+          )}
           <button onClick={() => zoomBy(1.2)} aria-label="Zoom in" style={viewerControlStyle}>+</button>
           <button onClick={() => zoomBy(1 / 1.2)} aria-label="Zoom out" style={viewerControlStyle}>-</button>
           <button onClick={resetView} aria-label="Reset view" style={viewerControlStyle}>
@@ -517,7 +756,9 @@ export default function SitePlanViewer({
             }}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M5 9l-3 3 3 3" /><path d="M9 5l3-3 3 3" /><path d="M15 19l-3 3-3-3" /><path d="M19 9l3 3-3 3" /><path d="M2 12h20" /><path d="M12 2v20" /></svg>
-            Left-drag to pan - right-drag to tilt/rotate - scroll to zoom
+            {isMobile
+              ? 'Drag to pan · pinch to zoom · twist to rotate · tilt buttons for angle'
+              : 'Left-drag to pan - right-drag to tilt/rotate - scroll to zoom'}
           </div>
         )}
 
@@ -553,6 +794,67 @@ function normalizePolygon(coords: [number, number][] | null, imageW: number, ima
   }
 
   return normalized
+}
+
+// ── 4×4 matrix helpers (row-major, length-16 flat arrays) for hit-testing ──
+// Replicate the exact CSS transform chain so a screen point can be unprojected
+// back to image space. Points are column vectors; result R = M·P.
+type Mat = number[]
+
+function matMul(a: Mat, b: Mat): Mat {
+  const r = new Array(16).fill(0)
+  for (let i = 0; i < 4; i++)
+    for (let j = 0; j < 4; j++) {
+      let s = 0
+      for (let k = 0; k < 4; k++) s += a[i * 4 + k] * b[k * 4 + j]
+      r[i * 4 + j] = s
+    }
+  return r
+}
+
+const mTranslate = (x: number, y: number, z: number): Mat =>
+  [1, 0, 0, x, 0, 1, 0, y, 0, 0, 1, z, 0, 0, 0, 1]
+const mScale = (x: number, y: number, z: number): Mat =>
+  [x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1]
+const mRotX = (a: number): Mat => {
+  const c = Math.cos(a), s = Math.sin(a)
+  return [1, 0, 0, 0, 0, c, -s, 0, 0, s, c, 0, 0, 0, 0, 1]
+}
+const mRotZ = (a: number): Mat => {
+  const c = Math.cos(a), s = Math.sin(a)
+  return [c, -s, 0, 0, s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+}
+const mPersp = (d: number): Mat =>
+  [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -1 / d, 1]
+
+// Forward transform: image-space (x, y, 0) → viewport-local pixels, matching the
+// nested divs: perspective(viewport) · translate(t.x,t.y) · scale(t.scale) ·
+// [rotateX(pitch) · rotateZ(bearing) about image centre].
+function planMatrix(t: Transform, imageW: number, imageH: number, vw: number, vh: number): Mat {
+  const rad = Math.PI / 180
+  const cx = imageW / 2, cy = imageH / 2
+  const vox = vw / 2, voy = vh / 2 // perspective-origin: 50% 50%
+  const persp = matMul(matMul(mTranslate(vox, voy, 0), mPersp(PERSPECTIVE)), mTranslate(-vox, -voy, 0))
+  let M = matMul(persp, mTranslate(t.x, t.y, 0))
+  M = matMul(M, mScale(t.scale, t.scale, 1))
+  M = matMul(M, mTranslate(cx, cy, 0))
+  M = matMul(M, mRotX(t.pitch * rad))
+  M = matMul(M, mRotZ(t.bearing * rad))
+  M = matMul(M, mTranslate(-cx, -cy, 0))
+  return M
+}
+
+// Even-odd ray-cast point-in-polygon. poly is image-space [[x, y], ...].
+function pointInPolygon(px: number, py: number, poly: number[][]): boolean {
+  let inside = false
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i][0], yi = poly[i][1]
+    const xj = poly[j][0], yj = poly[j][1]
+    const intersect = (yi > py) !== (yj > py) &&
+      px < ((xj - xi) * (py - yi)) / (yj - yi) + xi
+    if (intersect) inside = !inside
+  }
+  return inside
 }
 
 const iconBtnStyle: React.CSSProperties = {

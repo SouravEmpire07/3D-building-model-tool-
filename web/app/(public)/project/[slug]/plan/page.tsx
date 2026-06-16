@@ -52,7 +52,7 @@ export default async function SitePlanPage({ params }: { params: Promise<Params>
   }
 
   return (
-    <div style={{ height: '100vh', overflow: 'hidden' }}>
+    <div style={{ height: '100dvh', overflow: 'hidden' }}>
       <SitePlanViewerClient
         project={viewerProject}
         plots={(plots ?? []) as unknown as SitePlanPlot[]}

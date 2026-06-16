@@ -17,14 +17,24 @@ export default function EntryPopup() {
   const [submitError, setSubmitError] = useState('')
   const overlayRef = useRef<HTMLDivElement>(null)
   const cardRef = useRef<HTMLDivElement>(null)
+  const [isMobile, setIsMobile] = useState(false)
 
   // +91 + 10 digits
   const isPhoneValid = phone.length === 13
 
-  // Auto-open after 1.5s (session-gated)
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)')
+    const update = () => setIsMobile(mq.matches)
+    update()
+    mq.addEventListener('change', update)
+    return () => mq.removeEventListener('change', update)
+  }, [])
+
+  // Auto-open (session-gated). Hold off longer on mobile so the map is seen first.
   useEffect(() => {
     if (sessionStorage.getItem(SESSION_KEY)) return
-    const timer = setTimeout(() => setVisible(true), 1500)
+    const mobile = window.matchMedia('(max-width: 767px)').matches
+    const timer = setTimeout(() => setVisible(true), mobile ? 4000 : 1500)
     return () => clearTimeout(timer)
   }, [])
 
@@ -40,14 +50,14 @@ export default function EntryPopup() {
     gsap.fromTo(overlayRef.current, { opacity: 0 }, { opacity: 1, duration: 0.25 })
     gsap.fromTo(
       cardRef.current,
-      { opacity: 0, y: 14, scale: 0.98 },
-      { opacity: 1, y: 0, scale: 1, duration: 0.3, ease: 'power2.out', delay: 0.05 }
+      { opacity: 0, y: isMobile ? '100%' : 14, scale: isMobile ? 1 : 0.98 },
+      { opacity: 1, y: 0, scale: 1, duration: isMobile ? 0.34 : 0.3, ease: 'power2.out', delay: 0.05 }
     )
-  }, [visible])
+  }, [visible, isMobile])
 
   function dismiss() {
     if (!overlayRef.current || !cardRef.current) { close(); return }
-    gsap.to(cardRef.current, { opacity: 0, y: 10, scale: 0.98, duration: 0.2, ease: 'power2.in' })
+    gsap.to(cardRef.current, { opacity: 0, y: isMobile ? '100%' : 10, scale: isMobile ? 1 : 0.98, duration: 0.22, ease: 'power2.in' })
     gsap.to(overlayRef.current, { opacity: 0, duration: 0.25, delay: 0.1, onComplete: close })
   }
 
@@ -91,19 +101,19 @@ export default function EntryPopup() {
   return (
     <div
       ref={overlayRef}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
       style={{ background: 'rgba(22,19,15,0.40)', backdropFilter: 'blur(4px)' }}
       onClick={(e) => { if (e.target === e.currentTarget) dismiss() }}
     >
       <div
         ref={cardRef}
-        style={{ width: '100%', maxWidth: 420, borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--shadow-lg)', background: 'var(--surface)' }}
+        style={{ width: '100%', maxWidth: isMobile ? '100%' : 420, borderRadius: isMobile ? '16px 16px 0 0' : 8, overflow: 'hidden', boxShadow: 'var(--shadow-lg)', background: 'var(--surface)' }}
         role="dialog"
         aria-modal="true"
         aria-label="Request a callback"
       >
         {/* Header — Forest Green */}
-        <div style={{ position: 'relative', background: 'var(--forest-green)', color: '#fff', padding: '34px 34px 38px' }}>
+        <div style={{ position: 'relative', background: 'var(--forest-green)', color: '#fff', padding: isMobile ? '26px 22px 30px' : '34px 34px 38px' }}>
           <button
             onClick={dismiss}
             aria-label="Close"
@@ -111,7 +121,7 @@ export default function EntryPopup() {
           >
             ✕
           </button>
-          <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--t-h1)', lineHeight: 0.98, margin: 0, textTransform: 'uppercase' }}>
+          <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: isMobile ? 'var(--t-h2)' : 'var(--t-h1)', lineHeight: 0.98, margin: 0, textTransform: 'uppercase' }}>
             Talk to a<br />plot advisor
           </h2>
           <p style={{ margin: '8px 0 0', opacity: 0.85, fontSize: 14, fontFamily: 'var(--font-body)', fontWeight: 300 }}>
@@ -122,7 +132,7 @@ export default function EntryPopup() {
         </div>
 
         {/* Body */}
-        <div style={{ padding: '34px' }}>
+        <div style={{ padding: isMobile ? '24px 22px calc(24px + env(safe-area-inset-bottom))' : '34px' }}>
           {(formState === 'FORM' || formState === 'SUBMITTING') && (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>

@@ -37,7 +37,7 @@ async function handlePOST(request: NextRequest) {
     name?: string; phone?: string; email?: string;
     date?: string; time?: string;
     ownTransport?: boolean; notes?: string;
-    project?: string;
+    project?: string; plot?: string;
   };
   try {
     body = await request.json();
@@ -45,7 +45,7 @@ async function handlePOST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
   }
 
-  const { name, phone, email, date, time, ownTransport = false, notes, project } = body;
+  const { name, phone, email, date, time, ownTransport = false, notes, project, plot } = body;
 
   // ── Validation ────────────────────────────────────────────────────────────────
   if (!name?.trim())
@@ -96,11 +96,16 @@ async function handlePOST(request: NextRequest) {
   const projectLabel = projectName ?? project ?? null;
 
   // ── Pickup note (stored in lead_engagements) ──────────────────────────────────
+  // Append the selected plot + project so the lead carries what the visitor was
+  // looking at (e.g. "… | Plot: P2-01 | Project: Manchanbale").
   const basePickupNote = ownTransport
     ? "Booked via website — own transport, no pickup needed."
     : `Booked via website — ${notes?.trim() || "pickup point not specified"}`;
-  const pickupNote = projectLabel
-    ? `${basePickupNote} | Project: ${projectLabel}`
+  const noteTags: string[] = [];
+  if (plot?.trim()) noteTags.push(`Plot: ${plot.trim()}`);
+  if (projectLabel) noteTags.push(`Project: ${projectLabel}`);
+  const pickupNote = noteTags.length
+    ? `${basePickupNote} | ${noteTags.join(" | ")}`
     : basePickupNote;
 
   // ── Xbot Supabase project (leads / lead_engagements) — primary write ──────────

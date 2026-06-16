@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { gsap } from 'gsap'
 import Image from 'next/image'
+import PlotPricingLive from '@/components/plot/PlotPricingLive'
 import type { MapProject, PanelData, Landmark, SelectedPlot } from './MaplibreMap'
 
 const DIMENSION_SIDES: { key: 'north_ft' | 'east_ft' | 'south_ft' | 'west_ft'; label: string }[] = [
@@ -286,23 +287,23 @@ export default function SidePanel({
                 </div>
               )}
 
-              {/* Area + price */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                <div style={{ background: 'var(--n-50)', borderRadius: 6, padding: 10 }}>
-                  <div style={{ fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--n-500)', fontFamily: 'var(--font-body)' }}>Area</div>
-                  <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--t-h3)', lineHeight: 1, marginTop: 5, color: 'var(--ink)' }}>
-                    {selectedPlot.areaSqft
-                      ? <>{selectedPlot.areaSqft.toLocaleString('en-IN')} <small style={{ fontSize: 10, fontWeight: 500, color: 'var(--n-500)' }}>sqft</small></>
-                      : '—'}
-                  </div>
-                </div>
-                <div style={{ background: 'var(--n-50)', borderRadius: 6, padding: 10 }}>
-                  <div style={{ fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--n-500)', fontFamily: 'var(--font-body)' }}>Price</div>
-                  <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--t-h3)', lineHeight: 1, marginTop: 5, color: 'var(--ink)' }}>
-                    {selectedPlot.totalPrice ? formatPrice(selectedPlot.totalPrice) : '—'}
-                  </div>
+              {/* Area */}
+              <div style={{ background: 'var(--n-50)', borderRadius: 6, padding: 10 }}>
+                <div style={{ fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--n-500)', fontFamily: 'var(--font-body)' }}>Area</div>
+                <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--t-h3)', lineHeight: 1, marginTop: 5, color: 'var(--ink)' }}>
+                  {selectedPlot.areaSqft
+                    ? <>{selectedPlot.areaSqft.toLocaleString('en-IN')} <small style={{ fontSize: 10, fontWeight: 500, color: 'var(--n-500)' }}>sqft</small></>
+                    : '—'}
                 </div>
               </div>
+
+              {/* Pricing — with additional-charges dropdown */}
+              {selectedPlot.totalPrice != null && (
+                <div style={{ marginTop: 10 }}>
+                  <div style={{ fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--n-500)', fontFamily: 'var(--font-body)', marginBottom: 7 }}>Pricing</div>
+                  <PlotPricingLive plotId={selectedPlot.id} totalPrice={selectedPlot.totalPrice} areaSqft={selectedPlot.areaSqft} />
+                </div>
+              )}
             </div>
           ) : (
             /* ── Project info ────────────────────────────────── */
@@ -451,7 +452,11 @@ export default function SidePanel({
               Book visit
             </button>
             <button
-              onClick={onViewSitePlan}
+              onClick={
+                selectedPlot
+                  ? () => router.push(`/project/${encodeURIComponent(project.slug)}/plot/${encodeURIComponent(selectedPlot.identifier)}`)
+                  : onViewSitePlan
+              }
               style={{
                 flex: 1.618,
                 padding: '10px 12px',
@@ -466,7 +471,7 @@ export default function SidePanel({
                 transition: 'background .18s',
               }}
             >
-              View site plan ›
+              {selectedPlot ? 'Full details ›' : 'View site plan ›'}
             </button>
           </div>
         )}

@@ -66,10 +66,21 @@ Polygon Coordinates (non-obvious — read carefully)
 - The public plan viewer must flip y in `normalizePolygon` — see `SitePlanViewer.tsx`.
 
 Known Gotchas
+- Plan viewer 3D hit-test: the innermost rotate div in `SitePlanViewer.tsx` (the one with
+  `rotateX(pitch)`) must stay FLAT — do NOT add `transformStyle: 'preserve-3d'` to it. The
+  img + polygon SVG are coplanar; with preserve-3d Chrome keeps each polygon as a separate
+  3D layer and native hit-testing fails on the receding (top) half of the tilt, making
+  top-half plots unclickable. Only the outer/scale divs keep preserve-3d (to carry the
+  viewport `perspective` onto the tilt). Plot picking (`plotIdAtPoint`) uses
+  `document.elementFromPoint()` as the primary hit-test (the browser's own projection, like
+  the MapLibre map view — correct at every tilt because the plane is flat), with a manual
+  `planMatrix` un-projection + point-in-polygon as a fallback. Do NOT go back to reading
+  `e.target` at pointerdown: `setPointerCapture` is taken on the viewport in the same handler.
 - Plan viewer pointer capture: the viewport pan handler calls `setPointerCapture`, which
-  can swallow clicks on polygons and FilterBar controls. Any interactive overlay inside
-  the viewport (filter pills, plot polygons, popups) must call `e.stopPropagation()` on
-  `onPointerDown` so the pan capture never starts on those elements.
+  can swallow clicks on FilterBar controls and the popup. Those overlays must call
+  `e.stopPropagation()` on `onPointerDown`. Plot polygons do the OPPOSITE — they must NOT
+  stop pointerdown propagation, because the viewport handler needs the event to run the
+  hit-test and set up tap/pan. Selection happens at the viewport level, not on the polygon.
 - Landmark route double-pin: `LandmarkRoute.tsx` draws only the route line. Do NOT add
   a destination marker there — `MaplibreMap.tsx` already places landmark markers for all
   `panelData.landmarks`. Adding one in the route component creates a duplicate.
@@ -81,9 +92,16 @@ Known Gotchas
   pay the animation bundle cost. AnimationsProvider wraps animation-heavy routes.
 - Component memoization: FilterBar, PlotPopup, Gallery are wrapped in React.memo() to prevent
   unnecessary re-renders when parent state (zoom/pan/hover) updates. Prop identity matters.
-- Mobile viewport heights: Use `100dvh` (dynamic viewport height) instead of `100vh` for layouts that must 
-  respect iOS address/navigation bars. `100vh` locks and can hide content on iOS. Check NavaLandingClient, 
-  BrochureSection, map/page, book/page for examples.
+- Mobile viewport heights: Use literal `100dvh` (dynamic viewport — no mobile nav-bar overlap) for
+  full-screen shells. On desktop `100dvh` == `100vh`, so it changes nothing there. Do NOT route these
+  heights through a CSS variable (e.g. `var(--app-height)`): full-screen containers whose visible
+  content is all `position:absolute; inset:0` (NavaLandingClient, BrochureSection) collapse to 0px —
+  blank screen — if the variable ever fails to resolve (stale dev CSS, load order). A literal value
+  can't fail this way. Inline styles can't carry a `100vh` fallback declaration; where a real `<style>`
+  block exists (e.g. book/page `.shell`) use the dual declaration `min-height:100vh; min-height:100dvh;`.
+- Do NOT run `pnpm build` while the dev server is running — `next build` overwrites the same `.next/`
+  the dev server serves from, corrupting its chunks/CSS (stale styles → blank/broken pages). Stop the
+  dev server first, or use `.\node_modules\.bin\tsc.CMD --noEmit` to type-check without touching `.next`.
 - Mobile-first responsive strategy: Use inline `isMobile = window.innerWidth < 768` checks in components
   that need conditional rendering. Hide heavy content (xsquaredLogo, navigation text) on mobile; keep
   critical actions visible (buttons, links). FilterBar and SitePlanViewer have examples.

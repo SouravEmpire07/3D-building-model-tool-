@@ -421,8 +421,9 @@ interface FormState {
   selDate: Date | null; selTime: string;
 }
 
-function BookingForm({ projectSlug, onSuccess }: {
+function BookingForm({ projectSlug, plotIdentifier, onSuccess }: {
   projectSlug?: string;
+  plotIdentifier?: string;
   onSuccess: (s: { name: string; phone: string; email: string; when: string; transport: string; pickup: string }) => void;
 }) {
   const [form, setForm] = useState<FormState>({
@@ -475,6 +476,7 @@ function BookingForm({ projectSlug, onSuccess }: {
           ownTransport: form.ownTransport,
           notes,
           project: projectSlug || undefined,
+          plot: plotIdentifier || undefined,
         }),
       });
       const data = await res.json();
@@ -498,6 +500,26 @@ function BookingForm({ projectSlug, onSuccess }: {
 
   return (
     <form onSubmit={handleSubmit} noValidate style={{ width: "100%", maxWidth: "620px" }}>
+
+      {/* ── Selected-plot context (carried from the plot detail page) ────── */}
+      {plotIdentifier && (
+        <div style={{
+          display: "flex", alignItems: "center", gap: "10px",
+          padding: "12px 16px", marginBottom: "4px",
+          background: `color-mix(in srgb, ${N.forest} 8%, #fff)`,
+          border: `1px solid color-mix(in srgb, ${N.forest} 30%, transparent)`,
+          borderRadius: "10px",
+        }}>
+          <span style={{
+            width: "8px", height: "8px", borderRadius: "50%",
+            background: N.forestDeep, flexShrink: 0,
+          }} />
+          <span style={{ fontFamily: BODY, fontSize: "13px", color: N.n600 }}>
+            Enquiring about <strong style={{ color: N.ink, fontWeight: 600 }}>Plot {plotIdentifier}</strong>
+            {projectSlug ? ` — we'll attach it to your visit.` : "."}
+          </span>
+        </div>
+      )}
 
       {/* ── Section 1: Your details ─────────────────────────────────────── */}
       <section style={{ padding: "34px 0", borderBottom: `1px solid ${N.n200}`, paddingTop: "8px" }}>
@@ -738,6 +760,7 @@ function ConfirmationScreen({ result, onReset }: { result: BookingResult; onRese
 function BookPageInner() {
   const searchParams = useSearchParams();
   const projectSlug = searchParams.get("project") ?? undefined;
+  const plotIdentifier = searchParams.get("plot") ?? undefined;
   const [confirmed, setConfirmed] = useState<BookingResult | null>(null);
 
   return (
@@ -751,7 +774,7 @@ function BookPageInner() {
         }
 
         /* Layout */
-        .shell { min-height: 100dvh; display: grid; grid-template-columns: minmax(340px, 470px) 1fr; align-items: start; }
+        .shell { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(340px, 470px) 1fr; align-items: start; }
 
         /* Form grid helpers */
         .fgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
@@ -856,7 +879,7 @@ function BookPageInner() {
             />
           ) : (
             <div style={{ width: "100%" }}>
-              <BookingForm projectSlug={projectSlug} onSuccess={(r) => setConfirmed(r)} />
+              <BookingForm projectSlug={projectSlug} plotIdentifier={plotIdentifier} onSuccess={(r) => setConfirmed(r)} />
             </div>
           )}
         </main>

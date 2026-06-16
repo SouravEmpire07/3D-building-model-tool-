@@ -58,6 +58,11 @@ const DEFAULT_CENTER: [number, number] = [77.5946, 12.9716]
 const DEFAULT_ZOOM = 10
 
 const PANEL_W = 312
+// Keep in sync with BottomSheet MINI_DVH / PEEK_DVH — the base-view toggle sits
+// just above the sheet at whichever snap it's resting on (full reuses peek since
+// the toggle is hidden behind the expanded sheet anyway).
+const MINI_SHEET_DVH = 9
+const PEEK_SHEET_DVH = 38
 
 export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-ink.png', logoWhite = '/logo-white.png', xsquaredLogo = null }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -74,6 +79,16 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
   const [selectedPlot, setSelectedPlot] = useState<SelectedPlot | null>(null)
   const [highZoom, setHighZoom] = useState(false)
   const [baseView, setBaseView] = useState<'satellite' | 'normal'>('satellite')
+  const [isMobile, setIsMobile] = useState(false)
+  const [sheetSnap, setSheetSnap] = useState<'mini' | 'peek' | 'full'>('peek')
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)')
+    const update = () => setIsMobile(mq.matches)
+    update()
+    mq.addEventListener('change', update)
+    return () => mq.removeEventListener('change', update)
+  }, [])
 
   const totalProjects = projects.filter((p) => p.available_count > 0).length
   const totalAvailable = projects.reduce((s, p) => s + p.available_count, 0)
@@ -301,7 +316,11 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
       bounds.extend([selectedProject.longitude, selectedProject.latitude])
       bounds.extend([landmark.longitude, landmark.latitude])
       map.fitBounds(bounds, {
-        padding: { top: 90, bottom: 90, left: 90, right: PANEL_W + 50 },
+        // Mobile: the sheet minimizes, so reserve a little room at the bottom for
+        // its title bar; desktop: reserve room on the right for the side panel.
+        padding: isMobile
+          ? { top: 80, bottom: 120, left: 36, right: 36 }
+          : { top: 90, bottom: 90, left: 90, right: PANEL_W + 50 },
         maxZoom: 15,
         duration: 800,
       })
@@ -310,7 +329,7 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
       map.easeTo({
         center: [selectedProject.longitude, selectedProject.latitude],
         zoom: 15.3,
-        padding: { right: PANEL_W, top: 0, bottom: 0, left: 0 },
+        padding: isMobile ? { top: 0, bottom: 0, left: 0, right: 0 } : { right: PANEL_W, top: 0, bottom: 0, left: 0 },
         duration: 650,
       })
     }
@@ -327,40 +346,50 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
 
   return (
     <div className="flex flex-col h-full">
-      {/* Topbar — 68px */}
+      {/* Topbar */}
       <div
         style={{
-          height: 68,
+          height: isMobile ? 56 : 68,
           flexShrink: 0,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '0 34px',
+          gap: 12,
+          padding: isMobile ? '0 16px' : '0 34px',
           background: 'var(--paper)',
           borderBottom: '1px solid var(--n-100)',
           zIndex: 40,
         }}
       >
         {/* Left: logo (links back to brochure) */}
-        <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none' }}>
-          <Image src={logoDark} alt="Company logo" height={30} width={75} style={{ height: 30, width: 'auto' }} unoptimized />
-          {xsquaredLogo && (
+        <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none', flexShrink: 0, minWidth: 0 }}>
+          <Image src={logoDark} alt="Company logo" height={30} width={75} style={{ height: isMobile ? 24 : 30, width: 'auto' }} unoptimized />
+          {xsquaredLogo && !isMobile && (
             <Image src={xsquaredLogo} alt="" height={22} width={75} style={{ height: 22, width: 'auto', borderLeft: '1px solid var(--n-300)', paddingLeft: 10 }} unoptimized />
           )}
         </Link>
 
         {/* Right: counts + callback button */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 21 }}>
-          <span style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--n-500)' }}>
-            <strong style={{ fontFamily: 'var(--font-display)', color: 'var(--ink)', fontSize: 23, fontWeight: 700 }}>
-              {totalProjects}
-            </strong>
-            {' '}projects ·{' '}
-            <strong style={{ fontFamily: 'var(--font-display)', color: 'var(--ink)', fontSize: 23, fontWeight: 700 }}>
-              {totalAvailable}
-            </strong>
-            {' '}plots available
-          </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 10 : 21, minWidth: 0 }}>
+          {isMobile ? (
+            <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--n-500)', whiteSpace: 'nowrap' }}>
+              <strong style={{ fontFamily: 'var(--font-display)', color: 'var(--ink)', fontSize: 16, fontWeight: 700 }}>
+                {totalAvailable}
+              </strong>
+              {' '}plots
+            </span>
+          ) : (
+            <span style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--n-500)' }}>
+              <strong style={{ fontFamily: 'var(--font-display)', color: 'var(--ink)', fontSize: 23, fontWeight: 700 }}>
+                {totalProjects}
+              </strong>
+              {' '}projects ·{' '}
+              <strong style={{ fontFamily: 'var(--font-display)', color: 'var(--ink)', fontSize: 23, fontWeight: 700 }}>
+                {totalAvailable}
+              </strong>
+              {' '}plots available
+            </span>
+          )}
           <button
             onClick={() => window.dispatchEvent(new CustomEvent('open-entry-popup'))}
             style={{
@@ -368,18 +397,19 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
               color: '#fff',
               fontFamily: 'var(--font-body)',
               fontWeight: 500,
-              fontSize: 14,
-              padding: '11px 24px',
+              fontSize: isMobile ? 13 : 14,
+              padding: isMobile ? '8px 14px' : '11px 24px',
               border: 'none',
               borderRadius: 4,
               cursor: 'pointer',
               transition: 'background .18s',
               whiteSpace: 'nowrap',
+              flexShrink: 0,
             }}
             onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--indian-700)' }}
             onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--indian-red)' }}
           >
-            Request callback
+            {isMobile ? 'Callback' : 'Request callback'}
           </button>
         </div>
       </div>
@@ -390,10 +420,16 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
 
         <LandmarkRoute map={mapInstance} from={routeFrom} to={routeTo} />
 
-        {/* Base-view toggle — satellite vs normal street map */}
+        {/* Base-view toggle — satellite vs normal street map.
+            On mobile it lifts above the peeking bottom sheet (~38dvh, see BottomSheet
+            PEEK_DVH) when a project is selected — bottom-left avoids the top FilterBar
+            (SitePlanLayer) and bottom-right NavigationControl. */}
         <div
           style={{
-            position: 'absolute', left: 12, bottom: 12, zIndex: 30,
+            position: 'absolute', left: 12, zIndex: 30,
+            top: 'auto',
+            bottom: isMobile && selectedProject ? `calc(${sheetSnap === 'mini' ? MINI_SHEET_DVH : PEEK_SHEET_DVH}dvh + 12px)` : 12,
+            transition: 'bottom 0.34s cubic-bezier(0.32,0.72,0,1)',
             display: 'flex', gap: 2, padding: 3,
             background: 'var(--surface)', borderRadius: 8,
             border: '1px solid var(--n-100)', boxShadow: 'var(--shadow-md)',
@@ -458,6 +494,7 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
             onLandmarkSelect={handleLandmarkSelect}
             onPlotBack={() => setSelectedPlot(null)}
             onViewSitePlan={handleViewSitePlan}
+            onSnapChange={setSheetSnap}
           />
         </div>
       </div>

@@ -71,7 +71,9 @@ function FilterBar({
   onFacingChange,
   counts,
 }: FilterBarProps) {
-  const [collapsed, setCollapsed] = useState(false)
+  // Start collapsed on mobile so the map/site plan isn't covered on entry; the
+  // Filters button opens it. Desktop keeps filters expanded.
+  const [collapsed, setCollapsed] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768)
   const [isMobile, setIsMobile] = useState(false)
 
   useEffect(() => {
@@ -114,10 +116,9 @@ function FilterBar({
         position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10,
         pointerEvents: 'none',
         display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between',
-        gap: isMobile ? 8 : 10,
+        gap: isMobile ? 8 : '8px 10px',
         padding: isMobile ? '8px 12px' : '10px 14px',
         flexWrap: isMobile ? 'wrap' : 'nowrap',
-        rowGap: isMobile ? 8 : 8,
       }}
     >
       {/* Controls cluster */}
@@ -127,7 +128,7 @@ function FilterBar({
           pointerEvents: 'auto',
           display: 'flex',
           alignItems: isMobile ? 'stretch' : 'center',
-          gap: isMobile ? 8 : 10,
+          gap: isMobile ? 8 : '8px 10px',
           padding: collapsed ? (isMobile ? '6px 8px' : '6px 8px') : (isMobile ? '8px 10px' : '8px 12px'),
           background: 'rgba(246,243,237,0.94)',
           backdropFilter: 'blur(8px)',
@@ -135,7 +136,6 @@ function FilterBar({
           borderRadius: 10,
           boxShadow: 'var(--shadow-md)',
           flexWrap: 'wrap',
-          rowGap: 8,
           flexDirection: isMobile && !collapsed ? 'column' : 'row',
           width: isMobile && !collapsed ? '100%' : 'auto',
         }}
@@ -205,7 +205,7 @@ function FilterBar({
             pointerEvents: 'auto',
             display: 'flex',
             alignItems: 'center',
-            gap: 12,
+            gap: '6px 12px',
             padding: '8px 12px',
             background: 'rgba(246,243,237,0.94)',
             backdropFilter: 'blur(8px)',
@@ -213,7 +213,6 @@ function FilterBar({
             borderRadius: 10,
             boxShadow: 'var(--shadow-md)',
             flexWrap: 'wrap',
-            rowGap: 6,
           }}
         >
           {(['available', 'booked', 'blocked'] as const).map((s) => (

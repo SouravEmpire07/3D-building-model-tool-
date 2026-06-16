@@ -51,6 +51,9 @@ const HERO_PHOTO = '/images/center-image.jpg'
 
 export default function BrochureSection({ projectName = 'MANCHANBALE', projectSlug, floatingPlaneImageUrl, heroImageUrl, photos, logoDark = '/logo-ink.png', xsquaredLogo = null }: Props) {
   const router = useRouter()
+  // Component is loaded with ssr:false, so window is available on first render —
+  // initialise synchronously to avoid a flash of the desktop animation on phones.
+  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768)
   const stageWrapRef = useRef<HTMLDivElement>(null)
   const tilesRef = useRef<HTMLDivElement[]>([])
   const heroPlaneRef = useRef<HTMLDivElement>(null)
@@ -73,6 +76,16 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', projectSl
   }, [projectSlug, router])
 
   useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth < 768)
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+  }, [])
+
+  useEffect(() => {
+    // Mobile renders a static hero (see render branch) — skip the heavy
+    // ScrollTrigger scrub, float loop, and mousemove parallax entirely.
+    if (isMobile) return
+
     const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v))
     const lerp = (a: number, b: number, t: number) => a + (b - a) * t
     const ease = (t: number) => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
@@ -167,7 +180,128 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', projectSl
       cancelAnimationFrame(rafId)
       window.removeEventListener('mousemove', onMouseMove)
     }
-  }, [])
+  }, [isMobile])
+
+  // ── Mobile: static 100dvh hero — no pinned scroll, no browser-bar mismatch ──
+  if (isMobile) {
+    return (
+      <div
+        style={{
+          position: 'relative',
+          height: '100dvh',
+          overflow: 'hidden',
+          background: 'var(--paper)',
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
+        <style>{`
+          @keyframes brochure-rise { from { opacity: 0; transform: translateY(16px) } to { opacity: 1; transform: translateY(0) } }
+          .brochure-m-rise { animation: brochure-rise .6s cubic-bezier(0.16,1,0.3,1) both; }
+          @media (prefers-reduced-motion: reduce) { .brochure-m-rise { animation: none; } }
+        `}</style>
+
+        {/* Ambient brand wash */}
+        <div style={{
+          position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none',
+          background: `
+            radial-gradient(60% 40% at 50% 32%, color-mix(in srgb, #B5B1A7 18%, transparent), transparent 70%),
+            radial-gradient(50% 40% at 80% 90%, color-mix(in srgb, #35898D 9%, transparent), transparent 70%)
+          `,
+        }} />
+
+        {/* Header */}
+        <header style={{
+          position: 'relative', zIndex: 2,
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          padding: '16px 20px',
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+            <Image src={logoDark} alt="Company logo" height={22} width={60} style={{ height: 22, width: 'auto' }} unoptimized />
+          </div>
+          <button
+            onClick={() => router.push(projectSlug ? `/map?project=${projectSlug}` : '/map')}
+            style={{
+              fontFamily: 'var(--font-body)', fontSize: 11, letterSpacing: '0.14em',
+              textTransform: 'uppercase', color: 'var(--n-600)',
+              background: 'none', border: 'none', cursor: 'pointer',
+              opacity: 0.8, padding: '8px 10px', minHeight: 44,
+            }}
+          >
+            Skip to map
+          </button>
+        </header>
+
+        {/* Hero content */}
+        <div
+          className="brochure-m-rise"
+          style={{
+            position: 'relative', zIndex: 1, flex: 1,
+            display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+            gap: 28, padding: '8px 20px', minHeight: 0,
+          }}
+        >
+          {/* Image card */}
+          <div style={{
+            position: 'relative', width: '100%', maxWidth: 440, aspectRatio: '4 / 3',
+            borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--shadow-lg)',
+            border: '1px solid rgba(255,255,255,.5)', flexShrink: 1,
+          }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={heroImageUrl ?? HERO_PHOTO}
+              alt={projectName}
+              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+            />
+          </div>
+
+          {/* Project name lockup */}
+          <div style={{ textAlign: 'center' }}>
+            <div style={{
+              fontFamily: 'var(--font-body)', fontWeight: 300, textTransform: 'uppercase',
+              letterSpacing: '0.28em', fontSize: 'clamp(30px, 9vw, 52px)',
+              color: '#BF9871', lineHeight: 1, marginLeft: '0.28em',
+            }}>
+              {projectName}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 12 }}>
+              <span style={{
+                fontFamily: 'var(--font-body)', fontWeight: 300, letterSpacing: '0.18em',
+                fontSize: 12, color: 'var(--n-500)', textTransform: 'lowercase',
+              }}>
+                by
+              </span>
+              <Image src={logoDark} alt="Company logo" height={20} width={50} style={{ height: 20, width: 'auto', opacity: 0.75 }} unoptimized />
+            </div>
+          </div>
+        </div>
+
+        {/* CTA pinned to bottom */}
+        <div style={{
+          position: 'relative', zIndex: 2,
+          padding: '0 20px calc(24px + env(safe-area-inset-bottom))',
+        }}>
+          <button
+            onClick={() => router.push(projectSlug ? `/project/${projectSlug}/plan` : '/map')}
+            style={{
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10,
+              width: '100%', padding: '16px 24px',
+              fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 17,
+              textTransform: 'uppercase', letterSpacing: '0.04em',
+              background: 'var(--forest-deep)', color: '#fff',
+              border: 'none', borderRadius: 4, cursor: 'pointer',
+              boxShadow: 'var(--shadow-md)', minHeight: 44,
+            }}
+          >
+            XPLORE THE SITE
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+              <path d="M5 12h14M13 6l6 6-6 6" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <>
