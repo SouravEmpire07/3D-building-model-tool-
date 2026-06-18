@@ -11,6 +11,8 @@ interface FileUploadProps {
   /** Set true for private buckets (e.g. plot-docs). onUpload receives the
    *  storage path instead of a public URL; the "View" link is hidden. */
   isPrivate?: boolean
+  /** Small helper line under the upload button (e.g. recommended resolution). */
+  hint?: string
   onUpload: (urlOrPath: string) => void
 }
 
@@ -21,6 +23,7 @@ export default function FileUpload({
   accept,
   currentUrl,
   isPrivate = false,
+  hint,
   onUpload,
 }: FileUploadProps) {
   const [uploading, setUploading] = useState(false)
@@ -114,6 +117,7 @@ export default function FileUpload({
         disabled={uploading}
       />
 
+      {hint && <p className="mt-1 text-xs text-gray-400">{hint}</p>}
       {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
     </div>
   )

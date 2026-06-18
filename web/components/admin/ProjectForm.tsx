@@ -248,6 +248,7 @@ export default function ProjectForm({ project }: ProjectFormProps) {
           storagePath={`${formId}/site-plan.jpg`}
           accept="image/*"
           currentUrl={sitePlanUrl}
+          hint="Recommended: at least 2000px on the longest side for crisp zoom. Any aspect ratio — the plan is shown in full. PNG or JPG."
           onUpload={(url) => {
             setSitePlanUrl(url)
             const img = new window.Image()
@@ -293,7 +294,7 @@ export default function ProjectForm({ project }: ProjectFormProps) {
           <img
             src={heroImageUrl}
             alt="Hero preview"
-            className="mb-2 w-full h-40 object-cover rounded-md border border-gray-200"
+            className="mb-2 w-full h-40 object-contain bg-gray-50 rounded-md border border-gray-200"
           />
         )}
         <FileUpload
@@ -302,6 +303,7 @@ export default function ProjectForm({ project }: ProjectFormProps) {
           storagePath={`${formId}/hero.jpg`}
           accept="image/*"
           currentUrl={heroImageUrl}
+          hint="Recommended: 1920×1080px or larger, 16:9 landscape. This fills the screen full-bleed, so crop to a 16:9 frame before uploading."
           onUpload={setHeroImageUrl}
         />
       </div>
@@ -316,7 +318,7 @@ export default function ProjectForm({ project }: ProjectFormProps) {
           <img
             src={floatingPlaneUrl}
             alt="Floating plane preview"
-            className="mb-2 w-full h-40 object-cover rounded-md border border-gray-200"
+            className="mb-2 w-full h-40 object-contain bg-gray-50 rounded-md border border-gray-200"
           />
         )}
         <FileUpload
@@ -325,6 +327,7 @@ export default function ProjectForm({ project }: ProjectFormProps) {
           storagePath={`${formId}/floating-plane.jpg`}
           accept="image/*"
           currentUrl={floatingPlaneUrl}
+          hint="Recommended: 1920×1080px, 16:9 landscape. Fills the 3D plane full-bleed — crop to 16:9 before uploading."
           onUpload={setFloatingPlaneUrl}
         />
       </div>
@@ -332,7 +335,7 @@ export default function ProjectForm({ project }: ProjectFormProps) {
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">
           Surrounding Tile Photos{' '}
-          <span className="font-normal text-gray-400">— 6 parallax tiles (order matters)</span>
+          <span className="font-normal text-gray-400">— 6 parallax tiles (order matters). Recommended ≈1000×800px each, landscape.</span>
         </label>
         <div className="grid grid-cols-3 gap-3">
           {Array.from({ length: 6 }, (_, i) => (
@@ -343,7 +346,7 @@ export default function ProjectForm({ project }: ProjectFormProps) {
                 <img
                   src={tileImages[i]!}
                   alt={`Tile ${i + 1} preview`}
-                  className="mb-1 w-full h-24 object-cover rounded border border-gray-200"
+                  className="mb-1 w-full h-24 object-contain bg-gray-50 rounded border border-gray-200"
                 />
               )}
               <FileUpload
@@ -371,6 +374,7 @@ export default function ProjectForm({ project }: ProjectFormProps) {
         storagePath={`${formId}/thumbnail.jpg`}
         accept="image/*"
         currentUrl={thumbnailUrl}
+        hint="Recommended: 1280×800px, landscape (≈16:10). Shown on the map project card — crop to ~16:10 to avoid cropping."
         onUpload={setThumbnailUrl}
       />
 

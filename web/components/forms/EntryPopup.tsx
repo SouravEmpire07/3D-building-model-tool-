@@ -3,10 +3,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { gsap } from 'gsap'
 import PhoneInput from './PhoneInput'
+import Turnstile from './Turnstile'
+import { getDeviceId } from '@/lib/device-id'
 
 type FormState = 'FORM' | 'SUBMITTING' | 'DONE'
 
 const SESSION_KEY = 'popup_shown'
+const CAPTCHA_REQUIRED = !!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
 
 export default function EntryPopup() {
   const [visible, setVisible] = useState(false)
@@ -18,6 +21,8 @@ export default function EntryPopup() {
   const overlayRef = useRef<HTMLDivElement>(null)
   const cardRef = useRef<HTMLDivElement>(null)
   const [isMobile, setIsMobile] = useState(false)
+  const [captchaToken, setCaptchaToken] = useState('')
+  const deviceIdRef = useRef<string>('')
 
   // +91 + 10 digits
   const isPhoneValid = phone.length === 13
@@ -28,6 +33,13 @@ export default function EntryPopup() {
     update()
     mq.addEventListener('change', update)
     return () => mq.removeEventListener('change', update)
+  }, [])
+
+  // Capture a stable device id for anti-abuse (cookie-independent).
+  useEffect(() => {
+    getDeviceId().then((id) => {
+      deviceIdRef.current = id
+    })
   }, [])
 
   // Auto-open (session-gated). Hold off longer on mobile so the map is seen first.
@@ -69,6 +81,10 @@ export default function EntryPopup() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!name.trim() || !isPhoneValid) return
+    if (CAPTCHA_REQUIRED && !captchaToken) {
+      setSubmitError('Please complete the verification check.')
+      return
+    }
     setFormState('SUBMITTING')
     setSubmitError('')
 
@@ -80,6 +96,8 @@ export default function EntryPopup() {
           name: name.trim(),
           phone,
           job_title: jobTitle.trim() || undefined,
+          device_id: deviceIdRef.current,
+          captcha_token: captchaToken,
         }),
       })
 
@@ -91,7 +109,14 @@ export default function EntryPopup() {
       setFormState('DONE')
       setTimeout(dismiss, 2000)
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Something went wrong. Please try again.')
+      const code = err instanceof Error ? err.message : ''
+      setSubmitError(
+        code === 'rate_limited'
+          ? 'You have reached the limit for now. Please try again later.'
+          : code === 'captcha_failed'
+            ? 'Verification failed. Please complete the check and retry.'
+            : 'Something went wrong. Please try again.'
+      )
       setFormState('FORM')
     }
   }
@@ -177,13 +202,15 @@ export default function EntryPopup() {
                 />
               </div>
 
+              <Turnstile onToken={setCaptchaToken} />
+
               {submitError && (
                 <p style={{ fontSize: 12, color: 'var(--indian-red)', background: 'color-mix(in srgb, var(--indian-red) 10%, #fff)', padding: '8px 12px', borderRadius: 4 }}>{submitError}</p>
               )}
 
               <button
                 type="submit"
-                disabled={formState === 'SUBMITTING' || !name.trim() || !isPhoneValid}
+                disabled={formState === 'SUBMITTING' || !name.trim() || !isPhoneValid || (CAPTCHA_REQUIRED && !captchaToken)}
                 style={{ width: '100%', padding: '14px 24px', background: 'var(--forest-deep)', color: '#fff', border: 'none', borderRadius: 4, fontFamily: 'var(--font-body)', fontWeight: 500, fontSize: 16, cursor: 'pointer', opacity: (formState === 'SUBMITTING' || !name.trim() || !isPhoneValid) ? 0.4 : 1, transition: 'background .18s' }}
               >
                 {formState === 'SUBMITTING' ? 'Submitting…' : 'Request callback'}

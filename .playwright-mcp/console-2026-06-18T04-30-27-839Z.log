@@ -1,0 +1,12 @@
+[     494ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:3000/_next/static/chunks/0amb_next_dist_08xc7r_._.js:2477
+[     764ms] [LOG] [HMR] connected @ http://localhost:3000/_next/static/chunks/0amb_next_dist_08xc7r_._.js:2477
+[    2280ms] [WARNING] Error with Permissions-Policy header: Unrecognized feature: 'browsing-topics'. @ :0
+[    2738ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:3000/_next/static/chunks/0amb_next_dist_08xc7r_._.js:2477
+[    3114ms] [LOG] [HMR] connected @ http://localhost:3000/_next/static/chunks/0amb_next_dist_08xc7r_._.js:2477
+[    3577ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/0amb_next_dist_08xc7r_._.js:2477
+[    3740ms] [LOG] [Fast Refresh] done in 285ms @ http://localhost:3000/_next/static/chunks/0amb_next_dist_08xc7r_._.js:2477
+[    5405ms] [WARNING] Image with src "https://etwzcmtqprtoczxdkxga.supabase.co/storage/v1/object/public/project-media/branding/company-logo.png?v=1781166092686" has either width or height modified, but not the other. If you use CSS to change the size of your image, also include the styles 'width: "auto"' or 'height: "auto"' to maintain the aspect ratio. @ http://localhost:3000/_next/static/chunks/0amb_next_dist_08xc7r_._.js:2477
+[11886803ms] [LOG] [HMR] connected @ http://localhost:3000/_next/static/chunks/0amb_next_dist_08xc7r_._.js:2477
+[11886923ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/0amb_next_dist_08xc7r_._.js:2477
+[11888429ms] [LOG] [Fast Refresh] done in 1621ms @ http://localhost:3000/_next/static/chunks/0amb_next_dist_08xc7r_._.js:2477
+[11958876ms] [ERROR] WebSocket connection to 'ws://localhost:3000/_next/webpack-hmr?id=JcYCrmf0B3RfETlYoRRCO' failed:  @ http://localhost:3000/_next/static/chunks/0amb_next_dist_client_0u2-gs_._.js:13422

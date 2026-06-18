@@ -66,7 +66,7 @@ function Gallery({ images }: Props) {
           key={current.id}
           src={current.image_url}
           alt={`Plot image ${activeIndex + 1}`}
-          className="w-full h-full object-cover"
+          className="w-full h-full object-contain"
         />
 
         {images.length > 1 && (
@@ -105,12 +105,12 @@ function Gallery({ images }: Props) {
             <button
               key={img.id}
               onClick={() => setActiveIndex(i)}
-              className={`relative flex-shrink-0 w-16 h-16 rounded overflow-hidden transition-opacity ${
+              className={`relative flex-shrink-0 w-16 h-16 rounded overflow-hidden bg-neutral-100 transition-opacity ${
                 i === activeIndex ? 'ring-2 ring-neutral-900 opacity-100' : 'opacity-60 hover:opacity-90'
               }`}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={img.image_url} alt={`Thumbnail ${i + 1}`} className="w-full h-full object-cover" />
+              <img src={img.image_url} alt={`Thumbnail ${i + 1}`} className="w-full h-full object-contain" />
             </button>
           ))}
         </div>

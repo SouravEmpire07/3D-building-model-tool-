@@ -522,7 +522,7 @@ export default function PlotForm({
                     <img
                       src={img.image_url}
                       alt=""
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-contain"
                     />
                     <button
                       onClick={() => handleRemoveImage(img.id)}
@@ -539,6 +539,7 @@ export default function PlotForm({
               bucket="plot-gallery"
               storagePath={`${projectId}/${plot!.id}/${Date.now()}.jpg`}
               accept="image/*"
+              hint="Recommended: 1600×900px (16:9), landscape. The gallery shows the whole image, so any ratio works — 16:9 fills the frame best."
               onUpload={handleAddImage}
             />
           </>

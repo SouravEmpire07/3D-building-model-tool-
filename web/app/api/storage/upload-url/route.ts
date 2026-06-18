@@ -15,8 +15,35 @@ const ALLOWED_BUCKETS = [
 
 type AllowedBucket = (typeof ALLOWED_BUCKETS)[number]
 
+// Per-bucket content-type allowlist (defense in depth alongside the bucket's own
+// allowed_mime_types). project-media is a general bucket (images, pdf, spreadsheets,
+// video) so it uses a broad category check.
+const BUCKET_MIME: Record<AllowedBucket, RegExp> = {
+  'site-plans': /^(image\/(png|jpeg|webp)|application\/pdf)$/,
+  'thumbnails': /^image\/(png|jpeg|webp)$/,
+  'brochures': /^(application\/pdf|image\/(png|jpeg))$/,
+  'plot-gallery': /^image\/(png|jpeg|webp)$/,
+  'plot-360': /^image\/(png|jpeg|webp)$/,
+  'plot-docs': /^(application\/pdf|image\/(png|jpeg))$/,
+  'project-media': /^(image\/|video\/|application\/pdf$|application\/vnd\.|text\/csv$)/,
+}
+
+// Reject path traversal / absolute paths / odd characters so a caller can't write
+// outside the intended key space.
+function isSafePath(p: string): boolean {
+  return (
+    p.length > 0 &&
+    p.length <= 256 &&
+    !p.startsWith('/') &&
+    !p.includes('..') &&
+    !p.includes('//') &&
+    !p.includes('\\') &&
+    /^[A-Za-z0-9/._-]+$/.test(p)
+  )
+}
+
 export async function POST(request: NextRequest) {
-  // Validate admin session via cookie-based SSR client
+  // 1) Must be a signed-in, ACTIVE ADMIN — not merely an authenticated user.
   const sessionClient = await createSessionClient()
   const {
     data: { user },
@@ -26,6 +53,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
   }
 
+  const { data: admin } = await sessionClient
+    .from('admins')
+    .select('id')
+    .eq('id', user.id)
+    .eq('is_active', true)
+    .maybeSingle()
+
+  if (!admin) {
+    return NextResponse.json({ error: 'forbidden' }, { status: 403 })
+  }
+
+  // 2) Validate the request.
   let body: unknown
   try {
     body = await request.json()
@@ -42,12 +81,17 @@ export async function POST(request: NextRequest) {
   if (!bucket || !path || !content_type) {
     return NextResponse.json({ error: 'invalid_request' }, { status: 400 })
   }
-
   if (!ALLOWED_BUCKETS.includes(bucket as AllowedBucket)) {
     return NextResponse.json({ error: 'invalid_bucket' }, { status: 400 })
   }
+  if (!isSafePath(path)) {
+    return NextResponse.json({ error: 'invalid_path' }, { status: 400 })
+  }
+  if (!BUCKET_MIME[bucket as AllowedBucket].test(content_type)) {
+    return NextResponse.json({ error: 'invalid_content_type' }, { status: 400 })
+  }
 
-  // Use service role to generate the signed upload URL (bypasses bucket RLS)
+  // 3) Use service role to mint the signed upload URL (bypasses bucket RLS).
   const serviceClient = createClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
@@ -61,7 +105,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'storage_error' }, { status: 500 })
   }
 
-  // plot-docs is a private bucket — callers must request signed read URLs separately
+  // plot-docs is a private bucket — callers request signed read URLs separately
   if (bucket === 'plot-docs') {
     return NextResponse.json({ upload_url: data.signedUrl })
   }

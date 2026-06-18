@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database'
 import { withCors, handleCorsPreflight } from '@/lib/cors'
+import { guardSubmission } from '@/lib/abuse-guard'
 
 function createServiceClient() {
   return createClient<Database>(
@@ -26,10 +27,12 @@ async function handlePOST(request: NextRequest) {
     return NextResponse.json({ success: false, error: 'invalid_request' }, { status: 400 })
   }
 
-  const { name, phone, job_title } = body as {
+  const { name, phone, job_title, device_id, captcha_token } = body as {
     name?: string
     phone?: string
     job_title?: string
+    device_id?: string
+    captcha_token?: string
   }
 
   const cleanName = name?.trim()
@@ -38,6 +41,18 @@ async function handlePOST(request: NextRequest) {
 
   if (!cleanName || !/^\d{10}$/.test(cleanPhone)) {
     return NextResponse.json({ success: false, error: 'invalid_request' }, { status: 400 })
+  }
+
+  // Anti-abuse: CAPTCHA (when configured) + per-phone/IP/device quota. Refresh-proof.
+  const guard = await guardSubmission({
+    request,
+    kind: 'callback',
+    phone: cleanPhone,
+    deviceId: device_id,
+    captchaToken: captcha_token,
+  })
+  if (!guard.ok) {
+    return NextResponse.json({ success: false, error: guard.error }, { status: guard.status })
   }
 
   // ── PDIM DB (source of truth) — must succeed ──────────────────────────────────

@@ -25,17 +25,18 @@ function allowedOrigins(): string[] {
     .split(',')
     .map((o) => o.trim())
     .filter(Boolean)
+    .filter((o) => o !== '*') // never honor a wildcard — explicit origins only
   return [...DEFAULT_ALLOWED_ORIGINS, ...fromEnv]
 }
 
 // Returns the value to send in Access-Control-Allow-Origin, or null if the
 // request's Origin is not allowed (header omitted → browser blocks the read).
+// We echo only explicitly allow-listed origins — never '*' — so credentialed
+// cross-site requests can't be opened up by a stray env value.
 function resolveAllowOrigin(request: NextRequest): string | null {
   const origin = request.headers.get('origin')
   if (!origin) return null // same-origin / non-browser request — no CORS needed
-  const list = allowedOrigins()
-  if (list.includes('*')) return '*'
-  return list.includes(origin) ? origin : null
+  return allowedOrigins().includes(origin) ? origin : null
 }
 
 export function corsHeaders(request: NextRequest): Headers {

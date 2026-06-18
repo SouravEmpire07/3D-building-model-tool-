@@ -42,6 +42,29 @@ Hard Rules
 - Admin pages are utility tools: no GSAP, no Lenis, performance over aesthetics.
 - File uploads must use signed upload URLs and direct browser-to-Supabase upload.
 
+Security Invariants (read before touching auth, RLS, uploads, or public forms)
+- RLS authz is keyed on `private.is_admin()` (SECURITY DEFINER, in the non-PostgREST
+  `private` schema). Admin-write policies are `<table>_admin_all FOR ALL TO authenticated
+  USING (private.is_admin()) WITH CHECK (private.is_admin())`. NEVER write `USING (true)`
+  for the `authenticated` role — Supabase can mint authenticated sessions for non-admins.
+- "authenticated" != "admin". Every admin gate (`proxy.ts` guardAdmin, admin layout, admin
+  API routes such as `upload-url`) must verify membership in `public.admins` (is_active),
+  not merely that a user exists.
+- Admin provisioning is MANUAL (the auto-admin `on_auth_user_created` trigger was removed).
+  To add an admin: create the auth user, then `insert into public.admins (id, email,
+  is_active) select id, email, true from auth.users where email = '…'`.
+- Public signups must stay DISABLED in Supabase Auth; phone OTP was removed. The only
+  authenticated users are admins.
+- Public lead/booking writes go ONLY through the service-role API routes, which call
+  `guardSubmission()` (`lib/abuse-guard.ts` → `check_submission_quota`): per-IP(HMAC)/
+  device-fingerprint/phone limits + distinct-number spam check + Cloudflare Turnstile.
+  There is NO anon INSERT policy on `callback_leads` / `site_visit_bookings` — never re-add one.
+- Admin 2FA: TOTP, enforced via AAL2 in `proxy.ts` once enrolled at `/admin/security`.
+- `/api/map/esri-tiles` is host-allowlisted (`ibasemaps-api.arcgis.com` only). Do not relax
+  to arbitrary hosts — that reintroduces SSRF + ESRI key leakage.
+- Security headers / CSP live in `next.config.ts` (prod only). New external origins must be
+  added to the CSP connect/img/script/frame lists or they will be blocked.
+
 Performance Rules
 - Do not add `export const dynamic = 'force-dynamic'` to public pages unless the page truly must be dynamic.
 - Public cacheable Server Components should use `createStaticClient()` from `web/lib/supabase/server.ts`.

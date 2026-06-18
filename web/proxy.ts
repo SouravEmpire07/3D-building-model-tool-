@@ -16,7 +16,14 @@ function hostnameOf(request: NextRequest): string {
   return (request.headers.get('host') ?? '').split(':')[0].toLowerCase()
 }
 
-// Auth gate for the /admin/* route tree (unchanged behaviour).
+// Auth + authorization gate for the /admin/* route tree.
+//
+// SECURITY: being authenticated is NOT enough — the user must be an active row in
+// public.admins. (Supabase Auth can mint `authenticated` sessions for non-admins;
+// RLS now also enforces is_admin(), this is the matching app-layer gate.) Once an
+// admin has enrolled a TOTP factor we additionally require AAL2 for every admin
+// page. The MFA gate is self-bootstrapping: with no factor enrolled, nextLevel is
+// 'aal1' so nothing is enforced and the admin can reach /admin/security to enrol.
 async function guardAdmin(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl
 
@@ -46,16 +53,46 @@ async function guardAdmin(request: NextRequest): Promise<NextResponse> {
   } = await supabase.auth.getUser()
 
   const isLoginPage = pathname === '/admin/login'
+  const isMfaPage = pathname === '/admin/mfa'
 
   if (pathname === '/admin') {
     return NextResponse.redirect(new URL('/admin/projects', request.url))
   }
 
-  if (!isLoginPage && !user) {
+  // Not signed in → only the login page is reachable.
+  if (!user) {
+    if (isLoginPage) return supabaseResponse
     return NextResponse.redirect(new URL('/admin/login', request.url))
   }
 
-  if (isLoginPage && user) {
+  // Signed in → must be an active admin.
+  const { data: admin } = await supabase
+    .from('admins')
+    .select('id')
+    .eq('id', user.id)
+    .eq('is_active', true)
+    .maybeSingle()
+
+  if (!admin) {
+    // Authenticated but not an admin: allow only the login page (to sign in as an
+    // admin); block the rest. RLS already denies any data access regardless.
+    if (isLoginPage) return supabaseResponse
+    return NextResponse.redirect(new URL('/admin/login', request.url))
+  }
+
+  // Admin → enforce MFA (AAL2) once a TOTP factor exists.
+  let needsMfa = false
+  try {
+    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+    needsMfa = aal?.nextLevel === 'aal2' && aal?.currentLevel !== 'aal2'
+  } catch {
+    needsMfa = false // fail-open: never lock an admin out if the AAL check errors
+  }
+
+  if (needsMfa && !isMfaPage) {
+    return NextResponse.redirect(new URL('/admin/mfa', request.url))
+  }
+  if (!needsMfa && (isLoginPage || isMfaPage)) {
     return NextResponse.redirect(new URL('/admin/projects', request.url))
   }
 

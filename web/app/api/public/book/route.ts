@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 import { withCors, handleCorsPreflight } from "@/lib/cors";
+import { guardSubmission } from "@/lib/abuse-guard";
 
 // Fri / Sat / Sun only
 const OPEN_DAYS = new Set([0, 5, 6]); // Sun, Fri, Sat
@@ -38,6 +39,7 @@ async function handlePOST(request: NextRequest) {
     date?: string; time?: string;
     ownTransport?: boolean; notes?: string;
     project?: string; plot?: string;
+    device_id?: string; captcha_token?: string;
   };
   try {
     body = await request.json();
@@ -45,7 +47,7 @@ async function handlePOST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
   }
 
-  const { name, phone, email, date, time, ownTransport = false, notes, project, plot } = body;
+  const { name, phone, email, date, time, ownTransport = false, notes, project, plot, device_id, captcha_token } = body;
 
   // ── Validation ────────────────────────────────────────────────────────────────
   if (!name?.trim())
@@ -66,6 +68,21 @@ async function handlePOST(request: NextRequest) {
     return NextResponse.json({ error: "Please select a Friday, Saturday, or Sunday" }, { status: 400 });
   if (!ALLOWED_TIMES.has(time))
     return NextResponse.json({ error: "Please select a time between 9 AM and 4 PM" }, { status: 400 });
+
+  // Anti-abuse: CAPTCHA (when configured) + per-phone/IP/device quota. Refresh-proof.
+  const guard = await guardSubmission({
+    request,
+    kind: "booking",
+    phone,
+    deviceId: device_id,
+    captchaToken: captcha_token,
+  });
+  if (!guard.ok) {
+    const msg = guard.error === "captcha_failed"
+      ? "Verification failed. Please complete the check and try again."
+      : "Too many requests. Please try again later.";
+    return NextResponse.json({ error: msg }, { status: guard.status });
+  }
 
   // ── PDIM Supabase client + project lookup ─────────────────────────────────────
   // Resolve the booked project (id for the PDIM booking row, name for the note).

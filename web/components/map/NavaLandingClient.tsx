@@ -53,9 +53,13 @@ export default function NavaLandingClient({ projects, logoWhite = '/logo-white.p
   useEffect(() => {
     if (!projects.length) return
 
+    // Escape each character — project names are admin-entered (DB). Without this a
+    // name like `<img src=x onerror=...>` would inject markup via innerHTML below.
+    const escChar = (c: string) =>
+      c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : c === '"' ? '&quot;' : c === "'" ? '&#39;' : c
     const splitText = (text: string) =>
       text.split('').map(c =>
-        `<span style="display:inline-block;opacity:0">${c === ' ' ? ' ' : c}</span>`
+        `<span style="display:inline-block;opacity:0">${c === ' ' ? ' ' : escChar(c)}</span>`
       ).join('')
 
     function animateOut(): Promise<void> {

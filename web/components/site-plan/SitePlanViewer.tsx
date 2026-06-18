@@ -346,7 +346,11 @@ export default function SitePlanViewer({
     const plot = id ? plotById.get(id) : null
     if (!plot) { tip.style.opacity = '0'; return }
     const dim = plot.width_ft && plot.depth_ft ? ` - ${plot.width_ft}x${plot.depth_ft}` : ''
-    tip.innerHTML = `<b>Plot ${plot.plot_identifier}</b>${dim}`
+    // plot_identifier is admin-entered — escape before innerHTML (dim is numeric).
+    const safeId = String(plot.plot_identifier).replace(/[&<>"']/g, (c) =>
+      c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : c === '"' ? '&quot;' : '&#39;'
+    )
+    tip.innerHTML = `<b>Plot ${safeId}</b>${dim}`
     tip.style.opacity = '1'
     const rect = vp.getBoundingClientRect()
     tip.style.left = `${clientX - rect.left}px`

@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, useMemo, Suspense } from "react";
+import { useState, useMemo, useEffect, useRef, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Image from "next/image";
+import Turnstile from "@/components/forms/Turnstile";
+import { getDeviceId } from "@/lib/device-id";
 
 // ─── Design tokens ────────────────────────────────────────────────────────────
 
@@ -30,6 +32,7 @@ const N = {
 const DISPLAY = "'Barlow Semi Condensed', 'DIN Condensed', sans-serif";
 const BODY    = "'Poppins', system-ui, sans-serif";
 const SPECTRUM = `linear-gradient(90deg, ${N.brickGrey} 0%, ${N.indianRed} 38%, ${N.pickleRed} 66%, ${N.forest} 100%)`;
+const CAPTCHA_REQUIRED = !!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
 // ─── Calendar constants ───────────────────────────────────────────────────────
 
@@ -434,6 +437,12 @@ function BookingForm({ projectSlug, plotIdentifier, onSuccess }: {
   const [errs, setErrs]     = useState<Record<string, string>>({});
   const [apiErr, setApiErr] = useState("");
   const [loading, setLoading] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const deviceIdRef = useRef<string>("");
+
+  useEffect(() => {
+    getDeviceId().then((id) => { deviceIdRef.current = id; });
+  }, []);
 
   function set<K extends keyof FormState>(k: K, v: FormState[K]) {
     setForm((p) => ({ ...p, [k]: v }));
@@ -459,6 +468,10 @@ function BookingForm({ projectSlug, plotIdentifier, onSuccess }: {
       document.getElementById(`field-${firstErrId}`)?.querySelector("input")?.focus();
       return;
     }
+    if (CAPTCHA_REQUIRED && !captchaToken) {
+      setApiErr("Please complete the verification check below.");
+      return;
+    }
     setLoading(true);
     const notes = form.ownTransport
       ? "Arriving in own vehicle — no pickup needed."
@@ -477,6 +490,8 @@ function BookingForm({ projectSlug, plotIdentifier, onSuccess }: {
           notes,
           project: projectSlug || undefined,
           plot: plotIdentifier || undefined,
+          device_id: deviceIdRef.current,
+          captcha_token: captchaToken,
         }),
       });
       const data = await res.json();
@@ -645,11 +660,16 @@ function BookingForm({ projectSlug, plotIdentifier, onSuccess }: {
         </div>
       )}
 
+      {/* ── Anti-spam verification ────────────────────────────────────────── */}
+      <div style={{ paddingTop: "21px" }}>
+        <Turnstile onToken={setCaptchaToken} />
+      </div>
+
       {/* ── Submit ────────────────────────────────────────────────────────── */}
-      <div style={{ padding: "34px 0 13px", display: "flex", flexDirection: "column", gap: "13px" }}>
+      <div style={{ padding: "21px 0 13px", display: "flex", flexDirection: "column", gap: "13px" }}>
         <button
           type="submit"
-          disabled={loading}
+          disabled={loading || (CAPTCHA_REQUIRED && !captchaToken)}
           style={{
             fontFamily: BODY, fontWeight: 500, fontSize: "17px",
             letterSpacing: "0.02em",

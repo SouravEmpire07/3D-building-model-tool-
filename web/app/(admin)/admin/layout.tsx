@@ -7,7 +7,21 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     data: { user },
   } = await supabase.auth.getUser()
 
+  // Render bare (no sidebar, no admin chrome) for the login/MFA pages and for any
+  // non-admin session. proxy.ts handles the redirects; this is defense in depth so
+  // the admin shell is never assembled for a non-admin. RLS denies data regardless.
   if (!user) {
+    return <>{children}</>
+  }
+
+  const { data: admin } = await supabase
+    .from('admins')
+    .select('id')
+    .eq('id', user.id)
+    .eq('is_active', true)
+    .maybeSingle()
+
+  if (!admin) {
     return <>{children}</>
   }
 
