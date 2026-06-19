@@ -1,11 +1,49 @@
-import { createServerClient } from '@/lib/supabase/server'
+import type { Metadata } from 'next'
+import { createServerClient, createStaticClient } from '@/lib/supabase/server'
 import { notFound } from 'next/navigation'
 import PlotDetailView from '@/components/plot/PlotDetailView'
 import type { PlotStatus, SiteDimension } from '@/components/site-plan/types'
+import { JsonLd } from '@/components/seo/JsonLd'
+import { jsonLdGraph, plotJsonLd, placeJsonLd, breadcrumbJsonLd } from '@/lib/seo/jsonld'
+import { buildMetadata } from '@/lib/seo/metadata'
+import { BRAND, LOCATION, KEYWORDS, formatINR } from '@/lib/seo/site'
 
 interface Params {
   slug: string
   identifier: string
+}
+
+export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
+  const { slug, identifier } = await params
+  const supabase = createStaticClient()
+  const { data: plot } = await supabase
+    .from('plots')
+    .select('plot_identifier, status, area_sqft, facing, total_price, projects!inner(name, slug, is_published)')
+    .eq('projects.slug', slug)
+    .eq('projects.is_published', true)
+    .eq('plot_identifier', identifier)
+    .single()
+
+  if (!plot) return { title: 'Plot not found', robots: { index: false, follow: false } }
+
+  const project = plot.projects as unknown as { name: string }
+  const area = plot.area_sqft != null ? `${Math.round(Number(plot.area_sqft))} sq ft` : ''
+  const price = plot.total_price != null ? formatINR(Number(plot.total_price)) : ''
+  const titleBits = [`Plot ${plot.plot_identifier}`, area, plot.facing ? `${plot.facing}-facing` : '']
+    .filter(Boolean)
+    .join(' · ')
+  const title = `${titleBits} — ${project.name}, ${LOCATION.area}`
+  const description =
+    `${area ? `${area} ` : ''}${plot.facing ? `${plot.facing}-facing ` : ''}residential plot in ${project.name}, ` +
+    `${LOCATION.locality}, ${LOCATION.area}. ${price ? `Priced at ${price}. ` : ''}` +
+    `${plot.status === 'available' ? 'Available now. ' : ''}Book a free site visit with ${BRAND.legalName}.`
+
+  return buildMetadata({
+    title,
+    description,
+    path: `/project/${slug}/plot/${plot.plot_identifier}`,
+    keywords: KEYWORDS,
+  })
 }
 
 export default async function PlotDetailPage({ params }: { params: Promise<Params> }) {
@@ -51,8 +89,37 @@ export default async function PlotDetailPage({ params }: { params: Promise<Param
   const images = [...(plot.plot_images ?? [])].sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0))
   const charges = [...(plot.plot_charges ?? [])].sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0))
 
+  const lat = project.latitude != null ? Number(project.latitude) : null
+  const lng = project.longitude != null ? Number(project.longitude) : null
+  const firstImage = images[0]?.image_url ?? project.hero_image_url ?? null
+  const dimension =
+    plot.width_ft != null && plot.depth_ft != null ? `${plot.width_ft} × ${plot.depth_ft} ft` : null
+
   return (
-    <PlotDetailView
+    <>
+      <JsonLd
+        data={jsonLdGraph(
+          plotJsonLd({
+            projectName: project.name,
+            projectSlug: project.slug,
+            identifier: plot.plot_identifier,
+            status: plot.status,
+            areaSqft: plot.area_sqft != null ? Number(plot.area_sqft) : null,
+            facing: plot.facing,
+            dimension,
+            totalPrice: plot.total_price != null ? Number(plot.total_price) : null,
+            image: firstImage,
+          }),
+          placeJsonLd({ name: project.name, lat, lng }),
+          breadcrumbJsonLd([
+            { name: 'Home', url: '/' },
+            { name: project.name, url: `/project/${project.slug}` },
+            { name: 'Site Plan', url: `/project/${project.slug}/plan` },
+            { name: `Plot ${plot.plot_identifier}`, url: `/project/${project.slug}/plot/${plot.plot_identifier}` },
+          ]),
+        )}
+      />
+      <PlotDetailView
       plot={{
         id: plot.id,
         plot_identifier: plot.plot_identifier,
@@ -108,6 +175,7 @@ export default async function PlotDetailPage({ params }: { params: Promise<Param
         file_url: d.file_url,
         display_order: d.display_order,
       }))}
-    />
+      />
+    </>
   )
 }

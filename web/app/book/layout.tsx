@@ -1,9 +1,12 @@
-import type { Metadata } from "next";
+import { buildMetadata } from "@/lib/seo/metadata";
 
-export const metadata: Metadata = {
-  title: "Xport",
-  description: "Schedule a guided site visit at Nava by XSQUARED. Weekends only.",
-};
+export const metadata = buildMetadata({
+  title: "Book a Free Site Visit",
+  description:
+    "Book a free, guided site visit to NAVA Manchanbale — premium plots in North Bengaluru (Chikkaballapur). Pick a weekend slot and our team will host you on site.",
+  path: "/book",
+  keywords: ["NAVA Manchanbale site visit", "book plot site visit North Bengaluru", "NAVA by Xsquared"],
+});
 
 export default function BookLayout({ children }: { children: React.ReactNode }) {
   return (

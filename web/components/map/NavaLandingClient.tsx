@@ -185,7 +185,7 @@ export default function NavaLandingClient({ projects, logoWhite = '/logo-white.p
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={project.hero_image_url}
-              alt=""
+              alt={`${project.name} — plotted development in North Bengaluru`}
               fetchPriority={i === 0 ? 'high' : 'low'}
               decoding="async"
               style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
@@ -215,7 +215,7 @@ export default function NavaLandingClient({ projects, logoWhite = '/logo-white.p
           {xsquaredLogo && !isMobile && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={xsquaredLogo} alt=""
+              src={xsquaredLogo} alt="Xsquared"
               style={{ height: 20, width: 'auto', borderLeft: '1px solid rgba(246,243,237,0.18)', paddingLeft: 10 }}
             />
           )}
