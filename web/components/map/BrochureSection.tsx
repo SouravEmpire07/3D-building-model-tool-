@@ -5,6 +5,7 @@ import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import MobilePhotoFan from './MobilePhotoFan'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -91,6 +92,10 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', projectSl
   const mouseRef = useRef({ x: 0, y: 0 })
 
   const tilePhotos = photos && photos.length > 0 ? photos : PLACEHOLDER_PHOTOS
+
+  // Mobile fan deck: the hero plus every surrounding photo the desktop shows,
+  // deduped so a hero that's also a tile doesn't appear twice.
+  const fanPhotos = Array.from(new Set([heroImageUrl ?? HERO_PHOTO, ...tilePhotos]))
 
   // router.push() doesn't prefetch — warm the site-plan route for the CTA.
   useEffect(() => {
@@ -263,19 +268,8 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', projectSl
             gap: 28, padding: '8px 20px', minHeight: 0,
           }}
         >
-          {/* Image card */}
-          <div style={{
-            position: 'relative', width: '100%', maxWidth: 440, aspectRatio: '4 / 3',
-            borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--shadow-lg)',
-            border: '1px solid rgba(255,255,255,.5)', flexShrink: 1,
-          }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={heroImageUrl ?? HERO_PHOTO}
-              alt={projectName}
-              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-            />
-          </div>
+          {/* Swipeable, cyclic photo fan (hero + surrounding photos) */}
+          <MobilePhotoFan photos={fanPhotos} />
 
           {/* Project name lockup */}
           <div style={{ textAlign: 'center' }}>

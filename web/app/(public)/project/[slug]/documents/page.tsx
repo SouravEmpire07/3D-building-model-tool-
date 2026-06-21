@@ -1,8 +1,13 @@
+import type { Metadata } from 'next'
 import { createStaticClient } from '@/lib/supabase/server'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
 import { getCompanyLogos } from '@/lib/company'
+import { JsonLd } from '@/components/seo/JsonLd'
+import { jsonLdGraph, breadcrumbJsonLd } from '@/lib/seo/jsonld'
+import { buildMetadata } from '@/lib/seo/metadata'
+import { BRAND, LOCATION, KEYWORDS } from '@/lib/seo/site'
 
 // ISR: project docs/media change rarely — cache and refresh per minute.
 export const revalidate = 60
@@ -13,6 +18,24 @@ export function generateStaticParams() {
 
 interface Params {
   slug: string
+}
+
+export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
+  const { slug } = await params
+  const supabase = createStaticClient()
+  const { data: project } = await supabase
+    .from('projects')
+    .select('name, slug')
+    .eq('slug', slug)
+    .eq('is_published', true)
+    .single()
+
+  if (!project) return { title: 'Documents not found', robots: { index: false, follow: false } }
+
+  const title = `${project.name} — Legal Documents, Approvals & Brochure`
+  const description = `Download ${project.name} project documents: legal approvals, plot & layout plans, brochures, pricing and walkthrough media. Plotted development in ${LOCATION.locality}, ${LOCATION.area} by ${BRAND.legalName}.`
+
+  return buildMetadata({ title, description, path: `/project/${slug}/documents`, keywords: KEYWORDS })
 }
 
 const SECTIONS: { key: string; title: string }[] = [
@@ -171,6 +194,33 @@ export default async function ProjectDocumentsPage({ params }: { params: Promise
           ))
         )}
       </div>
+
+      <footer style={{ maxWidth: 1040, margin: '0 auto', padding: '0 16px 40px' }}>
+        <nav
+          aria-label="More about this project"
+          style={{ display: 'flex', flexWrap: 'wrap', gap: 16, fontFamily: 'var(--font-body)', fontSize: 13 }}
+        >
+          <Link href={`/project/${slug}`} style={{ color: 'var(--forest-deep)', textDecoration: 'none' }}>
+            About {project.name}
+          </Link>
+          <Link href={`/project/${slug}/plan`} style={{ color: 'var(--forest-deep)', textDecoration: 'none' }}>
+            Site plan &amp; available plots
+          </Link>
+          <Link href={`/book?project=${slug}`} style={{ color: 'var(--forest-deep)', textDecoration: 'none' }}>
+            Book a free site visit
+          </Link>
+        </nav>
+      </footer>
+
+      <JsonLd
+        data={jsonLdGraph(
+          breadcrumbJsonLd([
+            { name: 'Home', url: '/' },
+            { name: project.name, url: `/project/${slug}` },
+            { name: 'Documents', url: `/project/${slug}/documents` },
+          ]),
+        )}
+      />
     </div>
   )
 }
