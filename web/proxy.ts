@@ -20,10 +20,9 @@ function hostnameOf(request: NextRequest): string {
 //
 // SECURITY: being authenticated is NOT enough — the user must be an active row in
 // public.admins. (Supabase Auth can mint `authenticated` sessions for non-admins;
-// RLS now also enforces is_admin(), this is the matching app-layer gate.) Once an
-// admin has enrolled a TOTP factor we additionally require AAL2 for every admin
-// page. The MFA gate is self-bootstrapping: with no factor enrolled, nextLevel is
-// 'aal1' so nothing is enforced and the admin can reach /admin/security to enrol.
+// RLS now also enforces is_admin(), this is the matching app-layer gate.) The
+// second factor is an email OTP enforced at sign-in (/admin/login): the browser
+// session is only minted after the OTP is verified, so no AAL2 check is needed here.
 async function guardAdmin(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl
 
@@ -53,15 +52,17 @@ async function guardAdmin(request: NextRequest): Promise<NextResponse> {
   } = await supabase.auth.getUser()
 
   const isLoginPage = pathname === '/admin/login'
-  const isMfaPage = pathname === '/admin/mfa'
+  const isForgotPasswordPage = pathname === '/admin/forgot-password'
+  // Pages reachable without an admin session (sign in / recover password).
+  const isPublicAuthPage = isLoginPage || isForgotPasswordPage
 
   if (pathname === '/admin') {
     return NextResponse.redirect(new URL('/admin/projects', request.url))
   }
 
-  // Not signed in → only the login page is reachable.
+  // Not signed in → only the public auth pages are reachable.
   if (!user) {
-    if (isLoginPage) return supabaseResponse
+    if (isPublicAuthPage) return supabaseResponse
     return NextResponse.redirect(new URL('/admin/login', request.url))
   }
 
@@ -74,25 +75,14 @@ async function guardAdmin(request: NextRequest): Promise<NextResponse> {
     .maybeSingle()
 
   if (!admin) {
-    // Authenticated but not an admin: allow only the login page (to sign in as an
-    // admin); block the rest. RLS already denies any data access regardless.
-    if (isLoginPage) return supabaseResponse
+    // Authenticated but not an admin: allow only the public auth pages (to sign in
+    // as an admin / recover); block the rest. RLS already denies data access.
+    if (isPublicAuthPage) return supabaseResponse
     return NextResponse.redirect(new URL('/admin/login', request.url))
   }
 
-  // Admin → enforce MFA (AAL2) once a TOTP factor exists.
-  let needsMfa = false
-  try {
-    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
-    needsMfa = aal?.nextLevel === 'aal2' && aal?.currentLevel !== 'aal2'
-  } catch {
-    needsMfa = false // fail-open: never lock an admin out if the AAL check errors
-  }
-
-  if (needsMfa && !isMfaPage) {
-    return NextResponse.redirect(new URL('/admin/mfa', request.url))
-  }
-  if (!needsMfa && (isLoginPage || isMfaPage)) {
+  // Admin and signed in → don't leave them sitting on the login page.
+  if (isLoginPage) {
     return NextResponse.redirect(new URL('/admin/projects', request.url))
   }
 

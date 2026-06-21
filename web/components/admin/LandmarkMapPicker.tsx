@@ -56,6 +56,9 @@ export default function LandmarkMapPicker({
     })
 
     map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: true }), 'top-right')
+    // Maximise: pseudo:true expands the map to fill the browser window via CSS,
+    // not the native OS fullscreen takeover.
+    map.addControl(new maplibregl.FullscreenControl({ pseudo: true }), 'top-right')
     mapRef.current = map
 
     // Project pin — dark, non-interactive reference

@@ -1,6 +1,6 @@
 ﻿'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useTransition } from 'react'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { gsap } from 'gsap'
@@ -38,6 +38,18 @@ const TILE_CONFIGS = [
   style: { ...parseStyleString(cfg.size), ...parseStyleString(cfg.position) },
 }))
 
+// Self-contained spinner (SMIL rotation — no CSS keyframes needed).
+function CtaSpinner() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <circle cx="12" cy="12" r="9" stroke="rgba(255,255,255,0.35)" strokeWidth="3" />
+      <path d="M21 12a9 9 0 0 0-9-9" stroke="#fff" strokeWidth="3" strokeLinecap="round">
+        <animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="0.7s" repeatCount="indefinite" />
+      </path>
+    </svg>
+  )
+}
+
 const PLACEHOLDER_PHOTOS = [
   '/images/surrounding-image-1.jpg',
   '/images/surrounding-image-2.jpg',
@@ -51,6 +63,16 @@ const HERO_PHOTO = '/images/center-image.jpg'
 
 export default function BrochureSection({ projectName = 'MANCHANBALE', projectSlug, floatingPlaneImageUrl, heroImageUrl, photos, logoDark = '/logo-ink.png', xsquaredLogo = null }: Props) {
   const router = useRouter()
+  // Navigating to the (heavy) site-plan route. Wrapping router.push in a transition
+  // flips isNavigating immediately so the CTA shows it registered the click (no more
+  // "did it work?" double-clicks); the route's loading.tsx paints the skeleton.
+  const [isNavigating, startNavigation] = useTransition()
+  const goToPlan = () => {
+    if (isNavigating) return
+    startNavigation(() => {
+      router.push(projectSlug ? `/project/${projectSlug}/plan` : '/map')
+    })
+  }
   // Component is loaded with ssr:false, so window is available on first render —
   // initialise synchronously to avoid a flash of the desktop animation on phones.
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768)
@@ -282,21 +304,26 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', projectSl
           padding: '0 20px calc(24px + env(safe-area-inset-bottom))',
         }}>
           <button
-            onClick={() => router.push(projectSlug ? `/project/${projectSlug}/plan` : '/map')}
+            onClick={goToPlan}
+            disabled={isNavigating}
             style={{
               display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10,
               width: '100%', padding: '16px 24px',
               fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 17,
               textTransform: 'uppercase', letterSpacing: '0.04em',
               background: 'var(--forest-deep)', color: '#fff',
-              border: 'none', borderRadius: 4, cursor: 'pointer',
-              boxShadow: 'var(--shadow-md)', minHeight: 44,
+              border: 'none', borderRadius: 4, cursor: isNavigating ? 'wait' : 'pointer',
+              boxShadow: 'var(--shadow-md)', minHeight: 44, opacity: isNavigating ? 0.85 : 1,
             }}
           >
-            XPLORE THE SITE
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-              <path d="M5 12h14M13 6l6 6-6 6" />
-            </svg>
+            {isNavigating ? 'LOADING…' : 'XPLORE THE SITE'}
+            {isNavigating ? (
+              <CtaSpinner />
+            ) : (
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+                <path d="M5 12h14M13 6l6 6-6 6" />
+              </svg>
+            )}
           </button>
         </div>
       </div>
@@ -553,7 +580,8 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', projectSl
               }}
             >
               <button
-                onClick={() => router.push(projectSlug ? `/project/${projectSlug}/plan` : '/map')}
+                onClick={goToPlan}
+                disabled={isNavigating}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -566,15 +594,17 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', projectSl
                   background: 'var(--forest-deep)',
                   color: '#fff',
                   border: 'none',
-                  cursor: 'pointer',
+                  cursor: isNavigating ? 'wait' : 'pointer',
                   padding: '16px 38px',
                   borderRadius: 4,
                   boxShadow: 'var(--shadow-md)',
                   transition: 'background .25s, transform .25s, box-shadow .25s',
                   whiteSpace: 'nowrap',
                   minHeight: 44,
+                  opacity: isNavigating ? 0.85 : 1,
                 }}
                 onMouseEnter={(e) => {
+                  if (isNavigating) return
                   const el = e.currentTarget as HTMLElement
                   el.style.background = 'var(--indian-red)'
                   el.style.transform = 'translateY(-3px)'
@@ -587,7 +617,8 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', projectSl
                   el.style.boxShadow = 'var(--shadow-md)'
                 }}
               >
-                XPLORE THE SITE
+                {isNavigating ? 'LOADING…' : 'XPLORE THE SITE'}
+                {isNavigating && <CtaSpinner />}
               </button>
             </div>
           </div>

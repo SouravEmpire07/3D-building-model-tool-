@@ -15,6 +15,13 @@ Keeping This File Useful
   `execute_sql`/`list_tables`), storage buckets (`list_storage_buckets`),
   deployed URLs, or anything derivable from reading source files.
 
+Working Style (read first)
+- NO SYCOPHANCY. If a requested change, or anything the user proposes, is not a good
+  idea, not good practice, or not recommended, OBJECT — say so plainly, explain why,
+  and propose the better alternative. Do not blindly implement. The user has explicitly
+  asked to be pushed back on; agreeing just to be agreeable is a failure, not politeness.
+  After raising the concern, defer to the user's final decision.
+
 Core Stack
 - Next.js 16 App Router, TypeScript, Tailwind CSS v4.
 - Supabase PostgreSQL, Auth, Storage, Realtime.
@@ -59,7 +66,30 @@ Security Invariants (read before touching auth, RLS, uploads, or public forms)
   `guardSubmission()` (`lib/abuse-guard.ts` → `check_submission_quota`): per-IP(HMAC)/
   device-fingerprint/phone limits + distinct-number spam check + Cloudflare Turnstile.
   There is NO anon INSERT policy on `callback_leads` / `site_visit_bookings` — never re-add one.
-- Admin 2FA: TOTP, enforced via AAL2 in `proxy.ts` once enrolled at `/admin/security`.
+- Admin 2FA: email OTP enforced AT SIGN-IN (no TOTP/AAL2, no `/admin/security` or `/admin/mfa`
+  pages). `/admin/login` is two-step: step 1 validates the password on an EPHEMERAL
+  (`persistSession:false`) supabase-js client so NO auth cookie is written, then sends a 6-digit
+  code via `signInWithOtp({email, options:{shouldCreateUser:false}})`; step 2 calls
+  `verifyOtp({type:'email'})`, which is the ONLY thing that mints the real cookie session. So the
+  OTP is a genuine gate — do NOT call `signInWithPassword` on the cookie/browser client at login or
+  the second factor becomes cosmetic. Requires the Supabase "Magic Link" email template to include
+  `{{ .Token }}` (otherwise only a magic link, no typeable code, is delivered).
+  - Per-admin OTP bypass: `public.admins.otp_bypass boolean not null default false`. When true the
+    OTP screen is a PLACEHOLDER — any code (the field accepts anything) logs the admin in via a plain
+    `signInWithPassword`, no email is sent. Step 1 reads this flag from the admin's own row (RLS
+    `admins_self_select`, `auth.uid()=id`). Default false ⇒ every NEWLY created admin needs a real
+    email OTP. Currently only `rahul@dev` has it true (super-user). This is an INTENTIONAL, owner-
+    requested convenience — it reduces that one account to password-only; do not "fix" it.
+  - Forgot password: `/admin/forgot-password` (3 steps: email → recovery OTP → new password) via
+    `resetPasswordForEmail` + `verifyOtp({type:'recovery'})` + `updateUser`. OTP is required for ALL
+    admins INCLUDING `rahul@dev` — skipping it on a password RESET would let anyone with the email
+    take over the account (the login bypass is safe only because it still needs the password). Needs
+    the Supabase "Reset Password" email template to include `{{ .Token }}`. proxy.ts lists
+    forgot-password in `isPublicAuthPage` so it's reachable without a session.
+  - NOTE: email-OTP-as-2FA here is a UI-level gate. Supabase has no email MFA factor type, so it is
+    NOT enforced at RLS/AAL like TOTP was — anyone with a valid password could in principle call the
+    auth API directly and skip the OTP. Acceptable for this trusted-admin tool; revisit (TOTP/AAL2)
+    if a stronger guarantee is ever needed.
 - `/api/map/esri-tiles` is host-allowlisted (`ibasemaps-api.arcgis.com` only). Do not relax
   to arbitrary hosts — that reintroduces SSRF + ESRI key leakage.
 - Security headers / CSP live in `next.config.ts` (prod only). New external origins must be
