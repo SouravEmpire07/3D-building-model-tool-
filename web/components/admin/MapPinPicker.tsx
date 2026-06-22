@@ -50,6 +50,9 @@ export default function MapPinPicker({ latitude, longitude, onPinChange }: MapPi
       style: STYLES.map,
       center,
       zoom: hasPin ? 10 : 4,
+      // Cap zoom: past ~18 the free satellite imagery has no more native
+      // resolution, so zooming further only upscales the last tile into blur.
+      maxZoom: 18,
       scrollZoom: true,
       dragPan: true,
       dragRotate: false,

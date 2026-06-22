@@ -49,6 +49,9 @@ export default function LandmarkMapPicker({
       style: '/api/map/esri-style',
       center,
       zoom: hasProject ? 11 : 4,
+      // Cap zoom: past ~18 the free ESRI satellite imagery has no more native
+      // resolution, so zooming further only upscales the last tile into blur.
+      maxZoom: 18,
       scrollZoom: true,
       dragPan: true,
       dragRotate: true,

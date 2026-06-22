@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { usePathname } from 'next/navigation'
 import { gsap } from 'gsap'
 import PhoneInput from './PhoneInput'
 import Turnstile from './Turnstile'
@@ -12,6 +13,7 @@ const SESSION_KEY = 'popup_shown'
 const CAPTCHA_REQUIRED = !!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
 
 export default function EntryPopup() {
+  const pathname = usePathname()
   const [visible, setVisible] = useState(false)
   const [formState, setFormState] = useState<FormState>('FORM')
   const [phone, setPhone] = useState('')
@@ -43,12 +45,22 @@ export default function EntryPopup() {
   }, [])
 
   // Auto-open (session-gated). Hold off longer on mobile so the map is seen first.
+  // Re-evaluated per route so a visitor who lands on a 404 first still gets the
+  // popup once they reach a real page.
   useEffect(() => {
     if (sessionStorage.getItem(SESSION_KEY)) return
     const mobile = window.matchMedia('(max-width: 767px)').matches
-    const timer = setTimeout(() => setVisible(true), mobile ? 4000 : 1500)
+    const timer = setTimeout(() => {
+      // Never open on a not-found page — app/not-found.tsx marks <html> with
+      // data-not-found (the (public) layout, and this popup, still wrap the 404).
+      if (document.documentElement.hasAttribute('data-not-found')) return
+      setVisible(true)
+      // Mark shown the moment it auto-opens, so a reload or page navigation
+      // won't pop it a second time — one auto-open per session.
+      sessionStorage.setItem(SESSION_KEY, 'true')
+    }, mobile ? 4000 : 1500)
     return () => clearTimeout(timer)
-  }, [])
+  }, [pathname])
 
   // Triggered by "Request callback" button in map topbar
   useEffect(() => {

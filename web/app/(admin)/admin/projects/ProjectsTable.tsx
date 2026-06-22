@@ -59,18 +59,18 @@ export default function ProjectsTable({ projects }: { projects: ProjectRow[] }) 
                 ) : (
                   <div className="flex items-center gap-3">
                     <span className="font-medium text-gray-900">{project.counts.total}</span>
-                    <span className="flex items-center gap-2.5 text-xs">
+                    <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                       {STATUS.map((s) => (
                         <span
                           key={s.key}
-                          title={s.label}
-                          className="inline-flex items-center gap-1 text-gray-600"
+                          className="inline-flex items-center gap-1.5 text-gray-600"
                         >
                           <span
-                            className="w-2 h-2 rounded-full"
+                            className="w-2 h-2 rounded-full shrink-0"
                             style={{ backgroundColor: s.color }}
                           />
-                          {project.counts[s.key]}
+                          <span className="font-medium text-gray-900">{project.counts[s.key]}</span>
+                          {s.label}
                         </span>
                       ))}
                     </span>
