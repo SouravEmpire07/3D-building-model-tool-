@@ -1,24 +1,21 @@
 /**
  * Single source of truth for SEO / site-level constants.
  *
- * Canonical origin is env-driven so nothing wrong is ever hardcoded. Resolution
- * order:
- *   1. NEXT_PUBLIC_SITE_URL          ← set this to the real production domain
- *   2. VERCEL_PROJECT_PRODUCTION_URL ← auto-set on Vercel production deploys
- *   3. http://localhost:3000         ← dev fallback
+ * Canonical origin. Resolution order:
+ *   1. NEXT_PUBLIC_SITE_URL          ← optional override (set in Vercel only to change host)
+ *   2. https://booksft.xploresft.com ← production default (NODE_ENV=production)
+ *   3. http://localhost:3000         ← dev default
  *
- * IMPORTANT: set NEXT_PUBLIC_SITE_URL (e.g. https://nava.example.com) in .env
- * and in Vercel → Project → Settings → Environment Variables. Without it,
- * canonical tags / sitemap entries / OG image URLs fall back to the *.vercel.app
- * domain, which fragments your ranking signal across two hostnames.
+ * The production domain is the built-in default, so canonical tags / sitemap
+ * entries / OG image URLs are correct out of the box. NEXT_PUBLIC_SITE_URL only
+ * needs setting if the site ever moves to a different host.
  */
+const PRODUCTION_URL = 'https://booksft.xploresft.com'
+
 function resolveSiteUrl(): string {
   const raw =
     process.env.NEXT_PUBLIC_SITE_URL ||
-    (process.env.VERCEL_PROJECT_PRODUCTION_URL
-      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-      : '') ||
-    'http://localhost:3000'
+    (process.env.NODE_ENV === 'production' ? PRODUCTION_URL : 'http://localhost:3000')
   const withProtocol = /^https?:\/\//.test(raw) ? raw : `https://${raw}`
   return withProtocol.replace(/\/+$/, '')
 }

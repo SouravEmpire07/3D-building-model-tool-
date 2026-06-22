@@ -13,13 +13,14 @@ and phone only render when their variable is set.
 
 | Variable | Needed? | What it does |
 | --- | --- | --- |
-| `NEXT_PUBLIC_SITE_URL` | **Yes** | Canonical origin, e.g. `https://nava.example.com`. Drives canonical tags, the sitemap, and social-share (OG) image URLs. Without it, these fall back to the `*.vercel.app` domain and split your ranking signal. |
+| `NEXT_PUBLIC_SITE_URL` | Optional | Canonical origin override. The production domain `https://booksft.xploresft.com` is already the built-in default, so this only needs setting if the site moves to a different host. |
 | `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | Recommended | The token from Google Search Console's "HTML tag" verification (the `content` value only). |
 | `NEXT_PUBLIC_SOCIAL_LINKS` | Optional | Comma-separated profile URLs (Instagram, Facebook, YouTube, LinkedIn). Populates `Organization.sameAs`. |
 | `NEXT_PUBLIC_CONTACT_PHONE` | Optional | Public sales number in `+91…` form. Adds `telephone` to the business structured data. |
 
-> Set `NEXT_PUBLIC_SITE_URL` first — it is the one foundational value everything
-> else builds on.
+> The canonical domain (`https://booksft.xploresft.com`) is baked into
+> `web/lib/seo/site.ts`, so canonical/sitemap/OG URLs are correct on deploy with
+> no env setup. The only must-do is the off-page work in section 3.
 
 ---
 
