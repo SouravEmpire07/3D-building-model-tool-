@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import type maplibregl from 'maplibre-gl'
 import { createBrowserClient } from '@/lib/supabase/client'
 import { pixelToLatLng } from '@/lib/geo-coords'
-import FilterBar, { STATUS_COLOR, sortFacings, type StatusCounts } from '@/components/site-plan/FilterBar'
+import FilterBar, { STATUS_COLOR, sortFacings, areaBucketKey, sortAreaBuckets, priceScale, type StatusCounts } from '@/components/site-plan/FilterBar'
 import type { SiteDimension } from '@/components/site-plan/types'
 
 // Normalise a plot's dimensions to an orientation-agnostic label so that
@@ -37,9 +37,14 @@ interface Props {
 export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
   const [dimensions, setDimensions] = useState<string[]>([])
   const [facings, setFacings] = useState<string[]>([])
+  const [areaBuckets, setAreaBuckets] = useState<string[]>([])
   const [activeDimension, setActiveDimension] = useState('all')
   const [activeFacing, setActiveFacing] = useState('all')
   const [activeStatus, setActiveStatus] = useState('all')
+  const [activeArea, setActiveArea] = useState('all')
+  const [priceCeil, setPriceCeil] = useState(0)
+  const [priceStep, setPriceStep] = useState(1)
+  const [priceRange, setPriceRange] = useState<[number, number]>([0, Infinity])
   const [ready, setReady] = useState(false)
   const allFeaturesRef = useRef<GeoJSON.Feature[]>([])
   const cleanupRef = useRef<(() => void) | null>(null)
@@ -141,6 +146,8 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
       const features: GeoJSON.Feature[] = []
       const dimensionSet = new Set<string>()
       const facingSet = new Set<string>()
+      const areaBucketSet = new Set<string>()
+      let maxPrice = 0
 
       for (const plot of plots ?? []) {
         const coords = plot.polygon_coordinates as number[][] | null
@@ -152,6 +159,10 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
         if (dimension) dimensionSet.add(dimension)
         const facing = (plot as { facing?: string | null }).facing ?? null
         if (facing) facingSet.add(facing)
+        const areaBucket = areaBucketKey((plot as { area_sqft?: number | null }).area_sqft)
+        if (areaBucket) areaBucketSet.add(areaBucket)
+        const totalPrice = (plot as { total_price?: number | null }).total_price ?? null
+        if (totalPrice != null) maxPrice = Math.max(maxPrice, totalPrice)
 
         const ring: [number, number][] = coords.map(([px, py]) =>
           pixelToLatLng(px, py, imgW, imgH, geoBounds)
@@ -170,6 +181,7 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
             status: plot.status,
             phase_name: plot.phase_name ?? null,
             area_sqft: (plot as { area_sqft?: number | null }).area_sqft ?? null,
+            area_bucket: areaBucket,
             total_price: (plot as { total_price?: number | null }).total_price ?? null,
             width_ft: widthFt,
             depth_ft: depthFt,
@@ -302,6 +314,10 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
         })
       )
       setFacings(sortFacings(Array.from(facingSet)))
+      setAreaBuckets(sortAreaBuckets(Array.from(areaBucketSet)))
+      const { ceil, step } = priceScale(maxPrice)
+      setPriceCeil(ceil)
+      setPriceStep(step)
       setReady(true)
     }
 
@@ -319,15 +335,18 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
     if (!ready) return
     const src = map.getSource('plot-polygons') as maplibregl.GeoJSONSource | undefined
     if (!src) return
+    const priceActive = priceRange[0] > 0 || priceRange[1] < priceCeil
     const filtered = allFeaturesRef.current.filter((f) => {
       const p = f.properties ?? {}
       if (activeFacing !== 'all' && p.facing !== activeFacing) return false
       if (activeDimension !== 'all' && p.dimension !== activeDimension) return false
+      if (activeArea !== 'all' && p.area_bucket !== activeArea) return false
       if (activeStatus !== 'all' && p.status !== activeStatus) return false
+      if (priceActive && (p.total_price == null || p.total_price < priceRange[0] || p.total_price > priceRange[1])) return false
       return true
     })
     src.setData({ type: 'FeatureCollection', features: filtered })
-  }, [activeFacing, activeDimension, activeStatus, ready, map])
+  }, [activeFacing, activeDimension, activeArea, activeStatus, priceRange, priceCeil, ready, map])
 
   if (!ready) return null
 
@@ -342,13 +361,20 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
   return (
     <FilterBar
       sizes={dimensions}
+      areas={areaBuckets}
       facings={facings}
       activeStatus={activeStatus}
       activeSize={activeDimension}
+      activeArea={activeArea}
       activeFacing={activeFacing}
+      priceCeil={priceCeil}
+      priceStep={priceStep}
+      priceRange={priceRange}
       onStatusChange={setActiveStatus}
       onSizeChange={setActiveDimension}
+      onAreaChange={setActiveArea}
       onFacingChange={setActiveFacing}
+      onPriceRangeChange={setPriceRange}
       counts={counts}
     />
   )

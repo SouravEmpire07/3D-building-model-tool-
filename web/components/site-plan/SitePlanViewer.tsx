@@ -5,7 +5,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createBrowserClient } from '@/lib/supabase/client'
-import FilterBar, { STATUS_COLOR, type StatusCounts } from './FilterBar'
+import FilterBar, { STATUS_COLOR, areaBucketKey, sortAreaBuckets, priceScale, type StatusCounts } from './FilterBar'
 import PlotPopup from './PlotPopup'
 import { dimensionKey, type PlotStatus, type SitePlanPlot, type SitePlanProject } from './types'
 
@@ -61,7 +61,9 @@ export default function SitePlanViewer({
   const [activePhase, setActivePhase] = useState('all')
   const [activeStatus, setActiveStatus] = useState('all')
   const [activeSize, setActiveSize] = useState('all')
+  const [activeArea, setActiveArea] = useState('all')
   const [activeFacing, setActiveFacing] = useState('all')
+  const [priceRange, setPriceRange] = useState<[number, number]>([0, Infinity])
   const [hoveredPlotId, setHoveredPlotId] = useState<string | null>(null)
   const [selectedPlot, setSelectedPlot] = useState<SitePlanPlot | null>(null)
 
@@ -146,7 +148,9 @@ export default function SitePlanViewer({
   const plotItems = useMemo(() => {
     const phaseSet = new Set<string>()
     const sizeSet = new Set<string>()
+    const areaBucketSet = new Set<string>()
     const facingSet = new Set<string>()
+    let maxPrice = 0
 
     const items = plots.flatMap((plot) => {
       const coords = normalizePolygon(plot.polygon_coordinates, imageW, imageH)
@@ -154,9 +158,12 @@ export default function SitePlanViewer({
 
       const phase = plot.phase_name?.trim() || null
       const dim = dimensionKey(plot.width_ft, plot.depth_ft)
+      const areaBucket = areaBucketKey(plot.area_sqft)
       if (phase) phaseSet.add(phase)
       if (dim) sizeSet.add(dim)
+      if (areaBucket) areaBucketSet.add(areaBucket)
       if (plot.facing) facingSet.add(plot.facing)
+      if (plot.total_price != null) maxPrice = Math.max(maxPrice, plot.total_price)
 
       return [{
         plot,
@@ -164,6 +171,7 @@ export default function SitePlanViewer({
         points: coords.map(([x, y]) => `${x},${y}`).join(' '),
         phase,
         dimension: dim,
+        areaBucket,
       }]
     })
 
@@ -171,9 +179,14 @@ export default function SitePlanViewer({
       items,
       phases: [...phaseSet].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
       sizes: [...sizeSet].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+      areas: sortAreaBuckets([...areaBucketSet]),
       facings: [...facingSet],
+      maxPrice,
     }
   }, [imageH, imageW, plots])
+
+  const { ceil: priceCeil, step: priceStep } = priceScale(plotItems.maxPrice)
+  const priceFilterActive = priceRange[0] > 0 || priceRange[1] < priceCeil
 
   const counts: StatusCounts = useMemo(() => {
     const c = { available: 0, booked: 0, blocked: 0, total: 0 }
@@ -674,12 +687,14 @@ export default function SitePlanViewer({
                 viewBox={`0 0 ${imageW} ${imageH}`}
                 style={{ position: 'absolute', inset: 0, overflow: 'visible' }}
               >
-                {plotItems.items.map(({ plot, points, phase, dimension }) => {
+                {plotItems.items.map(({ plot, points, phase, dimension, areaBucket }) => {
                   const status = statusById[plot.id] ?? plot.status
                   const matches =
                     (activePhase === 'all' || phase === activePhase) &&
                     (activeStatus === 'all' || status === activeStatus) &&
                     (activeSize === 'all' || dimension === activeSize) &&
+                    (activeArea === 'all' || areaBucket === activeArea) &&
+                    (!priceFilterActive || (plot.total_price != null && plot.total_price >= priceRange[0] && plot.total_price <= priceRange[1])) &&
                     (activeFacing === 'all' || plot.facing === activeFacing)
                   const hovered = hoveredPlotId === plot.id
                   const fill = STATUS_COLOR[status] ?? STATUS_COLOR.blocked
@@ -718,15 +733,22 @@ export default function SitePlanViewer({
           <FilterBar
             phases={plotItems.phases}
             sizes={plotItems.sizes}
+            areas={plotItems.areas}
             facings={plotItems.facings}
             activePhase={activePhase}
             activeStatus={activeStatus}
             activeSize={activeSize}
+            activeArea={activeArea}
             activeFacing={activeFacing}
+            priceCeil={priceCeil}
+            priceStep={priceStep}
+            priceRange={priceRange}
             onPhaseChange={setActivePhase}
             onStatusChange={setActiveStatus}
             onSizeChange={setActiveSize}
+            onAreaChange={setActiveArea}
             onFacingChange={setActiveFacing}
+            onPriceRangeChange={setPriceRange}
             counts={counts}
           />
         )}
