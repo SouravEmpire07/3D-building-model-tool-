@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { Barlow_Semi_Condensed, Poppins } from 'next/font/google'
 import './globals.css'
-import { SITE_URL, BRAND, LOCATION, KEYWORDS } from '@/lib/seo/site'
+import { SITE_URL } from '@/lib/seo/site'
 
 const barlowSemiCondensed = Barlow_Semi_Condensed({
   subsets: ['latin'],
@@ -15,40 +15,14 @@ const poppins = Poppins({
   variable: '--font-body-loaded',
 })
 
-const DEFAULT_TITLE = `${BRAND.legalName} — Premium Plots in ${LOCATION.area} (${LOCATION.locality})`
-const DEFAULT_DESCRIPTION = `${BRAND.legalName} — premium, gated plotted developments in ${LOCATION.area}. Explore Manchanbale near the ${LOCATION.locality} / Bengaluru airport corridor: browse the live plot-availability map, see pricing, and book a free guided site visit.`
-
+// Brand/tenant-specific metadata (title, description, OG, keywords) lives in
+// the [company] layout — every public page belongs to a company. This root
+// layout only carries tenant-agnostic defaults.
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: {
-    default: DEFAULT_TITLE,
-    template: `%s | ${BRAND.legalName}`,
-  },
-  description: DEFAULT_DESCRIPTION,
-  applicationName: BRAND.legalName,
-  keywords: [...KEYWORDS],
-  authors: [{ name: BRAND.developer }],
-  creator: BRAND.developer,
-  publisher: BRAND.legalName,
   category: 'Real Estate',
   formatDetection: { telephone: true, address: true, email: true },
-  // NOTE: no canonical here on purpose — `alternates` is inherited by child
-  // routes, so a root canonical would point every subpage at "/". Each route
-  // sets its own canonical via buildMetadata().
   manifest: '/manifest.webmanifest',
-  openGraph: {
-    type: 'website',
-    siteName: BRAND.legalName,
-    locale: 'en_IN',
-    url: SITE_URL,
-    title: DEFAULT_TITLE,
-    description: DEFAULT_DESCRIPTION,
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: DEFAULT_TITLE,
-    description: DEFAULT_DESCRIPTION,
-  },
   robots: {
     index: true,
     follow: true,

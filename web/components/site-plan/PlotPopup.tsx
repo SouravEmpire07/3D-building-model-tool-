@@ -127,7 +127,7 @@ function PlotPopup({ plot, projectName, projectSlug, onClose, onBook }: Props) {
             {/* Actions */}
             <div style={{ display: 'flex', gap: 10 }}>
               <Link
-                href={`/project/${projectSlug}/plot/${encodeURIComponent(plot.plot_identifier)}`}
+                href={`/${projectSlug}/plot/${encodeURIComponent(plot.plot_identifier)}`}
                 style={{
                   flex: 1, textAlign: 'center', padding: '12px', borderRadius: 8,
                   background: 'transparent', color: 'var(--ink)', border: '1px solid var(--n-300)',

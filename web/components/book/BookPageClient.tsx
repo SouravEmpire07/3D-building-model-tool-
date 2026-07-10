@@ -424,7 +424,8 @@ interface FormState {
   selDate: Date | null; selTime: string;
 }
 
-function BookingForm({ projectSlug, plotIdentifier, onSuccess }: {
+function BookingForm({ brandName, projectSlug, plotIdentifier, onSuccess }: {
+  brandName: string;
   projectSlug?: string;
   plotIdentifier?: string;
   onSuccess: (s: { name: string; phone: string; email: string; when: string; transport: string; pickup: string }) => void;
@@ -503,7 +504,7 @@ function BookingForm({ projectSlug, plotIdentifier, onSuccess }: {
         phone: form.phone,
         email: form.email.trim(),
         when,
-        transport: form.ownTransport ? "Own transport" : "NAVA pickup",
+        transport: form.ownTransport ? "Own transport" : `${brandName} pickup`,
         pickup: form.landmark.trim(),
       });
     } catch {
@@ -593,7 +594,7 @@ function BookingForm({ projectSlug, plotIdentifier, onSuccess }: {
         <div className="choicegrid">
           <TransportCard
             checked={!form.ownTransport}
-            title="NAVA pickup"
+            title={`${brandName} pickup`}
             desc="We pick you up and drop you back — tell us where to find you."
             onSelect={() => set("ownTransport", false)}
           />
@@ -715,7 +716,7 @@ function ConfirmationScreen({ result, onReset }: { result: BookingResult; onRese
     ...(result.email ? [{ k: "Email", v: result.email }] : []),
     { k: "Visit",    v: result.when },
     { k: "Transport", v: result.transport },
-    ...(result.transport === "NAVA pickup" && result.pickup
+    ...(result.transport !== "Own transport" && result.pickup
       ? [{ k: "Pickup point", v: result.pickup }]
       : []),
   ];
@@ -777,7 +778,7 @@ function ConfirmationScreen({ result, onReset }: { result: BookingResult; onRese
 
 // ─── Page shell ───────────────────────────────────────────────────────────────
 
-function BookPageInner() {
+function BookPageInner({ brandName, logoUrl }: { brandName: string; logoUrl: string }) {
   const searchParams = useSearchParams();
   const projectSlug = searchParams.get("project") ?? undefined;
   const plotIdentifier = searchParams.get("plot") ?? undefined;
@@ -830,14 +831,15 @@ function BookPageInner() {
           }}
         >
           {/* Logo */}
-          <a href="#" style={{ display: "block" }}>
+          <a href="/" style={{ display: "block" }}>
             <Image
-              src="/images/nava_logo.png"
-              alt="NAVA"
+              src={logoUrl}
+              alt={brandName}
               width={120}
               height={54}
               style={{ height: "54px", width: "auto", objectFit: "contain", mixBlendMode: "multiply" }}
               priority
+              unoptimized
             />
           </a>
 
@@ -899,7 +901,7 @@ function BookPageInner() {
             />
           ) : (
             <div style={{ width: "100%" }}>
-              <BookingForm projectSlug={projectSlug} plotIdentifier={plotIdentifier} onSuccess={(r) => setConfirmed(r)} />
+              <BookingForm brandName={brandName} projectSlug={projectSlug} plotIdentifier={plotIdentifier} onSuccess={(r) => setConfirmed(r)} />
             </div>
           )}
         </main>
@@ -911,10 +913,10 @@ function BookPageInner() {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-export default function BookPage() {
+export default function BookPageClient({ brandName, logoUrl }: { brandName: string; logoUrl: string }) {
   return (
     <Suspense fallback={null}>
-      <BookPageInner />
+      <BookPageInner brandName={brandName} logoUrl={logoUrl} />
     </Suspense>
   );
 }

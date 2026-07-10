@@ -564,7 +564,7 @@ export default function SitePlanViewer({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 8 : 16, minWidth: 0, flex: 1 }}>
-          <Link href={`/project/${project.slug}`} style={{ display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none', flexShrink: 0 }}>
+          <Link href={`/${project.slug}`} style={{ display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none', flexShrink: 0 }}>
             <Image src={logoDark} alt="Logo" height={isMobile ? 20 : 28} width={isMobile ? 50 : 70} style={{ height: isMobile ? 20 : 28, width: 'auto' }} unoptimized />
             {xsquaredLogo && !isMobile && (
               <Image src={xsquaredLogo} alt="" height={20} width={70} style={{ height: 20, width: 'auto', borderLeft: '1px solid var(--n-300)', paddingLeft: 8 }} unoptimized />
@@ -588,7 +588,7 @@ export default function SitePlanViewer({
               <button onClick={handleShare} aria-label="Share" style={iconBtnStyle}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" /></svg>
               </button>
-              <Link href={`/project/${project.slug}/documents`} style={ghostBtnStyle}>Documents</Link>
+              <Link href={`/${project.slug}/documents`} style={ghostBtnStyle}>Documents</Link>
               <Link href={`/map?project=${project.slug}`} style={ghostBtnStyle}>Map view</Link>
             </>
           )}
@@ -599,7 +599,7 @@ export default function SitePlanViewer({
               <Link href={`/map?project=${project.slug}`} aria-label="Map view" style={{ ...iconBtnStyle, width: 34, height: 34 }}>
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" /><line x1="8" y1="2" x2="8" y2="18" /><line x1="16" y1="6" x2="16" y2="22" /></svg>
               </Link>
-              <Link href={`/project/${project.slug}/documents`} aria-label="Documents" style={{ ...iconBtnStyle, width: 34, height: 34 }}>
+              <Link href={`/${project.slug}/documents`} aria-label="Documents" style={{ ...iconBtnStyle, width: 34, height: 34 }}>
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /></svg>
               </Link>
               <button onClick={handleShare} aria-label="Share" style={{ ...iconBtnStyle, width: 34, height: 34 }}>

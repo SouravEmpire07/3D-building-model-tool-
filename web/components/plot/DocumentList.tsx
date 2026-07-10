@@ -1,7 +1,10 @@
 'use client'
 
-import { useState } from 'react'
-import { createBrowserClient } from '@/lib/supabase/client'
+import { useEffect, useState } from 'react'
+import dynamic from 'next/dynamic'
+
+// pdf.js is heavy and browser-only — load it lazily, only when a doc is opened.
+const PdfViewer = dynamic(() => import('./PdfViewer'), { ssr: false })
 
 interface Doc {
   id: string
@@ -24,18 +27,23 @@ export default function DocumentList({ documents }: Props) {
     setError(null)
 
     try {
-      const supabase = createBrowserClient()
-      const { data, error: signError } = await supabase.storage
-        .from('plot-docs')
-        .createSignedUrl(doc.file_url, 300)
-
-      if (signError || !data?.signedUrl) {
+      // plot-docs is a private bucket — the signed URL is minted server-side
+      // (service role, gated on the plot's project being published).
+      const res = await fetch(`/api/plot-docs/${doc.id}`)
+      if (!res.ok) {
+        setError('Could not open document. Please try again.')
+        return
+      }
+      const { url } = (await res.json()) as { url?: string }
+      if (!url) {
         setError('Could not open document. Please try again.')
         return
       }
 
-      setPdfUrl(data.signedUrl)
+      setPdfUrl(url)
       setViewingDoc(doc)
+    } catch {
+      setError('Could not open document. Please try again.')
     } finally {
       setLoadingId(null)
     }
@@ -55,6 +63,16 @@ export default function DocumentList({ documents }: Props) {
     setPdfUrl(null)
     setViewingDoc(null)
   }
+
+  // Close the popup on Escape.
+  useEffect(() => {
+    if (!pdfUrl) return
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') closeViewer()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [pdfUrl])
 
   if (documents.length === 0) return null
 
@@ -108,43 +126,15 @@ export default function DocumentList({ documents }: Props) {
         <p className="text-xs text-red-600 bg-red-50 px-3 py-2 rounded-lg">{error}</p>
       )}
 
-      {/* PDF viewer modal */}
+      {/* PDF viewer — full-screen on phones, large centered popup on desktop.
+          Renders pages with pdf.js so scrolling works reliably on mobile. */}
       {pdfUrl && viewingDoc && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex flex-col">
-          {/* Toolbar */}
-          <div className="flex items-center justify-between px-4 py-3 bg-white border-b border-neutral-200">
-            <span className="text-sm font-medium text-neutral-800 truncate max-w-xs">
-              {viewingDoc.display_name}
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={handleDownload}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-neutral-600 border border-neutral-300 rounded-lg hover:bg-neutral-50 transition-colors"
-              >
-                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                </svg>
-                Download
-              </button>
-              <button
-                onClick={closeViewer}
-                className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-neutral-100 transition-colors"
-                aria-label="Close"
-              >
-                <svg className="w-4 h-4 text-neutral-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-          </div>
-
-          {/* PDF iframe */}
-          <iframe
-            src={pdfUrl}
-            className="flex-1 w-full border-0"
-            title={viewingDoc.display_name}
-          />
-        </div>
+        <PdfViewer
+          url={pdfUrl}
+          title={viewingDoc.display_name}
+          onClose={closeViewer}
+          onDownload={handleDownload}
+        />
       )}
     </section>
   )

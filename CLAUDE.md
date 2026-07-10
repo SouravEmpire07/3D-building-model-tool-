@@ -160,15 +160,54 @@ Known Gotchas
   critical actions visible (buttons, links). FilterBar and SitePlanViewer have examples.
 - Mobile grid layouts: Specs grids should be 1 column on mobile (`grid-cols-1 sm:grid-cols-2...`), not 2+,
   to ensure readability. Examples: plot detail specs, site dimension grids.
+- Full-screen overlays on public pages MUST portal to `document.body`. PlotDetailView's tab content
+  has a CSS `animation` (transform) which becomes the containing block, so a `position:fixed` overlay
+  nested inside it is clipped to that column, not the viewport. See `plot/PdfViewer.tsx`
+  (`createPortal`). Same trap applies inside any GSAP/animated container.
+- Plot document viewing: `plot-docs` is a PRIVATE bucket. Public viewing goes through
+  `/api/plot-docs/[id]` (service role signs a 300s URL, gated on the project being published) — do
+  NOT add an anon storage read policy. `PdfViewer.tsx` renders pages with pdf.js (react-pdf) so
+  mobile scrolling works and the signed URL is never shown; a bare `<iframe src=pdf>` won't scroll
+  multi-page PDFs on iOS.
 
-Current Public Routes
-- `/` landing.
+Multi-Tenant (READ before touching routing, proxy, RLS, or SEO)
+- The app is MULTI-TENANT: one `companies` row per client, served at
+  `{slug}.xploresft.com` (the slug IS the subdomain). Public URLs never contain
+  the company — `proxy.ts` reads the Host, resolves the company slug via
+  `lib/tenant.ts` `companySlugFromHost()`, and REWRITES every public path into
+  the internal `app/(public)/[company]/...` tree (e.g. `nava.xploresft.com/foo/plan`
+  → `/nava/foo/plan`). All in-app links are host-relative and unprefixed.
+- Unknown/apex/preview/localhost hosts fall back to `DEFAULT_COMPANY_SLUG` (nava).
+  `{slug}.localhost:3000` works in dev without DNS. Admin stays on `admin.*`.
+- Wildcard DNS `*.xploresft.com` → this Vercel project makes new subdomains work
+  with ZERO infra per company: creating a `companies` row = the site is live.
+  Env: `NEXT_PUBLIC_TENANT_ROOT_DOMAIN`, `NEXT_PUBLIC_DEFAULT_COMPANY_SLUG`.
+- Every public query MUST filter by `company_id` (or join through projects). RLS
+  is company-scoped: `private.admin_has_company_access()` /
+  `admin_can_access_project()` / `admin_can_access_plot()`. An admin with
+  `admins.company_id = NULL` is a PLATFORM SUPER-ADMIN (sees/creates all companies;
+  currently `rahul@dev`). Company admins get their own company only.
+- Per-tenant SEO: `tenantSeoFor(company)` in `lib/seo/site.ts` derives brand,
+  location, keywords, canonical origin from the company row (the old NAVA
+  `BRAND`/`LOCATION`/`KEYWORDS` consts are fallbacks only). `buildMetadata(tenant, …)`.
+- OG images are served by `app/api/og/route.tsx` (`/api/og?c=slug&p=project`), NOT
+  the file-convention `opengraph-image.tsx` — the latter breaks under the proxy
+  rewrite (Next builds its URL from the internal `/[company]` path → double-prefix).
+- Legacy `/project/{slug}...` URLs 301 to `/{slug}...` in `proxy.ts`.
+- `companies_slug_reserved` (DB CHECK) and `RESERVED_COMPANY_SLUGS` /
+  `RESERVED_PROJECT_SLUGS` (`lib/tenant.ts`) must stay in sync — the former guards
+  subdomains, the latter guards first-path-segment project slugs (`map`, `book`, …).
+- `company_settings` (singleton) is DEPRECATED, superseded by `companies`; kept for
+  now, drop in a later cleanup migration.
+
+Current Public Routes (per company; company = the subdomain, invisible in the path)
+- `/` company landing.
 - `/map` public MapLibre map.
-- `/project/[slug]` project landing.
-- `/project/[slug]/plan` dedicated image-based site-plan viewer.
-- `/project/[slug]/plot/[identifier]` plot detail.
-- `/project/[slug]/documents` project documents.
-- `/book?project=[slug]` booking flow.
+- `/[project]` project landing.
+- `/[project]/plan` dedicated image-based site-plan viewer.
+- `/[project]/plot/[identifier]` plot detail.
+- `/[project]/documents` project documents.
+- `/book?project=[project]` booking flow.
 
 Supabase Patterns
 - Public cacheable reads: `createStaticClient()`.

@@ -47,7 +47,7 @@ export default function NavaLandingClient({ projects, logoWhite = '/logo-white.p
   // The whole stage is a click target that router.push()es — prefetch the
   // destinations so navigation is instant (Link would normally do this).
   useEffect(() => {
-    projects.forEach((p) => router.prefetch(`/project/${p.slug}`))
+    projects.forEach((p) => router.prefetch(`/${p.slug}`))
   }, [projects, router])
 
   useEffect(() => {
@@ -172,7 +172,7 @@ export default function NavaLandingClient({ projects, logoWhite = '/logo-white.p
         position: 'relative', height: '100dvh', overflow: 'hidden',
         background: 'var(--ink)', cursor: 'pointer', userSelect: 'none',
       }}
-      onClick={() => router.push(`/project/${projects[activeIdx].slug}`)}
+      onClick={() => router.push(`/${projects[activeIdx].slug}`)}
     >
       {/* ── Background images ────────────────────────────────── */}
       {projects.map((project, i) => (
@@ -369,7 +369,7 @@ export default function NavaLandingClient({ projects, logoWhite = '/logo-white.p
 
           {/* Explicit Enter project CTA — resolves the tap-to-enter ambiguity */}
           <button
-            onClick={() => router.push(`/project/${projects[activeIdx].slug}`)}
+            onClick={() => router.push(`/${projects[activeIdx].slug}`)}
             style={{
               display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10,
               width: '100%', padding: '15px 20px',

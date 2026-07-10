@@ -292,7 +292,7 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
   }
 
   function handleViewSitePlan() {
-    if (selectedProject) router.push(`/project/${selectedProject.slug}/plan`)
+    if (selectedProject) router.push(`/${selectedProject.slug}/plan`)
   }
 
   function handleClose() {

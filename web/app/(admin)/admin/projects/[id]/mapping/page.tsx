@@ -6,10 +6,12 @@ import PolygonEditorWrapper from '@/components/site-plan/admin/PolygonEditorWrap
 
 interface PageProps {
   params: Promise<{ id: string }>
+  searchParams: Promise<{ plot?: string }>
 }
 
-export default async function MappingPage({ params }: PageProps) {
+export default async function MappingPage({ params, searchParams }: PageProps) {
   const { id } = await params
+  const { plot: focusPlotId } = await searchParams
   const supabase = await createServerClient()
 
   const [{ data: project }, { data: plots }] = await Promise.all([
@@ -101,6 +103,7 @@ export default async function MappingPage({ params }: PageProps) {
             sitePlanWidth={project.site_plan_width!}
             sitePlanHeight={project.site_plan_height!}
             initialPlots={initialPlots}
+            focusPlotId={focusPlotId ?? null}
           />
         )}
       </div>

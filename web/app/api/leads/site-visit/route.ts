@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database'
 import { withCors, handleCorsPreflight } from '@/lib/cors'
 import { guardSubmission } from '@/lib/abuse-guard'
+import { companyIdFromRequestHost } from '@/lib/tenant-server'
 
 const TIME_SLOTS = ['morning', 'afternoon', 'evening'] as const
 type TimeSlot = (typeof TIME_SLOTS)[number]
@@ -87,6 +88,19 @@ async function handlePOST(request: NextRequest) {
   // DB writes use the service-role client (anon can no longer insert directly).
   const supabase = createServiceClient()
 
+  // Company attribution: the booked project is authoritative; otherwise fall
+  // back to the tenant site (request host) the form was submitted from.
+  let companyId: string | null = null
+  if (project_id) {
+    const { data: proj } = await supabase
+      .from('projects')
+      .select('company_id')
+      .eq('id', project_id)
+      .maybeSingle()
+    companyId = proj?.company_id ?? null
+  }
+  if (!companyId) companyId = await companyIdFromRequestHost(request)
+
   const { data: booking, error: dbError } = await supabase
     .from('site_visit_bookings')
     .insert({
@@ -96,6 +110,7 @@ async function handlePOST(request: NextRequest) {
       preferred_time_slot: preferred_time_slot as TimeSlot,
       project_id: project_id ?? null,
       plot_id: plot_id ?? null,
+      company_id: companyId,
     })
     .select('id')
     .single()

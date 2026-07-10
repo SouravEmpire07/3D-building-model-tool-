@@ -116,13 +116,13 @@ export default function PlotDetailView({ plot, project, landmarks, projectDocs }
           <nav className="flex items-center gap-1.5 overflow-hidden text-xs sm:text-sm" style={{ fontFamily: 'var(--font-body)', color: 'var(--n-400)' }}>
             <Link href="/" style={{ color: 'var(--n-400)', textDecoration: 'none' }} className="shrink-0">Home</Link>
             <span className="hidden sm:inline">/</span>
-            <Link href={`/project/${project.slug}`} style={{ color: 'var(--n-400)', textDecoration: 'none' }} className="truncate max-w-[110px] sm:max-w-[160px] hidden sm:inline">{project.name}</Link>
+            <Link href={`/${project.slug}`} style={{ color: 'var(--n-400)', textDecoration: 'none' }} className="truncate max-w-[110px] sm:max-w-[160px] hidden sm:inline">{project.name}</Link>
             <span className="hidden sm:inline">/</span>
             <span style={{ color: 'var(--ink)', fontWeight: 500 }} className="shrink-0">{plot.plot_identifier}</span>
           </nav>
 
           <Link
-            href={`/project/${project.slug}/plan`}
+            href={`/${project.slug}/plan`}
             className="shrink-0 inline-flex items-center gap-1.5"
             style={{ fontSize: 12, color: 'var(--n-600)', textDecoration: 'none', padding: '8px 12px', border: '1px solid var(--n-200)', borderRadius: 6, background: 'var(--surface)', fontFamily: 'var(--font-body)', fontWeight: 500 }}
           >
@@ -369,9 +369,9 @@ export default function PlotDetailView({ plot, project, landmarks, projectDocs }
 
             {/* Quick links to the full project surfaces */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <ProjectLinkCard href={`/project/${project.slug}`} title="Project Home" subtitle="Landing & overview" />
-              <ProjectLinkCard href={`/project/${project.slug}/plan`} title="Site Plan" subtitle="Live plot availability" />
-              <ProjectLinkCard href={`/project/${project.slug}/documents`} title="All Documents" subtitle="Approvals & media" />
+              <ProjectLinkCard href={`/${project.slug}`} title="Project Home" subtitle="Landing & overview" />
+              <ProjectLinkCard href={`/${project.slug}/plan`} title="Site Plan" subtitle="Live plot availability" />
+              <ProjectLinkCard href={`/${project.slug}/documents`} title="All Documents" subtitle="Approvals & media" />
             </div>
 
             {project.brochure_url && (

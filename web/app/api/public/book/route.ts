@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 import { withCors, handleCorsPreflight } from "@/lib/cors";
 import { guardSubmission } from "@/lib/abuse-guard";
+import { companyIdFromRequestHost } from "@/lib/tenant-server";
 
 // Fri / Sat / Sun only
 const OPEN_DAYS = new Set([0, 5, 6]); // Sun, Fri, Sat
@@ -93,17 +94,20 @@ async function handlePOST(request: NextRequest) {
     { auth: { autoRefreshToken: false, persistSession: false } }
   );
 
+  // Which company's site this booking came from (tenant = request host).
+  // Project slugs are only unique per company, so the lookup is scoped to it.
+  let companyId: string | null = await companyIdFromRequestHost(request);
+
   let projectId: string | null = null;
   let projectName: string | null = null;
   if (project) {
     try {
-      const { data: proj } = await pdim
-        .from("projects")
-        .select("id, name")
-        .eq("slug", project)
-        .maybeSingle();
+      let query = pdim.from("projects").select("id, name, company_id").eq("slug", project);
+      if (companyId) query = query.eq("company_id", companyId);
+      const { data: proj } = await query.maybeSingle();
       projectId = proj?.id ?? null;
       projectName = proj?.name ?? null;
+      companyId = proj?.company_id ?? companyId;
     } catch (e) {
       console.error("Book project lookup threw:", e);
     }
@@ -198,6 +202,7 @@ async function handlePOST(request: NextRequest) {
         preferred_date: date,
         preferred_time_slot: timeSlot(time),
         project_id: projectId,
+        company_id: companyId,
       });
 
     if (pdimErr) console.error("Book PDIM insert error:", pdimErr.message);

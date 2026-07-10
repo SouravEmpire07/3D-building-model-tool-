@@ -8,6 +8,7 @@ import SitePlanGeoTagger from './SitePlanGeoTagger'
 import MapDecoratorManager from './MapDecoratorManager'
 import { createBrowserClient } from '@/lib/supabase/client'
 import type { Tables } from '@/types/database'
+import { RESERVED_PROJECT_SLUGS } from '@/lib/tenant'
 
 const MapPinPicker = dynamic(() => import('./MapPinPicker'), { ssr: false })
 
@@ -15,6 +16,9 @@ type Project = Tables<'projects'>
 
 interface ProjectFormProps {
   project?: Project
+  /** Super-admin only: companies to pick the owner from. Company admins omit
+      this — the DB trigger assigns their own company automatically. */
+  companies?: Array<{ id: string; name: string; slug: string }>
 }
 
 function slugify(text: string) {
@@ -27,13 +31,14 @@ function slugify(text: string) {
     .replace(/^-|-$/g, '')
 }
 
-export default function ProjectForm({ project }: ProjectFormProps) {
+export default function ProjectForm({ project, companies }: ProjectFormProps) {
   const isEdit = !!project
   const router = useRouter()
 
   const [formId] = useState(() =>
     isEdit ? project!.id : crypto.randomUUID()
   )
+  const [companyId, setCompanyId] = useState(project?.company_id ?? companies?.[0]?.id ?? '')
   const [name, setName] = useState(project?.name ?? '')
   const [slug, setSlug] = useState(project?.slug ?? '')
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(isEdit)
@@ -67,6 +72,14 @@ export default function ProjectForm({ project }: ProjectFormProps) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
+
+    // Projects are served at /{slug} on the company site — root paths like
+    // /map or /book can never be project slugs.
+    if ((RESERVED_PROJECT_SLUGS as readonly string[]).includes(slug.trim())) {
+      setError(`"${slug.trim()}" is a reserved URL and can't be used as a project slug.`)
+      return
+    }
+
     setSaving(true)
 
     const supabase = createBrowserClient()
@@ -102,9 +115,10 @@ export default function ProjectForm({ project }: ProjectFormProps) {
         setTimeout(() => setToast(null), 3000)
         router.refresh()
       } else {
+        if (!companyId) throw new Error('Select the company this project belongs to.')
         const { error: err } = await supabase
           .from('projects')
-          .insert({ id: formId, ...payload })
+          .insert({ id: formId, ...payload, company_id: companyId })
         if (err) throw err
         router.push(`/admin/projects/${formId}`)
       }
@@ -129,6 +143,27 @@ export default function ProjectForm({ project }: ProjectFormProps) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6 max-w-2xl">
+      {!isEdit && (companies?.length ?? 0) > 1 && (
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            Company{' '}
+            <span className="font-normal text-gray-400">(which tenant site this project belongs to)</span>
+          </label>
+          <select
+            value={companyId}
+            onChange={(e) => setCompanyId(e.target.value)}
+            required
+            className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm bg-white focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent"
+          >
+            {companies!.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} ({c.slug})
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">
           Project Name
@@ -161,14 +196,14 @@ export default function ProjectForm({ project }: ProjectFormProps) {
           className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm font-mono focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent"
         />
         <p className="mt-1 text-xs text-gray-400">
-          Public URL: /project/<span className="font-medium">{slug || '…'}</span>
+          Public URL on the company site: /<span className="font-medium">{slug || '…'}</span>
         </p>
       </div>
 
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">
           Project Description{' '}
-          <span className="font-normal text-gray-400">— shown on the NAVA landing page</span>
+          <span className="font-normal text-gray-400">— shown on the company landing page</span>
         </label>
         <textarea
           value={description}

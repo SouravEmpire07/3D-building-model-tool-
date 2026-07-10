@@ -105,6 +105,11 @@ export default function PlotForm({
   const [documents, setDocuments] = useState<PlotDocument[]>(initialDocs)
   const [newDocName, setNewDocName] = useState('')
   const [pendingDocUrl, setPendingDocUrl] = useState<string | null>(null)
+  // Bumped after each attach so the FileUpload widget remounts fresh (otherwise it
+  // keeps showing the previous file as "Replace file", making it look single-doc).
+  const [docUploadKey, setDocUploadKey] = useState(0)
+  const [addingDoc, setAddingDoc] = useState(false)
+  const [docError, setDocError] = useState<string | null>(null)
 
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -256,24 +261,37 @@ export default function PlotForm({
 
   async function handleAddDocument() {
     if (!plot || !newDocName.trim() || !pendingDocUrl) return
+    setAddingDoc(true)
+    setDocError(null)
     const supabase = createBrowserClient()
-    const { data } = await supabase
+    const { data, error: insertError } = await supabase
       .from('plot_documents')
       .insert({ plot_id: plot.id, display_name: newDocName.trim(), file_url: pendingDocUrl })
       .select()
       .single()
 
-    if (data) {
-      setDocuments((prev) => [...prev, data])
-      setNewDocName('')
-      setPendingDocUrl(null)
+    setAddingDoc(false)
+    if (insertError || !data) {
+      setDocError(insertError?.message ?? 'Could not attach document.')
+      return
     }
+
+    setDocuments((prev) => [...prev, data])
+    setNewDocName('')
+    setPendingDocUrl(null)
+    // Reset the upload widget so the next document starts clean.
+    setDocUploadKey((k) => k + 1)
   }
 
   async function handleRemoveDocument(docId: string) {
     if (!plot) return
+    setDocError(null)
     const supabase = createBrowserClient()
-    await supabase.from('plot_documents').delete().eq('id', docId)
+    const { error: delError } = await supabase.from('plot_documents').delete().eq('id', docId)
+    if (delError) {
+      setDocError(delError.message)
+      return
+    }
     setDocuments((prev) => prev.filter((d) => d.id !== docId))
   }
 
@@ -582,7 +600,7 @@ export default function PlotForm({
           <p className="text-sm text-gray-400">Save the plot first to attach documents.</p>
         ) : (
           <>
-            {documents.length > 0 && (
+            {documents.length > 0 ? (
               <div className="space-y-2 mb-4">
                 {documents.map((doc) => (
                   <div
@@ -599,9 +617,14 @@ export default function PlotForm({
                   </div>
                 ))}
               </div>
+            ) : (
+              <p className="text-sm text-gray-400 mb-4">No documents attached yet.</p>
             )}
 
-            <div className="space-y-3">
+            <div className="space-y-3 border-t border-gray-100 pt-4">
+              <p className="text-xs font-medium text-gray-500">
+                Add {documents.length > 0 ? 'another ' : ''}document — you can attach as many as you need.
+              </p>
               <input
                 type="text"
                 placeholder="Document display name (e.g. Title Deed)"
@@ -610,6 +633,7 @@ export default function PlotForm({
                 className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
               />
               <FileUpload
+                key={docUploadKey}
                 label="Upload document (PDF)"
                 bucket="plot-docs"
                 storagePath={`${projectId}/${plot!.id}/${Date.now()}.pdf`}
@@ -621,12 +645,13 @@ export default function PlotForm({
                 <button
                   type="button"
                   onClick={handleAddDocument}
-                  disabled={!newDocName.trim()}
+                  disabled={!newDocName.trim() || addingDoc}
                   className="px-4 py-2 text-sm font-medium text-white bg-gray-900 rounded-md hover:bg-gray-800 transition-colors disabled:opacity-50"
                 >
-                  Attach Document
+                  {addingDoc ? 'Attaching…' : 'Attach Document'}
                 </button>
               )}
+              {docError && <p className="text-xs text-red-600">{docError}</p>}
             </div>
           </>
         )}

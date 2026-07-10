@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       admins: {
         Row: {
+          company_id: string | null
           created_at: string | null
           email: string
           full_name: string | null
@@ -24,6 +25,7 @@ export type Database = {
           otp_bypass: boolean
         }
         Insert: {
+          company_id?: string | null
           created_at?: string | null
           email: string
           full_name?: string | null
@@ -32,6 +34,7 @@ export type Database = {
           otp_bypass?: boolean
         }
         Update: {
+          company_id?: string | null
           created_at?: string | null
           email?: string
           full_name?: string | null
@@ -39,10 +42,19 @@ export type Database = {
           is_active?: boolean | null
           otp_bypass?: boolean
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "admins_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       callback_leads: {
         Row: {
+          company_id: string | null
           created_at: string | null
           id: string
           job_title: string | null
@@ -52,6 +64,7 @@ export type Database = {
           preferred_time_slot: Database["public"]["Enums"]["time_slot"] | null
         }
         Insert: {
+          company_id?: string | null
           created_at?: string | null
           id?: string
           job_title?: string | null
@@ -61,6 +74,7 @@ export type Database = {
           preferred_time_slot?: Database["public"]["Enums"]["time_slot"] | null
         }
         Update: {
+          company_id?: string | null
           created_at?: string | null
           id?: string
           job_title?: string | null
@@ -68,6 +82,71 @@ export type Database = {
           phone?: string
           preferred_date?: Json | null
           preferred_time_slot?: Database["public"]["Enums"]["time_slot"] | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "callback_leads_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      companies: {
+        Row: {
+          area: string | null
+          created_at: string
+          id: string
+          keywords: string[] | null
+          legal_name: string | null
+          locality: string | null
+          logo_url: string | null
+          logo_white_url: string | null
+          name: string
+          postal_code: string | null
+          region: string | null
+          region_code: string | null
+          slug: string
+          sublogo_url: string | null
+          tagline: string | null
+          updated_at: string
+        }
+        Insert: {
+          area?: string | null
+          created_at?: string
+          id?: string
+          keywords?: string[] | null
+          legal_name?: string | null
+          locality?: string | null
+          logo_url?: string | null
+          logo_white_url?: string | null
+          name: string
+          postal_code?: string | null
+          region?: string | null
+          region_code?: string | null
+          slug: string
+          sublogo_url?: string | null
+          tagline?: string | null
+          updated_at?: string
+        }
+        Update: {
+          area?: string | null
+          created_at?: string
+          id?: string
+          keywords?: string[] | null
+          legal_name?: string | null
+          locality?: string | null
+          logo_url?: string | null
+          logo_white_url?: string | null
+          name?: string
+          postal_code?: string | null
+          region?: string | null
+          region_code?: string | null
+          slug?: string
+          sublogo_url?: string | null
+          tagline?: string | null
+          updated_at?: string
         }
         Relationships: []
       }
@@ -288,7 +367,7 @@ export type Database = {
           phase_name: string | null
           plot_identifier: string
           polygon_coordinates: Json | null
-          project_id: string | null
+          project_id: string
           site_dimension: Json | null
           status: Database["public"]["Enums"]["plot_status"]
           status_changed_at: string | null
@@ -309,7 +388,7 @@ export type Database = {
           phase_name?: string | null
           plot_identifier: string
           polygon_coordinates?: Json | null
-          project_id?: string | null
+          project_id: string
           site_dimension?: Json | null
           status?: Database["public"]["Enums"]["plot_status"]
           status_changed_at?: string | null
@@ -330,7 +409,7 @@ export type Database = {
           phase_name?: string | null
           plot_identifier?: string
           polygon_coordinates?: Json | null
-          project_id?: string | null
+          project_id?: string
           site_dimension?: Json | null
           status?: Database["public"]["Enums"]["plot_status"]
           status_changed_at?: string | null
@@ -397,6 +476,7 @@ export type Database = {
       projects: {
         Row: {
           brochure_url: string | null
+          company_id: string
           created_at: string | null
           description: string | null
           floating_plane_image_url: string | null
@@ -416,6 +496,7 @@ export type Database = {
         }
         Insert: {
           brochure_url?: string | null
+          company_id: string
           created_at?: string | null
           description?: string | null
           floating_plane_image_url?: string | null
@@ -435,6 +516,7 @@ export type Database = {
         }
         Update: {
           brochure_url?: string | null
+          company_id?: string
           created_at?: string | null
           description?: string | null
           floating_plane_image_url?: string | null
@@ -452,10 +534,19 @@ export type Database = {
           thumbnail_url?: string | null
           tile_images?: Json
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "projects_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       site_visit_bookings: {
         Row: {
+          company_id: string | null
           created_at: string | null
           id: string
           name: string
@@ -466,6 +557,7 @@ export type Database = {
           project_id: string | null
         }
         Insert: {
+          company_id?: string | null
           created_at?: string | null
           id?: string
           name: string
@@ -476,6 +568,7 @@ export type Database = {
           project_id?: string | null
         }
         Update: {
+          company_id?: string | null
           created_at?: string | null
           id?: string
           name?: string
@@ -486,6 +579,13 @@ export type Database = {
           project_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "site_visit_bookings_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "site_visit_bookings_plot_id_fkey"
             columns: ["plot_id"]
@@ -502,6 +602,33 @@ export type Database = {
           },
         ]
       }
+      submission_events: {
+        Row: {
+          created_at: string
+          device_id: string | null
+          id: string
+          ip_hash: string | null
+          kind: string
+          phone: string
+        }
+        Insert: {
+          created_at?: string
+          device_id?: string | null
+          id?: string
+          ip_hash?: string | null
+          kind: string
+          phone: string
+        }
+        Update: {
+          created_at?: string
+          device_id?: string | null
+          id?: string
+          ip_hash?: string | null
+          kind?: string
+          phone?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -515,6 +642,15 @@ export type Database = {
           plot_ids: string[]
         }
         Returns: undefined
+      }
+      check_submission_quota: {
+        Args: {
+          p_device_id: string
+          p_ip_hash: string
+          p_kind: string
+          p_phone: string
+        }
+        Returns: Json
       }
     }
     Enums: {

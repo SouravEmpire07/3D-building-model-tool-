@@ -19,7 +19,7 @@ export default async function ProjectDetailPage({ params, searchParams }: PagePr
 
   const [{ data: project }, { count }, { data: landmarks }, { data: documents }] = await Promise.all([
     supabase.from('projects').select('*').eq('id', id).single(),
-    supabase.from('plots').select('*', { count: 'exact', head: true }).eq('project_id', id).not('polygon_coordinates', 'is', null),
+    supabase.from('plots').select('*', { count: 'exact', head: true }).eq('project_id', id),
     supabase.from('landmarks').select('*').eq('project_id', id).order('created_at'),
     supabase.from('project_documents').select('*').eq('project_id', id).order('display_order'),
   ])

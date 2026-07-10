@@ -71,7 +71,7 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', projectSl
   const goToPlan = () => {
     if (isNavigating) return
     startNavigation(() => {
-      router.push(projectSlug ? `/project/${projectSlug}/plan` : '/map')
+      router.push(projectSlug ? `/${projectSlug}/plan` : '/map')
     })
   }
   // Component is loaded with ssr:false, so window is available on first render —
@@ -99,7 +99,7 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', projectSl
 
   // router.push() doesn't prefetch — warm the site-plan route for the CTA.
   useEffect(() => {
-    if (projectSlug) router.prefetch(`/project/${projectSlug}/plan`)
+    if (projectSlug) router.prefetch(`/${projectSlug}/plan`)
   }, [projectSlug, router])
 
   useEffect(() => {

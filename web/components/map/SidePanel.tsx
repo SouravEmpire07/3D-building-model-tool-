@@ -454,7 +454,7 @@ export default function SidePanel({
             <button
               onClick={
                 selectedPlot
-                  ? () => router.push(`/project/${encodeURIComponent(project.slug)}/plot/${encodeURIComponent(selectedPlot.identifier)}`)
+                  ? () => router.push(`/${encodeURIComponent(project.slug)}/plot/${encodeURIComponent(selectedPlot.identifier)}`)
                   : onViewSitePlan
               }
               style={{

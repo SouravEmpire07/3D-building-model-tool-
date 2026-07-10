@@ -1,31 +1,27 @@
 /**
- * Schema.org JSON-LD builders. Each function returns a plain node (no @context);
- * compose them with `jsonLdGraph(...)` and render via <JsonLd>. Only real,
- * known-true values are emitted — optional contact/social fields appear solely
- * when their env vars are set (no fabricated NAP data).
+ * Schema.org JSON-LD builders, parameterized by tenant. Each function returns
+ * a plain node (no @context); compose them with `jsonLdGraph(...)` and render
+ * via <JsonLd>. Only real, known-true values are emitted — optional
+ * contact/social fields appear solely when their env vars are set.
+ *
+ * Project URLs are tenant-root-relative: /{projectSlug}[/plan|/plot/…].
  */
-import {
-  SITE_URL,
-  BRAND,
-  LOCATION,
-  absoluteUrl,
-  cleanText,
-  socialLinks,
-  contactPhone,
-} from './site'
+import { cleanText, socialLinks, contactPhone, locationLabel, type TenantSeo } from './site'
 
 type Node = Record<string, unknown>
 
-const ORG_ID = `${SITE_URL}/#organization`
-const WEBSITE_ID = `${SITE_URL}/#website`
+function orgId(tenant: TenantSeo): string {
+  return `${tenant.origin}/#organization`
+}
 
-function postalAddress(): Node {
+function postalAddress(tenant: TenantSeo): Node {
+  const { location } = tenant
   return {
     '@type': 'PostalAddress',
-    addressLocality: LOCATION.locality,
-    addressRegion: LOCATION.region,
-    postalCode: LOCATION.postalCode,
-    addressCountry: LOCATION.countryCode,
+    ...(location.locality ? { addressLocality: location.locality } : {}),
+    addressRegion: location.region,
+    ...(location.postalCode ? { postalCode: location.postalCode } : {}),
+    addressCountry: location.countryCode,
   }
 }
 
@@ -34,55 +30,54 @@ export function jsonLdGraph(...nodes: Array<Node | null | undefined | false>): N
   return { '@context': 'https://schema.org', '@graph': nodes.filter(Boolean) as Node[] }
 }
 
-export function organizationJsonLd(opts: { logo?: string | null } = {}): Node {
+export function organizationJsonLd(tenant: TenantSeo, opts: { logo?: string | null } = {}): Node {
   const sameAs = socialLinks()
   const phone = contactPhone()
+  const areaServed = [tenant.location.area, tenant.location.locality]
+    .filter(Boolean)
+    .map((name) => ({ '@type': 'Place', name }))
   return {
     '@type': 'RealEstateAgent',
-    '@id': ORG_ID,
-    name: BRAND.legalName,
-    alternateName: BRAND.name,
-    url: SITE_URL,
-    description: `${BRAND.name} by ${BRAND.developer} — ${BRAND.tagline}.`,
-    ...(opts.logo ? { logo: absoluteUrl(opts.logo), image: absoluteUrl(opts.logo) } : {}),
-    address: postalAddress(),
-    areaServed: [
-      { '@type': 'Place', name: 'North Bengaluru' },
-      { '@type': 'Place', name: 'Chikkaballapur' },
-      { '@type': 'City', name: 'Bengaluru' },
-    ],
+    '@id': orgId(tenant),
+    name: tenant.brand.legalName,
+    alternateName: tenant.brand.name,
+    url: tenant.origin,
+    description: `${tenant.brand.legalName} — ${tenant.brand.tagline}.`,
+    ...(opts.logo ? { logo: tenant.url(opts.logo), image: tenant.url(opts.logo) } : {}),
+    address: postalAddress(tenant),
+    ...(areaServed.length ? { areaServed } : {}),
     ...(sameAs.length ? { sameAs } : {}),
     ...(phone ? { telephone: phone } : {}),
   }
 }
 
-export function websiteJsonLd(): Node {
+export function websiteJsonLd(tenant: TenantSeo): Node {
   return {
     '@type': 'WebSite',
-    '@id': WEBSITE_ID,
-    url: SITE_URL,
-    name: BRAND.legalName,
+    '@id': `${tenant.origin}/#website`,
+    url: tenant.origin,
+    name: tenant.brand.legalName,
     inLanguage: 'en-IN',
-    publisher: { '@id': ORG_ID },
+    publisher: { '@id': orgId(tenant) },
   }
 }
 
-export function breadcrumbJsonLd(items: Array<{ name: string; url: string }>): Node {
+export function breadcrumbJsonLd(tenant: TenantSeo, items: Array<{ name: string; url: string }>): Node {
   return {
     '@type': 'BreadcrumbList',
     itemListElement: items.map((item, i) => ({
       '@type': 'ListItem',
       position: i + 1,
       name: item.name,
-      item: absoluteUrl(item.url),
+      item: tenant.url(item.url),
     })),
   }
 }
 
-export function itemListJsonLd(opts: {
-  name: string
-  items: Array<{ name: string; url: string }>
-}): Node {
+export function itemListJsonLd(
+  tenant: TenantSeo,
+  opts: { name: string; items: Array<{ name: string; url: string }> },
+): Node {
   return {
     '@type': 'ItemList',
     name: opts.name,
@@ -91,20 +86,19 @@ export function itemListJsonLd(opts: {
       '@type': 'ListItem',
       position: i + 1,
       name: item.name,
-      url: absoluteUrl(item.url),
+      url: tenant.url(item.url),
     })),
   }
 }
 
-export function placeJsonLd(opts: {
-  name: string
-  lat?: number | null
-  lng?: number | null
-}): Node {
+export function placeJsonLd(
+  tenant: TenantSeo,
+  opts: { name: string; lat?: number | null; lng?: number | null },
+): Node {
   return {
     '@type': 'Place',
     name: opts.name,
-    address: postalAddress(),
+    address: postalAddress(tenant),
     ...(opts.lat != null && opts.lng != null
       ? { geo: { '@type': 'GeoCoordinates', latitude: opts.lat, longitude: opts.lng } }
       : {}),
@@ -112,17 +106,21 @@ export function placeJsonLd(opts: {
 }
 
 /** A plotted development, modeled as a Product with an AggregateOffer. */
-export function projectJsonLd(opts: {
-  name: string
-  slug: string
-  description?: string | null
-  image?: string | null
-  available?: number | null
-  total?: number | null
-  minPrice?: number | null
-  maxPrice?: number | null
-}): Node {
-  const url = absoluteUrl(`/project/${opts.slug}`)
+export function projectJsonLd(
+  tenant: TenantSeo,
+  opts: {
+    name: string
+    slug: string
+    description?: string | null
+    image?: string | null
+    available?: number | null
+    total?: number | null
+    minPrice?: number | null
+    maxPrice?: number | null
+  },
+): Node {
+  const url = tenant.url(`/${opts.slug}`)
+  const loc = locationLabel(tenant.location)
   const hasOffers = opts.minPrice != null
   const offers: Node | undefined = hasOffers
     ? {
@@ -136,24 +134,24 @@ export function projectJsonLd(opts: {
             ? 'https://schema.org/InStock'
             : 'https://schema.org/SoldOut',
         url,
-        seller: { '@id': ORG_ID },
+        seller: { '@id': orgId(tenant) },
       }
     : undefined
 
   return {
     '@type': 'Product',
     '@id': `${url}#development`,
-    name: `${opts.name} — Plotted Development, ${LOCATION.area}`,
+    name: `${opts.name} — Plotted Development${tenant.location.area ? `, ${tenant.location.area}` : ''}`,
     category: 'Residential Plots',
-    brand: { '@type': 'Brand', name: BRAND.legalName },
+    brand: { '@type': 'Brand', name: tenant.brand.legalName },
     url,
-    ...(opts.image ? { image: absoluteUrl(opts.image) } : {}),
+    ...(opts.image ? { image: tenant.url(opts.image) } : {}),
     description:
       cleanText(opts.description) ||
-      `${opts.name} by ${BRAND.legalName} — a gated, plotted residential development in ${LOCATION.locality}, ${LOCATION.area} (${LOCATION.region}).`,
-    areaServed: `${LOCATION.area}, ${LOCATION.region}`,
+      `${opts.name} by ${tenant.brand.legalName} — a gated, plotted residential development${loc ? ` in ${loc}` : ''} (${tenant.location.region}).`,
+    areaServed: `${tenant.location.area}, ${tenant.location.region}`,
     additionalProperty: [
-      { '@type': 'PropertyValue', name: 'Locality', value: `${LOCATION.locality}, ${LOCATION.area}` },
+      ...(loc ? [{ '@type': 'PropertyValue', name: 'Locality', value: loc }] : []),
       ...(opts.available != null
         ? [{ '@type': 'PropertyValue', name: 'Available plots', value: String(opts.available) }]
         : []),
@@ -163,18 +161,22 @@ export function projectJsonLd(opts: {
 }
 
 /** A single residential plot, modeled as a Product with one Offer. */
-export function plotJsonLd(opts: {
-  projectName: string
-  projectSlug: string
-  identifier: string
-  status: string
-  areaSqft?: number | null
-  facing?: string | null
-  dimension?: string | null
-  totalPrice?: number | null
-  image?: string | null
-}): Node {
-  const url = absoluteUrl(`/project/${opts.projectSlug}/plot/${opts.identifier}`)
+export function plotJsonLd(
+  tenant: TenantSeo,
+  opts: {
+    projectName: string
+    projectSlug: string
+    identifier: string
+    status: string
+    areaSqft?: number | null
+    facing?: string | null
+    dimension?: string | null
+    totalPrice?: number | null
+    image?: string | null
+  },
+): Node {
+  const url = tenant.url(`/${opts.projectSlug}/plot/${opts.identifier}`)
+  const loc = locationLabel(tenant.location)
   const availability =
     opts.status === 'available'
       ? 'https://schema.org/InStock'
@@ -187,20 +189,20 @@ export function plotJsonLd(opts: {
     area != null && { '@type': 'PropertyValue', name: 'Plot area', value: `${area} sq ft` },
     opts.facing && { '@type': 'PropertyValue', name: 'Facing', value: opts.facing },
     opts.dimension && { '@type': 'PropertyValue', name: 'Dimensions', value: opts.dimension },
-    { '@type': 'PropertyValue', name: 'Locality', value: `${LOCATION.locality}, ${LOCATION.area}` },
+    !!loc && { '@type': 'PropertyValue', name: 'Locality', value: loc },
   ].filter(Boolean)
 
   return {
     '@type': 'Product',
     '@id': `${url}#plot`,
-    name: `Plot ${opts.identifier} — ${opts.projectName}, ${LOCATION.area}`,
+    name: `Plot ${opts.identifier} — ${opts.projectName}${tenant.location.area ? `, ${tenant.location.area}` : ''}`,
     category: 'Residential Plot',
-    brand: { '@type': 'Brand', name: BRAND.legalName },
+    brand: { '@type': 'Brand', name: tenant.brand.legalName },
     url,
-    ...(opts.image ? { image: absoluteUrl(opts.image) } : {}),
+    ...(opts.image ? { image: tenant.url(opts.image) } : {}),
     description: `${area != null ? `${area} sq ft ` : ''}${
       opts.facing ? `${opts.facing}-facing ` : ''
-    }residential plot in ${opts.projectName}, ${LOCATION.locality}, ${LOCATION.area} (${LOCATION.region}). Plotted development by ${BRAND.legalName}.`,
+    }residential plot in ${opts.projectName}${loc ? `, ${loc}` : ''} (${tenant.location.region}). Plotted development by ${tenant.brand.legalName}.`,
     additionalProperty,
     ...(opts.totalPrice != null
       ? {
@@ -210,7 +212,7 @@ export function plotJsonLd(opts: {
             price: Math.round(opts.totalPrice),
             availability,
             url,
-            seller: { '@id': ORG_ID },
+            seller: { '@id': orgId(tenant) },
           },
         }
       : {}),

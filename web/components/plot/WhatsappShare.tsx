@@ -28,7 +28,7 @@ export default function WhatsappShare({
   phaseOrder,
 }: Props) {
   function handleShare() {
-    const url = `${window.location.origin}/project/${projectSlug}/plot/${plotIdentifier}`
+    const url = `${window.location.origin}/${projectSlug}/plot/${plotIdentifier}`
     const lines: string[] = [
       `*${plotIdentifier}*`,
     ]

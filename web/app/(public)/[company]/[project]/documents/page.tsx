@@ -3,11 +3,11 @@ import { createStaticClient } from '@/lib/supabase/server'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
-import { getCompanyLogos } from '@/lib/company'
+import { getCompanyBySlug, companyLogos } from '@/lib/company'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { jsonLdGraph, breadcrumbJsonLd } from '@/lib/seo/jsonld'
 import { buildMetadata } from '@/lib/seo/metadata'
-import { BRAND, LOCATION, KEYWORDS } from '@/lib/seo/site'
+import { tenantSeoFor, locationLabel } from '@/lib/seo/site'
 
 // ISR: project docs/media change rarely — cache and refresh per minute.
 export const revalidate = 60
@@ -17,25 +17,32 @@ export function generateStaticParams() {
 }
 
 interface Params {
-  slug: string
+  company: string
+  project: string
 }
 
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
-  const { slug } = await params
+  const { company: companySlug, project: slug } = await params
+  const company = await getCompanyBySlug(companySlug)
+  if (!company) return { title: 'Not found', robots: { index: false, follow: false } }
+
   const supabase = createStaticClient()
   const { data: project } = await supabase
     .from('projects')
     .select('name, slug')
+    .eq('company_id', company.id)
     .eq('slug', slug)
     .eq('is_published', true)
     .single()
 
   if (!project) return { title: 'Documents not found', robots: { index: false, follow: false } }
 
+  const tenant = tenantSeoFor(company)
+  const loc = locationLabel(tenant.location)
   const title = `${project.name} — Legal Documents, Approvals & Brochure`
-  const description = `Download ${project.name} project documents: legal approvals, plot & layout plans, brochures, pricing and walkthrough media. Plotted development in ${LOCATION.locality}, ${LOCATION.area} by ${BRAND.legalName}.`
+  const description = `Download ${project.name} project documents: legal approvals, plot & layout plans, brochures, pricing and walkthrough media. Plotted development${loc ? ` in ${loc}` : ''} by ${tenant.brand.legalName}.`
 
-  return buildMetadata({ title, description, path: `/project/${slug}/documents`, keywords: KEYWORDS })
+  return buildMetadata(tenant, { title, description, path: `/${slug}/documents`, ogProject: slug, keywords: tenant.keywords })
 }
 
 const SECTIONS: { key: string; title: string }[] = [
@@ -65,18 +72,21 @@ function KindIcon({ kind }: { kind: string }) {
 }
 
 export default async function ProjectDocumentsPage({ params }: { params: Promise<Params> }) {
-  const { slug } = await params
+  const { company: companySlug, project: slug } = await params
+  const company = await getCompanyBySlug(companySlug)
+  if (!company) notFound()
+
+  const tenant = tenantSeoFor(company)
+  const logos = companyLogos(company)
   const supabase = createStaticClient()
 
-  const [{ data: project }, logos] = await Promise.all([
-    supabase
-      .from('projects')
-      .select('id, name, slug')
-      .eq('slug', slug)
-      .eq('is_published', true)
-      .single(),
-    getCompanyLogos(),
-  ])
+  const { data: project } = await supabase
+    .from('projects')
+    .select('id, name, slug')
+    .eq('company_id', company.id)
+    .eq('slug', slug)
+    .eq('is_published', true)
+    .single()
 
   if (!project) notFound()
 
@@ -103,11 +113,11 @@ export default async function ProjectDocumentsPage({ params }: { params: Promise
           backdropFilter: 'blur(8px)', borderBottom: '1px solid var(--n-100)',
         }}
       >
-        <Link href={`/project/${slug}/plan`} style={{ display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none' }}>
+        <Link href={`/${slug}/plan`} style={{ display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none' }}>
           <Image src={logos.logoDark} alt="Logo" height={20} width={50} style={{ height: 20, width: 'auto' }} unoptimized />
         </Link>
         <Link
-          href={`/project/${slug}/plan`}
+          href={`/${slug}/plan`}
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px',
             border: '1px solid var(--n-200)', borderRadius: 6, background: 'var(--surface)',
@@ -200,10 +210,10 @@ export default async function ProjectDocumentsPage({ params }: { params: Promise
           aria-label="More about this project"
           style={{ display: 'flex', flexWrap: 'wrap', gap: 16, fontFamily: 'var(--font-body)', fontSize: 13 }}
         >
-          <Link href={`/project/${slug}`} style={{ color: 'var(--forest-deep)', textDecoration: 'none' }}>
+          <Link href={`/${slug}`} style={{ color: 'var(--forest-deep)', textDecoration: 'none' }}>
             About {project.name}
           </Link>
-          <Link href={`/project/${slug}/plan`} style={{ color: 'var(--forest-deep)', textDecoration: 'none' }}>
+          <Link href={`/${slug}/plan`} style={{ color: 'var(--forest-deep)', textDecoration: 'none' }}>
             Site plan &amp; available plots
           </Link>
           <Link href={`/book?project=${slug}`} style={{ color: 'var(--forest-deep)', textDecoration: 'none' }}>
@@ -214,10 +224,10 @@ export default async function ProjectDocumentsPage({ params }: { params: Promise
 
       <JsonLd
         data={jsonLdGraph(
-          breadcrumbJsonLd([
+          breadcrumbJsonLd(tenant, [
             { name: 'Home', url: '/' },
-            { name: project.name, url: `/project/${slug}` },
-            { name: 'Documents', url: `/project/${slug}/documents` },
+            { name: project.name, url: `/${slug}` },
+            { name: 'Documents', url: `/${slug}/documents` },
           ]),
         )}
       />

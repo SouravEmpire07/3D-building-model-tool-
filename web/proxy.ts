@@ -1,15 +1,22 @@
 import { createServerClient } from '@supabase/ssr'
 import { type NextRequest, NextResponse } from 'next/server'
 import type { Database } from '@/types/database'
+import { companySlugFromHost } from '@/lib/tenant'
 
 // ─────────────────────────────────────────────────────────────────────────
-// Host-based routing.
+// Host-based routing (multi-tenant).
 //
-// The admin dashboard is served ONLY from the `admin.` subdomain
-// (production: admin.booksft.xploresft.com). On the public apex domain
-// (booksft.xploresft.com, *.vercel.app) the /admin/* paths must 404 — admin
-// is invisible there. Local dev (localhost) is exempt so `localhost:3000/admin`
-// keeps working without needing a subdomain.
+// * admin.<anything> (production: admin.booksft.xploresft.com) serves ONLY
+//   the admin dashboard. On every other host the /admin/* paths 404.
+// * Every other host maps to exactly ONE company (tenant):
+//     {slug}.xploresft.com  → that company
+//     {slug}.localhost      → that company (dev)
+//     booksft.xploresft.com, localhost, *.vercel.app → the default company
+//   All public paths are then rewritten into the internal /[company]/...
+//   route tree: nava.xploresft.com/manchanbale/plan → /nava/manchanbale/plan.
+//   The company slug NEVER appears in the visible URL — links in the app are
+//   host-relative and unprefixed.
+// * Legacy /project/{slug}... URLs 301 to the new prefix-less /{slug}... form.
 // ─────────────────────────────────────────────────────────────────────────
 
 function hostnameOf(request: NextRequest): string {
@@ -23,6 +30,7 @@ function hostnameOf(request: NextRequest): string {
 // RLS now also enforces is_admin(), this is the matching app-layer gate.) The
 // second factor is an email OTP enforced at sign-in (/admin/login): the browser
 // session is only minted after the OTP is verified, so no AAL2 check is needed here.
+// Which COMPANY an admin manages is decided by admins.company_id via RLS, not here.
 async function guardAdmin(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl
 
@@ -94,35 +102,42 @@ export async function proxy(request: NextRequest) {
   const host = hostnameOf(request)
   const isLocal = host === 'localhost' || host === '127.0.0.1'
   const isAdminHost = host.startsWith('admin.')
+  const isAdminPath = pathname === '/admin' || pathname.startsWith('/admin/')
 
-  // ── Local development: no host gating, admin lives at /admin as before ──
-  if (isLocal) {
-    if (pathname.startsWith('/admin')) return guardAdmin(request)
-    return NextResponse.next()
-  }
-
-  // ── Admin subdomain (admin.booksft.xploresft.com) ──────────────────────
+  // ── Admin routing ────────────────────────────────────────────────────────
   if (isAdminHost) {
-    // Bare root → enter the admin app.
+    // Dedicated admin host: bare root enters the admin app; everything /admin*
+    // is gated. Anything else falls through to the default tenant below.
     if (pathname === '/') {
       return NextResponse.redirect(new URL('/admin', request.url))
     }
-    return guardAdmin(request)
-  }
-
-  // ── Public apex domain: admin does not exist here → 404 ─────────────────
-  if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+    if (isAdminPath) return guardAdmin(request)
+  } else if (isAdminPath) {
+    // Local dev keeps /admin on localhost (no subdomain needed).
+    if (isLocal) return guardAdmin(request)
+    // Public hosts: admin does not exist → 404.
     const url = request.nextUrl.clone()
     url.pathname = '/admin-not-available' // unmatched route → renders not-found (404)
     return NextResponse.rewrite(url)
   }
 
-  return NextResponse.next()
+  // ── Legacy URLs: /project/{slug}... → /{slug}... (301, keeps old links/SEO) ─
+  if (pathname === '/project' || pathname.startsWith('/project/')) {
+    const url = request.nextUrl.clone()
+    url.pathname = pathname.slice('/project'.length) || '/'
+    return NextResponse.redirect(url, 301)
+  }
+
+  // ── Tenant rewrite: prefix every public path with the host's company ─────
+  const companySlug = companySlugFromHost(host)
+  const url = request.nextUrl.clone()
+  url.pathname = `/${companySlug}${pathname === '/' ? '' : pathname}`
+  return NextResponse.rewrite(url)
 }
 
 export const config = {
-  // Run only where host-based decisions are needed: the bare root (admin
-  // subdomain entry) and the admin route tree. Everything else (public pages,
-  // assets, /api, /_next) bypasses the middleware entirely.
-  matcher: ['/', '/admin', '/admin/:path*'],
+  // Run on every request except Next internals, API routes and static files
+  // (anything with a dot: /favicon.ico, /sitemap.xml, /images/…). API routes
+  // resolve their tenant from the Host header themselves.
+  matcher: ['/((?!api|_next|.*\\..*).*)'],
 }

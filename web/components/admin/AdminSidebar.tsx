@@ -69,7 +69,7 @@ export default function AdminSidebar({ userEmail }: { userEmail: string }) {
       <div className={`flex items-center border-b border-gray-200 ${collapsed ? 'justify-center px-2 py-4' : 'justify-between px-5 py-4'}`}>
         {!collapsed && (
           <div>
-            <p className="text-sm font-semibold text-gray-900">NAVA PDIM</p>
+            <p className="text-sm font-semibold text-gray-900">Xplore PDIM</p>
             <p className="text-xs text-gray-400 mt-0.5">Admin Dashboard</p>
           </div>
         )}

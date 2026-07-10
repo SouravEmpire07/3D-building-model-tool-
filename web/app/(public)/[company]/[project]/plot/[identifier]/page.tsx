@@ -3,54 +3,67 @@ import { createServerClient, createStaticClient } from '@/lib/supabase/server'
 import { notFound } from 'next/navigation'
 import PlotDetailView from '@/components/plot/PlotDetailView'
 import type { PlotStatus, SiteDimension } from '@/components/site-plan/types'
+import { getCompanyBySlug } from '@/lib/company'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { jsonLdGraph, plotJsonLd, placeJsonLd, breadcrumbJsonLd } from '@/lib/seo/jsonld'
 import { buildMetadata } from '@/lib/seo/metadata'
-import { BRAND, LOCATION, KEYWORDS, formatINR } from '@/lib/seo/site'
+import { tenantSeoFor, locationLabel, formatINR } from '@/lib/seo/site'
 
 interface Params {
-  slug: string
+  company: string
+  project: string
   identifier: string
 }
 
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
-  const { slug, identifier } = await params
+  const { company: companySlug, project: projectSlug, identifier } = await params
+  const company = await getCompanyBySlug(companySlug)
+  if (!company) return { title: 'Not found', robots: { index: false, follow: false } }
+
   const supabase = createStaticClient()
   const { data: plot } = await supabase
     .from('plots')
-    .select('plot_identifier, status, area_sqft, facing, total_price, projects!inner(name, slug, is_published)')
-    .eq('projects.slug', slug)
+    .select('plot_identifier, status, area_sqft, facing, total_price, projects!inner(name, slug, is_published, company_id)')
+    .eq('projects.slug', projectSlug)
+    .eq('projects.company_id', company.id)
     .eq('projects.is_published', true)
     .eq('plot_identifier', identifier)
     .single()
 
   if (!plot) return { title: 'Plot not found', robots: { index: false, follow: false } }
 
+  const tenant = tenantSeoFor(company)
+  const loc = locationLabel(tenant.location)
   const project = plot.projects as unknown as { name: string }
   const area = plot.area_sqft != null ? `${Math.round(Number(plot.area_sqft))} sq ft` : ''
   const price = plot.total_price != null ? formatINR(Number(plot.total_price)) : ''
   const titleBits = [`Plot ${plot.plot_identifier}`, area, plot.facing ? `${plot.facing}-facing` : '']
     .filter(Boolean)
     .join(' · ')
-  const title = `${titleBits} — ${project.name}, ${LOCATION.area}`
+  const title = `${titleBits} — ${project.name}${tenant.location.area ? `, ${tenant.location.area}` : ''}`
   const description =
-    `${area ? `${area} ` : ''}${plot.facing ? `${plot.facing}-facing ` : ''}residential plot in ${project.name}, ` +
-    `${LOCATION.locality}, ${LOCATION.area}. ${price ? `Priced at ${price}. ` : ''}` +
-    `${plot.status === 'available' ? 'Available now. ' : ''}Book a free site visit with ${BRAND.legalName}.`
+    `${area ? `${area} ` : ''}${plot.facing ? `${plot.facing}-facing ` : ''}residential plot in ${project.name}` +
+    `${loc ? `, ${loc}` : ''}. ${price ? `Priced at ${price}. ` : ''}` +
+    `${plot.status === 'available' ? 'Available now. ' : ''}Book a free site visit with ${tenant.brand.legalName}.`
 
-  return buildMetadata({
+  return buildMetadata(tenant, {
     title,
     description,
-    path: `/project/${slug}/plot/${plot.plot_identifier}`,
-    keywords: KEYWORDS,
+    path: `/${projectSlug}/plot/${plot.plot_identifier}`,
+    ogProject: projectSlug,
+    keywords: tenant.keywords,
   })
 }
 
 export default async function PlotDetailPage({ params }: { params: Promise<Params> }) {
-  const { slug, identifier } = await params
+  const { company: companySlug, project: projectSlug, identifier } = await params
+  const company = await getCompanyBySlug(companySlug)
+  if (!company) notFound()
+
+  const tenant = tenantSeoFor(company)
   const supabase = await createServerClient()
 
-  // Single round-trip: inner join on projects filters by slug + published.
+  // Single round-trip: inner join on projects filters by company + slug + published.
   const { data: plot } = await supabase
     .from('plots')
     .select(
@@ -60,10 +73,11 @@ export default async function PlotDetailPage({ params }: { params: Promise<Param
        plot_images(id, image_url, display_order),
        plot_documents(id, display_name, file_url),
        plot_charges(id, label, charge_type, value, display_order),
-       projects!inner(id, name, slug, is_published, description, latitude, longitude,
+       projects!inner(id, name, slug, is_published, company_id, description, latitude, longitude,
          brochure_url, hero_image_url, thumbnail_url, tile_images, site_plan_image_url)`
     )
-    .eq('projects.slug', slug)
+    .eq('projects.slug', projectSlug)
+    .eq('projects.company_id', company.id)
     .eq('projects.is_published', true)
     .eq('plot_identifier', identifier)
     .single()
@@ -99,7 +113,7 @@ export default async function PlotDetailPage({ params }: { params: Promise<Param
     <>
       <JsonLd
         data={jsonLdGraph(
-          plotJsonLd({
+          plotJsonLd(tenant, {
             projectName: project.name,
             projectSlug: project.slug,
             identifier: plot.plot_identifier,
@@ -110,12 +124,12 @@ export default async function PlotDetailPage({ params }: { params: Promise<Param
             totalPrice: plot.total_price != null ? Number(plot.total_price) : null,
             image: firstImage,
           }),
-          placeJsonLd({ name: project.name, lat, lng }),
-          breadcrumbJsonLd([
+          placeJsonLd(tenant, { name: project.name, lat, lng }),
+          breadcrumbJsonLd(tenant, [
             { name: 'Home', url: '/' },
-            { name: project.name, url: `/project/${project.slug}` },
-            { name: 'Site Plan', url: `/project/${project.slug}/plan` },
-            { name: `Plot ${plot.plot_identifier}`, url: `/project/${project.slug}/plot/${plot.plot_identifier}` },
+            { name: project.name, url: `/${project.slug}` },
+            { name: 'Site Plan', url: `/${project.slug}/plan` },
+            { name: `Plot ${plot.plot_identifier}`, url: `/${project.slug}/plot/${plot.plot_identifier}` },
           ]),
         )}
       />

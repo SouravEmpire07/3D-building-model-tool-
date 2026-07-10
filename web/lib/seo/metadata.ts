@@ -1,27 +1,36 @@
 import type { Metadata } from 'next'
-import { BRAND, absoluteUrl } from './site'
+import type { TenantSeo } from './site'
 
 /**
- * Consistent per-route metadata (title, description, canonical, OG, Twitter).
+ * Consistent per-route metadata (title, description, canonical, OG, Twitter),
+ * built against one tenant's origin and brand.
  *
- * - `title` is the page-specific text; the root layout's title template appends
- *   " | NAVA by Xsquared" for the <title> tag. Set `absoluteTitle` to opt out
- *   (e.g. the homepage, which already includes the brand).
+ * - `title` is the page-specific text; the [company] layout's title template
+ *   appends " | <legal name>" for the <title> tag. Set `absoluteTitle` to opt
+ *   out (e.g. a homepage that already includes the brand).
  * - Omit `images` on routes that have an `opengraph-image` file — Next merges
  *   the generated image automatically.
  */
-export function buildMetadata(opts: {
-  title: string
-  description: string
-  path: string
-  keywords?: readonly string[]
-  images?: string[]
-  absoluteTitle?: boolean
-  noIndex?: boolean
-}): Metadata {
-  const canonical = absoluteUrl(opts.path)
-  const ogTitle = opts.absoluteTitle ? opts.title : `${opts.title} | ${BRAND.legalName}`
-  const images = opts.images?.map((i) => absoluteUrl(i))
+export function buildMetadata(
+  tenant: TenantSeo,
+  opts: {
+    title: string
+    description: string
+    path: string
+    keywords?: readonly string[]
+    images?: string[]
+    /** Slug of the project whose OG card to show; omit for a company-level card. */
+    ogProject?: string
+    absoluteTitle?: boolean
+    noIndex?: boolean
+  },
+): Metadata {
+  const canonical = tenant.url(opts.path)
+  const ogTitle = opts.absoluteTitle ? opts.title : `${opts.title} | ${tenant.brand.legalName}`
+  // Explicit images win; otherwise fall back to the tenant's generated OG card.
+  // (File-convention opengraph-image can't be used with the middleware-rewrite
+  // tenancy model — Next would build its URL from the internal /[company] path.)
+  const images = opts.images?.map((i) => tenant.url(i)) ?? [tenant.ogImage(opts.ogProject)]
 
   return {
     title: opts.absoluteTitle ? { absolute: opts.title } : opts.title,
@@ -32,7 +41,7 @@ export function buildMetadata(opts: {
       title: ogTitle,
       description: opts.description,
       url: canonical,
-      siteName: BRAND.legalName,
+      siteName: tenant.brand.legalName,
       locale: 'en_IN',
       type: 'website',
       ...(images ? { images } : {}),

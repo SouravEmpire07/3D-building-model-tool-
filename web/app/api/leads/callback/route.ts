@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database'
 import { withCors, handleCorsPreflight } from '@/lib/cors'
 import { guardSubmission } from '@/lib/abuse-guard'
+import { companyIdFromRequestHost } from '@/lib/tenant-server'
 
 function createServiceClient() {
   return createClient<Database>(
@@ -58,12 +59,16 @@ async function handlePOST(request: NextRequest) {
   // ── PDIM DB (source of truth) — must succeed ──────────────────────────────────
   const supabase = createServiceClient()
 
+  // Which company's site this lead came from (tenant = request host).
+  const companyId = await companyIdFromRequestHost(request)
+
   const { data: lead, error: dbError } = await supabase
     .from('callback_leads')
     .insert({
       name: cleanName,
       phone: cleanPhone,
       job_title: cleanJobTitle,
+      company_id: companyId,
     })
     .select('id')
     .single()

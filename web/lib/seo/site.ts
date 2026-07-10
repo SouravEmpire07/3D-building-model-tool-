@@ -1,15 +1,19 @@
 /**
- * Single source of truth for SEO / site-level constants.
+ * SEO / site-level constants and per-tenant derivation.
  *
- * Canonical origin. Resolution order:
+ * Canonical origin of the DEFAULT tenant. Resolution order:
  *   1. NEXT_PUBLIC_SITE_URL          ← optional override (set in Vercel only to change host)
  *   2. https://booksft.xploresft.com ← production default (NODE_ENV=production)
  *   3. http://localhost:3000         ← dev default
  *
- * The production domain is the built-in default, so canonical tags / sitemap
- * entries / OG image URLs are correct out of the box. NEXT_PUBLIC_SITE_URL only
- * needs setting if the site ever moves to a different host.
+ * Multi-tenant: every public page belongs to a company. Use `tenantSeoFor(company)`
+ * to get that company's canonical origin, brand, location and keywords — the
+ * NAVA-specific values below are only the fallbacks for the default tenant and
+ * host-less contexts (manifest).
  */
+import type { Company } from '@/lib/company'
+import { companyOrigin } from '@/lib/tenant'
+
 const PRODUCTION_URL = 'https://booksft.xploresft.com'
 
 function resolveSiteUrl(): string {
@@ -22,13 +26,14 @@ function resolveSiteUrl(): string {
 
 export const SITE_URL = resolveSiteUrl()
 
-/** Build an absolute URL from a path; pass already-absolute URLs through. */
+/** Build an absolute URL on the DEFAULT origin; pass already-absolute URLs through. */
 export function absoluteUrl(pathOrUrl: string = '/'): string {
   if (/^https?:\/\//.test(pathOrUrl)) return pathOrUrl
   return `${SITE_URL}${pathOrUrl.startsWith('/') ? '' : '/'}${pathOrUrl}`
 }
 
-// --- Brand -----------------------------------------------------------------
+// --- Default-tenant brand (NAVA) — fallbacks only; live values come from the
+// --- companies table via tenantSeoFor(). ---------------------------------
 export const BRAND = {
   name: 'NAVA',
   legalName: 'NAVA by Xsquared',
@@ -36,10 +41,6 @@ export const BRAND = {
   tagline: 'Premium plotted developments in North Bengaluru',
 } as const
 
-// --- Location --------------------------------------------------------------
-// The published inventory (Manchanbale) sits in the Chikkaballapur belt of
-// North Bengaluru — confirmed by reverse-geocoding the project coordinates
-// (13.4528, 77.7603 → Adavigollavarahalli village, Chikkaballapura taluk).
 export const LOCATION = {
   locality: 'Chikkaballapur',
   area: 'North Bengaluru',
@@ -50,12 +51,11 @@ export const LOCATION = {
   countryCode: 'IN',
 } as const
 
-/**
- * Target phrases woven into copy + metadata. Ordered roughly by winnability:
- * brand + hyper-local first (near-zero competition), broader head terms last.
- */
 export const KEYWORDS = [
   'NAVA Manchanbale',
+  'NAVA Manchanballe',
+  'Nava Manchanballe plots',
+  'Nava Manchanballe North Bangalore',
   'Manchanbale plots',
   'Manchanbale North Bengaluru',
   'Manchanbele plots',
@@ -69,6 +69,81 @@ export const KEYWORDS = [
   'residential plots near Bengaluru airport corridor',
   'investment plots Bengaluru',
 ] as const
+
+// --- Per-tenant SEO context ------------------------------------------------
+
+export interface TenantBrand {
+  name: string
+  legalName: string
+  tagline: string
+}
+
+export interface TenantLocation {
+  locality: string
+  area: string
+  region: string
+  regionCode: string
+  postalCode: string
+  country: string
+  countryCode: string
+}
+
+export interface TenantSeo {
+  /** Company slug (= subdomain label). */
+  slug: string
+  /** Canonical https origin of this tenant's public site. */
+  origin: string
+  brand: TenantBrand
+  location: TenantLocation
+  keywords: readonly string[]
+  /** Absolute URL on this tenant's origin; absolute inputs pass through. */
+  url: (pathOrUrl?: string) => string
+  /** Absolute og:image URL (served by /api/og, which bypasses the tenant proxy). */
+  ogImage: (projectSlug?: string) => string
+}
+
+/** "Chikkaballapur, North Bengaluru" — skips whichever parts are unset. */
+export function locationLabel(location: TenantLocation): string {
+  return [location.locality, location.area].filter(Boolean).join(', ')
+}
+
+export function tenantSeoFor(company: Company): TenantSeo {
+  const origin = companyOrigin(company.slug, SITE_URL)
+  const name = company.name
+  const brand: TenantBrand = {
+    name,
+    legalName: company.legal_name || name,
+    tagline: company.tagline || `Premium plotted developments by ${name}`,
+  }
+  const location: TenantLocation = {
+    locality: company.locality ?? '',
+    area: company.area || company.region || 'India',
+    region: company.region || 'India',
+    regionCode: company.region_code ?? '',
+    postalCode: company.postal_code ?? '',
+    country: 'India',
+    countryCode: 'IN',
+  }
+  const keywords: readonly string[] = company.keywords?.length
+    ? company.keywords
+    : [name, brand.legalName, `${name} plots`, `plots by ${name}`, `${name} plotted development`]
+
+  const url = (pathOrUrl = '/') => {
+    if (/^https?:\/\//.test(pathOrUrl)) return pathOrUrl
+    return `${origin}${pathOrUrl.startsWith('/') ? '' : '/'}${pathOrUrl}`
+  }
+
+  return {
+    slug: company.slug,
+    origin,
+    brand,
+    location,
+    keywords,
+    url,
+    ogImage: (projectSlug?: string) =>
+      url(`/api/og?c=${encodeURIComponent(company.slug)}${projectSlug ? `&p=${encodeURIComponent(projectSlug)}` : ''}`),
+  }
+}
 
 /**
  * Inline screen-reader-only style. Keeps SEO/a11y content in the DOM (crawlable)

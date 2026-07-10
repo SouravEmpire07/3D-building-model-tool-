@@ -13,7 +13,7 @@ export default async function PlotsPage({ params }: PageProps) {
 
   const [{ data: project }, { data: plots }] = await Promise.all([
     supabase.from('projects').select('id, name').eq('id', id).single(),
-    supabase.from('plots').select('*').eq('project_id', id).not('polygon_coordinates', 'is', null).order('plot_identifier'),
+    supabase.from('plots').select('*').eq('project_id', id).order('plot_identifier'),
   ])
 
   if (!project) notFound()
@@ -34,12 +34,20 @@ export default async function PlotsPage({ params }: PageProps) {
 
       <div className="flex items-center justify-between mb-8">
         <h1 className="text-xl font-semibold text-gray-900">Plots — {project.name}</h1>
-        <Link
-          href={`/admin/projects/${id}/mapping`}
-          className="px-3 py-1.5 border border-gray-300 text-gray-700 text-sm font-medium rounded-md hover:bg-gray-50 transition-colors"
-        >
-          Polygon Mapping
-        </Link>
+        <div className="flex items-center gap-3">
+          <Link
+            href={`/admin/projects/${id}/mapping`}
+            className="px-3 py-1.5 border border-gray-300 text-gray-700 text-sm font-medium rounded-md hover:bg-gray-50 transition-colors"
+          >
+            Polygon Mapping
+          </Link>
+          <Link
+            href={`/admin/projects/${id}/plots/new`}
+            className="px-3 py-1.5 bg-gray-900 text-white text-sm font-medium rounded-md hover:bg-gray-800 transition-colors"
+          >
+            + Add Plot
+          </Link>
+        </div>
       </div>
 
       <PlotList plots={plots ?? []} projectId={id} />

@@ -22,6 +22,8 @@ interface PolygonEditorProps {
   sitePlanWidth: number
   sitePlanHeight: number
   initialPlots: PlotRecord[]
+  /** Optional plot to focus on load: unmapped → start drawing for it, mapped → open for edit. */
+  focusPlotId?: string | null
 }
 
 type Mode = 'VIEW' | 'DRAW' | 'CLOSING' | 'EDIT' | 'MULTISELECT' | 'MULTISELECT_MOVE'
@@ -50,6 +52,7 @@ export default function PolygonEditor({
   sitePlanWidth,
   sitePlanHeight,
   initialPlots,
+  focusPlotId,
 }: PolygonEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
@@ -59,6 +62,7 @@ export default function PolygonEditor({
   const editCoordsRef = useRef<[number, number][]>([])
   const plotsRef = useRef<PlotRecord[]>(initialPlots)
   const prevSelectedIdRef = useRef<string | null>(null)
+  const didFocusRef = useRef(false)
   const selectedHandleIdxRef = useRef<number | null>(null)
   // stable refs for use inside event-handler closures
   const modeRef = useRef<Mode>('VIEW')
@@ -68,6 +72,9 @@ export default function PolygonEditor({
 
   const [plots, setPlots] = useState<PlotRecord[]>(initialPlots)
   const [mode, setMode] = useState<Mode>('VIEW')
+  // When set, DRAW/CLOSING is mapping a polygon onto this EXISTING plot (update),
+  // instead of creating a brand-new plot (insert).
+  const [drawTargetPlotId, setDrawTargetPlotId] = useState<string | null>(null)
   const [drawVertices, setDrawVertices] = useState<[number, number][]>([])
   const [selectedPlotId, setSelectedPlotId] = useState<string | null>(null)
   const [selectedPlotIds, setSelectedPlotIds] = useState<Set<string>>(new Set())
@@ -77,6 +84,7 @@ export default function PolygonEditor({
   const [saving, setSaving] = useState(false)
   const [bulkSaving, setBulkSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [confirmRemovePolygon, setConfirmRemovePolygon] = useState(false)
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false)
   const [toast, setToast] = useState<{ msg: string; type: 'ok' | 'err' } | null>(null)
   const [selectedHandleIdx, setSelectedHandleIdx] = useState<number | null>(null)
@@ -136,6 +144,23 @@ export default function PolygonEditor({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // ─── Deep-link focus: /mapping?plot=<id> ──────────────────────────────────────
+  useEffect(() => {
+    if (didFocusRef.current || !focusPlotId || !mapRef.current) return
+    const plot = plotsRef.current.find((p) => p.id === focusPlotId)
+    if (!plot) return
+    didFocusRef.current = true
+    if (!plot.polygon_coordinates?.length) {
+      startDrawForPlot(plot.id)
+    } else {
+      setSelectedPlotId(plot.id)
+      setMode('EDIT')
+      const poly = polygonLayerRef.current.get(plot.id)
+      if (poly) mapRef.current.fitBounds(poly.getBounds(), { maxZoom: 2 })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusPlotId])
 
   // ─── Register polygon on map + click handler ──────────────────────────────────
   function addPolygonToMap(map: L.Map, plot: PlotRecord) {
@@ -473,6 +498,7 @@ export default function PolygonEditor({
     if (plot) setEditIdentifier(plot.plot_identifier)
     setIdentifierError(null)
     setConfirmDelete(false)
+    setConfirmRemovePolygon(false)
     setSelectedHandleIdx(null)
     selectedHandleIdxRef.current = null
     setMovePolygonMode(false)
@@ -510,9 +536,19 @@ export default function PolygonEditor({
           setPlots((prev) => prev.map((p) => p.id === updated.id ? updated : p))
           const poly = polygonLayerRef.current.get(updated.id)
           if (poly) {
-            if (updated.polygon_coordinates?.length) poly.setLatLngs(toLeafletCoords(updated.polygon_coordinates as PixelCoord[]))
-            poly.setStyle(polygonStyle(updated.status))
-            if (updated.plot_identifier) poly.setTooltipContent(updated.plot_identifier)
+            if (updated.polygon_coordinates?.length) {
+              poly.setLatLngs(toLeafletCoords(updated.polygon_coordinates as PixelCoord[]))
+              poly.setStyle(polygonStyle(updated.status))
+              if (updated.plot_identifier) poly.setTooltipContent(updated.plot_identifier)
+            } else {
+              // Polygon was cleared elsewhere — drop it from the map.
+              poly.remove()
+              polygonLayerRef.current.delete(updated.id)
+            }
+          } else if (updated.polygon_coordinates?.length) {
+            // Newly mapped in another session — render it now.
+            const poly2 = addPolygonToMap(currentMap, updated)
+            if (poly2) poly2.setStyle(polygonStyle(updated.status))
           }
         }
       })
@@ -528,6 +564,20 @@ export default function PolygonEditor({
     if (mode === 'MULTISELECT' || mode === 'MULTISELECT_MOVE') exitMultiSelect()
     setSelectedPlotId(null)
     editGroupRef.current?.clearLayers()
+    setDrawTargetPlotId(null)
+    setDrawVertices([])
+    setPendingIdentifier('')
+    setIdentifierError(null)
+    setMode('DRAW')
+  }
+
+  // Draw a polygon for an EXISTING plot that has none yet (updates it, no new row).
+  function startDrawForPlot(plotId: string) {
+    if (mode === 'MULTISELECT' || mode === 'MULTISELECT_MOVE') exitMultiSelect()
+    if (mode === 'EDIT') exitEdit()
+    setSelectedPlotId(null)
+    editGroupRef.current?.clearLayers()
+    setDrawTargetPlotId(plotId)
     setDrawVertices([])
     setPendingIdentifier('')
     setIdentifierError(null)
@@ -536,6 +586,7 @@ export default function PolygonEditor({
 
   function cancelDraw() {
     drawGroupRef.current?.clearLayers()
+    setDrawTargetPlotId(null)
     setDrawVertices([])
     setPendingIdentifier('')
     setIdentifierError(null)
@@ -552,6 +603,7 @@ export default function PolygonEditor({
     const prevId = selectedPlotId
     setSelectedPlotId(null)
     setConfirmDelete(false)
+    setConfirmRemovePolygon(false)
     setSelectedHandleIdx(null)
     selectedHandleIdxRef.current = null
     setMovePolygonMode(false)
@@ -644,6 +696,39 @@ export default function PolygonEditor({
     showToast(`Plot ${newPlot.plot_identifier} saved`, 'ok')
   }
 
+  // Attach the freshly drawn polygon to an existing (previously unmapped) plot.
+  async function handleSaveDrawForPlot() {
+    if (!drawTargetPlotId || drawVertices.length < 3) return
+    const target = plotsRef.current.find((p) => p.id === drawTargetPlotId)
+    if (!target) { showToast('Plot no longer exists', 'err'); return }
+
+    setSaving(true)
+    const supabase = createBrowserClient()
+    const coords = [...drawVertices]
+    const { error } = await supabase
+      .from('plots')
+      .update({
+        polygon_coordinates: coords as unknown as Database['public']['Tables']['plots']['Update']['polygon_coordinates'],
+      })
+      .eq('id', drawTargetPlotId)
+
+    setSaving(false)
+    if (error) { showToast(error.message, 'err'); return }
+
+    const mappedPlot: PlotRecord = { ...target, polygon_coordinates: coords }
+    setPlots((prev) => prev.map((p) => p.id === mappedPlot.id ? mappedPlot : p))
+    if (mapRef.current) {
+      drawGroupRef.current?.clearLayers()
+      const existing = polygonLayerRef.current.get(mappedPlot.id)
+      if (existing) { existing.remove(); polygonLayerRef.current.delete(mappedPlot.id) }
+      addPolygonToMap(mapRef.current, mappedPlot)
+    }
+    setDrawVertices([])
+    setDrawTargetPlotId(null)
+    setMode('VIEW')
+    showToast(`Polygon added to ${mappedPlot.plot_identifier}`, 'ok')
+  }
+
   async function handleSaveEdit() {
     if (!selectedPlotId) return
     const err = validateIdentifier(editIdentifier, selectedPlotId)
@@ -683,6 +768,28 @@ export default function PolygonEditor({
     if (poly) { poly.remove(); polygonLayerRef.current.delete(plotId) }
     setPlots((prev) => prev.filter((p) => p.id !== plotId))
     showToast('Plot deleted', 'ok')
+    exitEdit()
+  }
+
+  // Clear a plot's polygon WITHOUT deleting the plot — it returns to "unmapped"
+  // so it can be redrawn from the list. (The realtime UPDATE handler already
+  // treats an empty polygon_coordinates as "remove from map".)
+  async function handleRemovePolygon() {
+    if (!selectedPlotId) return
+    setSaving(true)
+    const supabase = createBrowserClient()
+    const plotId = selectedPlotId
+    const { error } = await supabase
+      .from('plots')
+      .update({ polygon_coordinates: null })
+      .eq('id', plotId)
+    setSaving(false)
+    if (error) { showToast(error.message, 'err'); return }
+
+    const poly = polygonLayerRef.current.get(plotId)
+    if (poly) { poly.remove(); polygonLayerRef.current.delete(plotId) }
+    setPlots((prev) => prev.map((p) => p.id === plotId ? { ...p, polygon_coordinates: null } : p))
+    showToast('Polygon removed — plot kept as unmapped', 'ok')
     exitEdit()
   }
 
@@ -734,6 +841,8 @@ export default function PolygonEditor({
   }
 
   const selectedPlot = plots.find((p) => p.id === selectedPlotId)
+  const drawTargetPlot = plots.find((p) => p.id === drawTargetPlotId)
+  const unmappedCount = plots.reduce((n, p) => n + (p.polygon_coordinates?.length ? 0 : 1), 0)
 
   // ─── Render ───────────────────────────────────────────────────────────────────
   return (
@@ -744,8 +853,10 @@ export default function PolygonEditor({
 
         <div className="absolute top-3 left-3 z-[1000] bg-white/90 backdrop-blur-sm border border-gray-200 rounded-md px-2.5 py-1 text-xs font-medium text-gray-600 shadow-sm select-none">
           {mode === 'VIEW' && 'View — click a polygon to edit'}
-          {mode === 'DRAW' && `Drawing — ${drawVertices.length} vertex${drawVertices.length !== 1 ? 'es' : ''}`}
-          {mode === 'CLOSING' && 'Name this plot'}
+          {mode === 'DRAW' && (drawTargetPlot
+            ? `Drawing polygon for ${drawTargetPlot.plot_identifier} — ${drawVertices.length} vertex${drawVertices.length !== 1 ? 'es' : ''}`
+            : `Drawing — ${drawVertices.length} vertex${drawVertices.length !== 1 ? 'es' : ''}`)}
+          {mode === 'CLOSING' && (drawTargetPlot ? `Confirm polygon for ${drawTargetPlot.plot_identifier}` : 'Name this plot')}
           {mode === 'EDIT' && (movePolygonMode ? `Moving: ${selectedPlot?.plot_identifier ?? ''}` : `Editing: ${selectedPlot?.plot_identifier ?? ''}`)}
           {mode === 'MULTISELECT' && `Select — ${selectedPlotIds.size} selected`}
           {mode === 'MULTISELECT_MOVE' && `Moving ${selectedPlotIds.size} plots — drag any highlighted plot`}
@@ -758,6 +869,9 @@ export default function PolygonEditor({
           <h2 className="text-sm font-semibold text-gray-900">Polygon Tool</h2>
           <p className="text-xs text-gray-400 mt-0.5">
             {plots.length} plot{plots.length !== 1 ? 's' : ''} in this project
+            {unmappedCount > 0 && (
+              <span className="text-amber-600"> · {unmappedCount} unmapped</span>
+            )}
           </p>
         </div>
 
@@ -780,12 +894,25 @@ export default function PolygonEditor({
                   ⊞ Select Multiple
                 </button>
               )}
+              {unmappedCount > 0 && (
+                <p className="text-xs text-amber-600 leading-snug">
+                  {unmappedCount} plot{unmappedCount !== 1 ? 's' : ''} without a polygon.
+                  Pick {unmappedCount !== 1 ? 'one' : 'it'} in the list below (marked{' '}
+                  <span className="font-medium">Draw</span>) to map {unmappedCount !== 1 ? 'them' : 'it'}.
+                </p>
+              )}
             </>
           )}
 
           {/* ── DRAW ── */}
           {mode === 'DRAW' && (
             <>
+              {drawTargetPlot && (
+                <div className="rounded-md bg-gray-50 border border-gray-200 px-2.5 py-2">
+                  <p className="text-xs text-gray-500">Drawing polygon for</p>
+                  <p className="text-sm font-semibold text-gray-900">{drawTargetPlot.plot_identifier}</p>
+                </div>
+              )}
               <p className="text-xs text-gray-500">
                 {drawVertices.length === 0
                   ? 'Click on the map to add vertices'
@@ -804,7 +931,7 @@ export default function PolygonEditor({
                 disabled={drawVertices.length < 3}
                 className="w-full px-3 py-1.5 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
-                Close & Name
+                {drawTargetPlot ? 'Close Polygon' : 'Close & Name'}
               </button>
               <button onClick={cancelDraw} className="w-full px-3 py-1.5 border border-gray-300 text-gray-700 text-sm rounded-md hover:bg-gray-50 transition-colors">
                 Cancel (Esc)
@@ -812,8 +939,28 @@ export default function PolygonEditor({
             </>
           )}
 
-          {/* ── CLOSING ── */}
-          {mode === 'CLOSING' && (
+          {/* ── CLOSING (map onto existing plot) ── */}
+          {mode === 'CLOSING' && drawTargetPlot && (
+            <>
+              <div className="rounded-md bg-gray-50 border border-gray-200 px-2.5 py-2">
+                <p className="text-xs text-gray-500">Adding a polygon to</p>
+                <p className="text-sm font-semibold text-gray-900">{drawTargetPlot.plot_identifier}</p>
+              </div>
+              <button
+                onClick={handleSaveDrawForPlot}
+                disabled={saving}
+                className="w-full px-3 py-1.5 bg-gray-900 text-white text-sm font-medium rounded-md hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              >
+                {saving ? 'Saving…' : 'Save Polygon'}
+              </button>
+              <button onClick={cancelDraw} className="w-full px-3 py-1.5 border border-gray-300 text-gray-700 text-sm rounded-md hover:bg-gray-50 transition-colors">
+                Cancel (Esc)
+              </button>
+            </>
+          )}
+
+          {/* ── CLOSING (new plot) ── */}
+          {mode === 'CLOSING' && !drawTargetPlot && (
             <>
               <div>
                 <label className="block text-xs font-medium text-gray-700 mb-1">Plot Identifier</label>
@@ -890,8 +1037,22 @@ export default function PolygonEditor({
                 {saving ? 'Saving…' : 'Save Changes'}
               </button>
 
+              {!confirmRemovePolygon ? (
+                <button onClick={() => { setConfirmRemovePolygon(true); setConfirmDelete(false) }} className="w-full px-3 py-1.5 border border-amber-300 text-amber-700 text-sm rounded-md hover:bg-amber-50 transition-colors">
+                  Remove Polygon
+                </button>
+              ) : (
+                <div className="border border-amber-300 rounded-md p-2.5 space-y-1.5 bg-amber-50">
+                  <p className="text-xs text-amber-800 font-medium">Remove the polygon from &ldquo;{selectedPlot.plot_identifier}&rdquo;? The plot is kept and can be redrawn.</p>
+                  <button onClick={handleRemovePolygon} disabled={saving} className="w-full px-3 py-1 bg-amber-600 text-white text-xs font-medium rounded hover:bg-amber-700 disabled:opacity-40 transition-colors">
+                    {saving ? 'Removing…' : 'Yes, Remove Polygon'}
+                  </button>
+                  <button onClick={() => setConfirmRemovePolygon(false)} className="w-full px-3 py-1 border border-amber-300 text-amber-700 text-xs rounded hover:bg-white transition-colors">Cancel</button>
+                </div>
+              )}
+
               {!confirmDelete ? (
-                <button onClick={() => setConfirmDelete(true)} className="w-full px-3 py-1.5 border border-red-200 text-red-600 text-sm rounded-md hover:bg-red-50 transition-colors">
+                <button onClick={() => { setConfirmDelete(true); setConfirmRemovePolygon(false) }} className="w-full px-3 py-1.5 border border-red-200 text-red-600 text-sm rounded-md hover:bg-red-50 transition-colors">
                   Delete Plot
                 </button>
               ) : (
@@ -995,25 +1156,34 @@ export default function PolygonEditor({
           {plots.length === 0 && <p className="text-xs text-gray-400">No plots yet. Draw one!</p>}
           {plots.map((plot) => {
             const isMultiSelected = selectedPlotIds.has(plot.id)
+            const unmapped = !plot.polygon_coordinates?.length
             return (
               <button
                 key={plot.id}
                 onClick={() => {
                   if (mode === 'MULTISELECT') {
+                    if (unmapped) return // nothing to move/highlight without a polygon
                     setSelectedPlotIds((prev) => {
                       const next = new Set(prev)
                       next.has(plot.id) ? next.delete(plot.id) : next.add(plot.id)
                       return next
                     })
                   } else if (mode === 'VIEW' || mode === 'EDIT') {
+                    if (unmapped) {
+                      startDrawForPlot(plot.id)
+                      return
+                    }
                     setSelectedPlotId(plot.id)
                     setMode('EDIT')
                     const poly = polygonLayerRef.current.get(plot.id)
                     if (poly && mapRef.current) mapRef.current.fitBounds(poly.getBounds(), { maxZoom: 2 })
                   }
                 }}
+                disabled={mode === 'MULTISELECT' && unmapped}
                 className={`w-full text-left px-2.5 py-2 rounded-md mb-0.5 text-sm transition-colors flex items-center gap-2 ${
-                  mode === 'MULTISELECT'
+                  mode === 'MULTISELECT' && unmapped
+                    ? 'text-gray-300 cursor-not-allowed'
+                    : mode === 'MULTISELECT'
                     ? isMultiSelected ? 'bg-blue-50 text-blue-900 font-medium' : 'text-gray-700 hover:bg-gray-50'
                     : selectedPlotId === plot.id ? 'bg-gray-100 font-medium text-gray-900' : 'text-gray-700 hover:bg-gray-50'
                 }`}
@@ -1026,10 +1196,17 @@ export default function PolygonEditor({
                       </svg>
                     )}
                   </span>
+                ) : unmapped ? (
+                  <span className="w-2 h-2 rounded-full border border-dashed border-amber-500 shrink-0" />
                 ) : (
                   <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: STATUS_COLORS[plot.status] }} />
                 )}
                 <span className="truncate">{plot.plot_identifier}</span>
+                {unmapped && mode !== 'MULTISELECT' && (
+                  <span className="ml-auto shrink-0 text-[10px] font-medium text-amber-600 border border-amber-200 bg-amber-50 rounded px-1.5 py-0.5">
+                    Draw
+                  </span>
+                )}
               </button>
             )
           })}

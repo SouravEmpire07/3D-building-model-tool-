@@ -231,14 +231,14 @@ export default function PlotList({ plots: initialPlots, projectId }: PlotListPro
 
       {plots.length === 0 ? (
         <div className="text-center py-16 bg-white rounded-lg border border-gray-200 text-gray-400 text-sm">
-          No mapped plots yet. Draw plot boundaries in{' '}
+          No plots yet. Draw plot boundaries in{' '}
           <Link
             href={`/admin/projects/${projectId}/mapping`}
             className="text-gray-700 underline underline-offset-2 hover:text-gray-900 transition-colors"
           >
             Polygon Mapping
-          </Link>{' '}
-          to create plots.
+          </Link>
+          , or use <span className="text-gray-700 font-medium">Add Plot</span> to create one and map it later.
         </div>
       ) : (
         <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
@@ -276,7 +276,10 @@ export default function PlotList({ plots: initialPlots, projectId }: PlotListPro
                   </td>
                 </tr>
               )}
-              {filteredPlots.map((plot) => (
+              {filteredPlots.map((plot) => {
+                const unmapped =
+                  !Array.isArray(plot.polygon_coordinates) || plot.polygon_coordinates.length === 0
+                return (
                 <tr key={plot.id} className="hover:bg-gray-50 transition-colors">
                   <td className="px-4 py-3">
                     <input
@@ -286,7 +289,16 @@ export default function PlotList({ plots: initialPlots, projectId }: PlotListPro
                       className="rounded"
                     />
                   </td>
-                  <td className="px-4 py-3 font-medium text-gray-900">{plot.plot_identifier}</td>
+                  <td className="px-4 py-3 font-medium text-gray-900">
+                    <span className="inline-flex items-center gap-2">
+                      {plot.plot_identifier}
+                      {unmapped && (
+                        <span className="text-[10px] font-medium text-amber-600 border border-amber-200 bg-amber-50 rounded px-1.5 py-0.5">
+                          No polygon
+                        </span>
+                      )}
+                    </span>
+                  </td>
                   <td className="px-4 py-3 text-gray-500 text-xs">{(plot as unknown as { phase_name?: string | null }).phase_name ?? '—'}</td>
                   <td className="px-4 py-3 text-gray-600">
                     {plot.width_ft && plot.depth_ft
@@ -345,15 +357,26 @@ export default function PlotList({ plots: initialPlots, projectId }: PlotListPro
                   </td>
                   <td className="px-4 py-3 text-gray-600">{formatCurrency(plot.total_price)}</td>
                   <td className="px-4 py-3 text-right">
-                    <Link
-                      href={`/admin/projects/${projectId}/plots/${plot.id}`}
-                      className="text-xs text-gray-400 hover:text-gray-900 transition-colors"
-                    >
-                      Edit
-                    </Link>
+                    <div className="flex items-center justify-end gap-3">
+                      {unmapped && (
+                        <Link
+                          href={`/admin/projects/${projectId}/mapping?plot=${plot.id}`}
+                          className="text-xs font-medium text-amber-600 hover:text-amber-700 transition-colors"
+                        >
+                          Map
+                        </Link>
+                      )}
+                      <Link
+                        href={`/admin/projects/${projectId}/plots/${plot.id}`}
+                        className="text-xs text-gray-400 hover:text-gray-900 transition-colors"
+                      >
+                        Edit
+                      </Link>
+                    </div>
                   </td>
                 </tr>
-              ))}
+                )
+              })}
             </tbody>
           </table>
         </div>

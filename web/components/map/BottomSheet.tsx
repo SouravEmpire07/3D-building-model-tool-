@@ -443,7 +443,7 @@ function PlotView({
       <div style={ctaWrap}>
         <div style={{ display: 'flex', gap: 10 }}>
           <Link
-            href={`/project/${project.slug}/plot/${encodeURIComponent(plot.identifier)}`}
+            href={`/${project.slug}/plot/${encodeURIComponent(plot.identifier)}`}
             style={{
               flex: 1, textAlign: 'center', padding: '13px 12px',
               background: 'transparent', color: 'var(--ink)',
