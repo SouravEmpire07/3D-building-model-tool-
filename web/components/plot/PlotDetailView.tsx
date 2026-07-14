@@ -59,8 +59,8 @@ interface Props {
   projectDocs: ProjectDoc[]
 }
 
-const STATUS_LABEL: Record<string, string> = { available: 'Available', booked: 'Booked', blocked: 'Blocked' }
-const STATUS_COLOR: Record<string, string> = { available: '#22c55e', booked: '#ef4444', blocked: '#9ca3af' }
+const STATUS_LABEL: Record<string, string> = { available: 'Available', booked: 'Booked', sold: 'Sold', blocked: 'Blocked' }
+const STATUS_COLOR: Record<string, string> = { available: '#22c55e', booked: '#ef4444', sold: '#7f1d1d', blocked: '#9ca3af' }
 
 const DIMENSION_SIDES: { key: keyof SiteDimension; label: string }[] = [
   { key: 'north_ft', label: 'North' },

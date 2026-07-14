@@ -74,9 +74,17 @@ export default function NotFound() {
           textDecoration: 'none',
         }}
       >
-        {/* Xploresft mark (same as the favicon) */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/xplore-icon.png" alt="" style={{ height: 22, width: 22, borderRadius: 4, display: 'block' }} />
+        {/* Xploresft mark (same as the favicon). Rendered as a background so Next
+            doesn't inject a site-wide <link rel=preload> for the 404 boundary's
+            image (it ships with every page's payload → "preloaded but not used"
+            console warning on all pages). */}
+        <span
+          aria-hidden
+          style={{
+            height: 22, width: 22, borderRadius: 4, display: 'block',
+            backgroundImage: 'url(/xplore-icon.png)', backgroundSize: 'cover', backgroundPosition: 'center',
+          }}
+        />
         Xplore
       </Link>
     </div>

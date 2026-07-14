@@ -180,7 +180,7 @@ export function plotJsonLd(
   const availability =
     opts.status === 'available'
       ? 'https://schema.org/InStock'
-      : opts.status === 'booked'
+      : opts.status === 'booked' || opts.status === 'sold'
         ? 'https://schema.org/SoldOut'
         : 'https://schema.org/OutOfStock'
   const area = opts.areaSqft != null ? Math.round(opts.areaSqft) : null

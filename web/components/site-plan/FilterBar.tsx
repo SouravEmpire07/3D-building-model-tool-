@@ -11,11 +11,13 @@ import { useEffect, useRef, useState, memo } from 'react'
 export const STATUS_COLOR: Record<string, string> = {
   available: '#22c55e',
   booked: '#ef4444',
+  sold: '#7f1d1d',
   blocked: '#9ca3af',
 }
 export const STATUS_LABEL: Record<string, string> = {
   available: 'Available',
   booked: 'Booked',
+  sold: 'Sold',
   blocked: 'Blocked',
 }
 
@@ -28,6 +30,7 @@ export const FACING_ORDER = [
 export type StatusCounts = {
   available: number
   booked: number
+  sold: number
   blocked: number
   total: number
 }
@@ -139,9 +142,9 @@ function FilterBar({
   onPriceRangeChange,
   counts,
 }: FilterBarProps) {
-  // Start collapsed on mobile so the map/site plan isn't covered on entry; the
-  // Filters button opens it. Desktop keeps filters expanded.
-  const [collapsed, setCollapsed] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768)
+  // Start collapsed on EVERY viewport so the plan/map lands unobstructed;
+  // the Filters pill expands it on demand.
+  const [collapsed, setCollapsed] = useState(true)
   const [isMobile, setIsMobile] = useState(false)
 
   useEffect(() => {
@@ -159,7 +162,7 @@ function FilterBar({
 
   const statusOptions: DropdownOption[] = [
     { value: 'all', label: 'All' },
-    ...(['available', 'booked', 'blocked'] as const).map((s) => ({
+    ...(['available', 'booked', 'sold', 'blocked'] as const).map((s) => ({
       value: s, label: STATUS_LABEL[s], color: STATUS_COLOR[s],
     })),
   ]
@@ -298,7 +301,7 @@ function FilterBar({
             flexWrap: 'wrap',
           }}
         >
-          {(['available', 'booked', 'blocked'] as const).map((s) => (
+          {(['available', 'booked', 'sold', 'blocked'] as const).map((s) => (
             <span key={s} style={{ display: 'flex', alignItems: 'center', gap: 5, fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--n-600)' }}>
               <span style={{ width: 9, height: 9, borderRadius: '50%', background: STATUS_COLOR[s] }} />
               {STATUS_LABEL[s]}

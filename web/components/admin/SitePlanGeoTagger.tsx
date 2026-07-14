@@ -8,7 +8,9 @@ const GeoTagModal = dynamic(() => import('./SitePlanGeoTagModal'), { ssr: false 
 
 interface Props {
   projectId: string
+  companyId: string
   sitePlanImageUrl: string | null
+  mapOverlayImageUrl?: string | null
   projectLat: number | null
   projectLng: number | null
   initialGeoBounds: number[][] | null
@@ -16,7 +18,9 @@ interface Props {
 
 export default function SitePlanGeoTagger({
   projectId,
+  companyId,
   sitePlanImageUrl,
+  mapOverlayImageUrl,
   projectLat,
   projectLng,
   initialGeoBounds,
@@ -114,7 +118,9 @@ export default function SitePlanGeoTagger({
       {isOpen && (
         <GeoTagModal
           projectId={projectId}
+          companyId={companyId}
           sitePlanImageUrl={sitePlanImageUrl}
+          mapOverlayImageUrl={mapOverlayImageUrl}
           projectLat={projectLat}
           projectLng={projectLng}
           initialGeoBounds={geoBounds}

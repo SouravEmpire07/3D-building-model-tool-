@@ -52,7 +52,6 @@ export default function ProjectForm({ project, companies }: ProjectFormProps) {
   const [sitePlanWidth, setSitePlanWidth] = useState<number | null>((project as unknown as { site_plan_width?: number | null })?.site_plan_width ?? null)
   const [sitePlanHeight, setSitePlanHeight] = useState<number | null>((project as unknown as { site_plan_height?: number | null })?.site_plan_height ?? null)
   const [mapViewEnabled, setMapViewEnabled] = useState(project?.map_view_enabled ?? true)
-  const [mapOverlayUrl, setMapOverlayUrl] = useState<string | null>(project?.map_overlay_image_url ?? null)
   const [heroImageUrl, setHeroImageUrl] = useState<string | null>(project?.hero_image_url ?? null)
   const [floatingPlaneUrl, setFloatingPlaneUrl] = useState<string | null>((project as unknown as { floating_plane_image_url?: string | null })?.floating_plane_image_url ?? null)
   const [tileImages, setTileImages] = useState<(string | null)[]>(() => {
@@ -70,6 +69,12 @@ export default function ProjectForm({ project, companies }: ProjectFormProps) {
       setSlug(slugify(name))
     }
   }, [name, slugManuallyEdited])
+
+  // These uploads REUSE a fixed storage path (…/site-plan.jpg, …/hero.jpg, …),
+  // so replacing a file keeps the same URL and every browser/CDN cache keeps
+  // serving the OLD image (this caused "stretched"/mismatched site plans).
+  // Cache-bust the stored URL so a replacement is picked up everywhere.
+  const bust = (url: string) => `${url.split('?')[0]}?v=${Date.now()}`
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -101,7 +106,6 @@ export default function ProjectForm({ project, companies }: ProjectFormProps) {
       site_plan_width: sitePlanWidth,
       site_plan_height: sitePlanHeight,
       map_view_enabled: mapViewEnabled,
-      map_overlay_image_url: mapOverlayUrl,
       hero_image_url: heroImageUrl,
       floating_plane_image_url: floatingPlaneUrl,
       tile_images: tileImages.filter((u): u is string => !!u),
@@ -290,13 +294,14 @@ export default function ProjectForm({ project, companies }: ProjectFormProps) {
           currentUrl={sitePlanUrl}
           hint="Recommended: at least 2000px on the longest side for crisp zoom. Any aspect ratio — the plan is shown in full. PNG or JPG."
           onUpload={(url) => {
-            setSitePlanUrl(url)
+            const busted = bust(url)
+            setSitePlanUrl(busted)
             const img = new window.Image()
             img.onload = () => {
               setSitePlanWidth(img.naturalWidth)
               setSitePlanHeight(img.naturalHeight)
             }
-            img.src = url
+            img.src = busted
           }}
         />
         {sitePlanWidth && sitePlanHeight && (
@@ -308,7 +313,9 @@ export default function ProjectForm({ project, companies }: ProjectFormProps) {
         {isEdit && (
           <SitePlanGeoTagger
             projectId={formId}
+            companyId={companyId}
             sitePlanImageUrl={sitePlanUrl}
+            mapOverlayImageUrl={project?.map_overlay_image_url ?? null}
             projectLat={latitude ? parseFloat(latitude) : null}
             projectLng={longitude ? parseFloat(longitude) : null}
             initialGeoBounds={Array.isArray(project?.geo_bounds) ? (project.geo_bounds as number[][]) : null}
@@ -350,28 +357,11 @@ export default function ProjectForm({ project, companies }: ProjectFormProps) {
         </div>
 
         {mapViewEnabled && (
-          <>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Map Overlay Image{' '}
-                <span className="font-normal text-gray-400">— shown on the map. Leave empty to reuse the site-plan image.</span>
-              </label>
-              {mapOverlayUrl && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={mapOverlayUrl} alt="Map overlay preview" className="mb-2 w-full h-40 object-contain bg-gray-50 rounded-md border border-gray-200" />
-              )}
-              <FileUpload
-                companyId={companyId}
-                label=""
-                bucket="site-plans"
-                storagePath={`${formId}/map-overlay.jpg`}
-                accept="image/*"
-                currentUrl={mapOverlayUrl}
-                hint="Aligned to the same geo-tag as the site plan. Shown on the map at full opacity, under the colored plots. Use the Pin to Map tool's opacity slider to align it."
-                onUpload={setMapOverlayUrl}
-              />
-            </div>
-          </>
+          <p className="text-xs text-gray-500">
+            The map shows the site-plan image (same one, same plot mapping). To hide the
+            surroundings on the map, open <span className="font-medium">Pin to Map → Edit Image</span> and
+            crop / cut out the plan — that produces a transparent overlay without needing a second image.
+          </p>
         )}
       </div>
 
@@ -396,7 +386,7 @@ export default function ProjectForm({ project, companies }: ProjectFormProps) {
           accept="image/*"
           currentUrl={heroImageUrl}
           hint="Recommended: 1920×1080px or larger, 16:9 landscape. This fills the screen full-bleed, so crop to a 16:9 frame before uploading."
-          onUpload={setHeroImageUrl}
+          onUpload={(url) => setHeroImageUrl(bust(url))}
         />
       </div>
 
@@ -421,7 +411,7 @@ export default function ProjectForm({ project, companies }: ProjectFormProps) {
           accept="image/*"
           currentUrl={floatingPlaneUrl}
           hint="Recommended: 1920×1080px, 16:9 landscape. Fills the 3D plane full-bleed — crop to 16:9 before uploading."
-          onUpload={setFloatingPlaneUrl}
+          onUpload={(url) => setFloatingPlaneUrl(bust(url))}
         />
       </div>
 
@@ -452,7 +442,7 @@ export default function ProjectForm({ project, companies }: ProjectFormProps) {
                 onUpload={(url) => {
                   setTileImages((prev) => {
                     const next = [...prev]
-                    next[i] = url
+                    next[i] = bust(url)
                     return next
                   })
                 }}
@@ -470,7 +460,7 @@ export default function ProjectForm({ project, companies }: ProjectFormProps) {
         accept="image/*"
         currentUrl={thumbnailUrl}
         hint="Recommended: 1280×800px, landscape (≈16:10). Shown on the map project card — crop to ~16:10 to avoid cropping."
-        onUpload={setThumbnailUrl}
+        onUpload={(url) => setThumbnailUrl(bust(url))}
       />
 
       <FileUpload
@@ -480,7 +470,7 @@ export default function ProjectForm({ project, companies }: ProjectFormProps) {
         storagePath={`${formId}/${slug || 'brochure'}.pdf`}
         accept=".pdf,application/pdf"
         currentUrl={brochureUrl}
-        onUpload={setBrochureUrl}
+        onUpload={(url) => setBrochureUrl(bust(url))}
       />
 
       {error && (

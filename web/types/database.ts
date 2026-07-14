@@ -712,7 +712,7 @@ export type Database = {
         | "North-West"
         | "South-East"
         | "South-West"
-      plot_status: "available" | "booked" | "blocked"
+      plot_status: "available" | "booked" | "blocked" | "sold"
       time_slot: "morning" | "afternoon" | "evening"
     }
     CompositeTypes: {
@@ -852,7 +852,7 @@ export const Constants = {
         "South-East",
         "South-West",
       ],
-      plot_status: ["available", "booked", "blocked"],
+      plot_status: ["available", "booked", "blocked", "sold"],
       time_slot: ["morning", "afternoon", "evening"],
     },
   },

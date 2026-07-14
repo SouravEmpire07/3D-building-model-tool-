@@ -12,10 +12,11 @@ export default async function ProjectsPage() {
 
   const rows: ProjectRow[] = (projects ?? []).map((project) => {
     const plots = Array.isArray(project.plots) ? project.plots : []
-    const counts = { total: plots.length, available: 0, booked: 0, blocked: 0 }
+    const counts = { total: plots.length, available: 0, booked: 0, sold: 0, blocked: 0 }
     for (const plot of plots) {
       if (plot.status === 'available') counts.available++
       else if (plot.status === 'booked') counts.booked++
+      else if (plot.status === 'sold') counts.sold++
       else if (plot.status === 'blocked') counts.blocked++
     }
     return {

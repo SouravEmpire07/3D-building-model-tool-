@@ -161,7 +161,14 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
         p.latitude !== null && p.longitude !== null
     )
 
-    if (validProjects.length > 0) {
+    // Auto-select: prefer ?project=slug, fall back to solo project
+    const preselect = initialSlug
+      ? validProjects.findIndex((p) => p.slug === initialSlug)
+      : validProjects.length === 1 ? 0 : -1
+
+    // No preselect → frame all projects. With a preselect, the cinematic
+    // fly-in below owns the camera from the wide default view.
+    if (validProjects.length > 0 && preselect === -1) {
       if (validProjects.length === 1) {
         mapInstance.flyTo({ center: [validProjects[0].longitude, validProjects[0].latitude], zoom: 12 })
       } else {
@@ -182,13 +189,10 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
       markersRef.current.push({ marker, el })
     })
 
-    // Auto-select: prefer ?project=slug, fall back to solo project
-    const preselect = initialSlug
-      ? validProjects.findIndex((p) => p.slug === initialSlug)
-      : validProjects.length === 1 ? 0 : -1
-
     if (preselect !== -1) {
-      handlePinClick(validProjects[preselect], markersRef.current[preselect].el)
+      // Landing on the map with a project: slow, cinematic glide from the wide
+      // view down into the site plan (the overlay dissolves in with the zoom).
+      handlePinClick(validProjects[preselect], markersRef.current[preselect].el, true)
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapInstance, projects])
@@ -237,7 +241,7 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapInstance, panelData])
 
-  async function handlePinClick(project: MapProject, clickedEl: HTMLElement) {
+  async function handlePinClick(project: MapProject, clickedEl: HTMLElement, cinematic = false) {
     markersRef.current.forEach(({ el }) => el.classList.remove('active'))
     clickedEl.classList.add('active')
 
@@ -247,14 +251,17 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
     setActiveLandmark(null)
     setSelectedPlot(null)
 
-    // Re-center the pin and zoom to an aesthetic, site-plan-focused level
-    // (close enough that the plot overlay reveals, not fully zoomed out).
+    // Glide in past the overlay's zoom-fade band (14.4 → 16.4, see
+    // SitePlanLayer) so the site render dissolves IN as the camera arrives and
+    // lands fully opaque over the plots. Page-entry (?project=) gets a SLOW
+    // cinematic fly-in from the wide view; a pin click stays snappier.
     if (mapRef.current && project.latitude != null && project.longitude != null) {
-      mapRef.current.easeTo({
+      mapRef.current.flyTo({
         center: [project.longitude, project.latitude],
-        zoom: 15.3,
+        zoom: 16.6,
         padding: { right: PANEL_W, top: 0, bottom: 0, left: 0 },
-        duration: 750,
+        duration: cinematic ? 3600 : 1400,
+        essential: true,
       })
     }
 
@@ -327,14 +334,33 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
         duration: 800,
       })
     } else {
-      // Cleared — return to the focused project view
+      // Cleared — return to the focused project view (same zoom as pin entry,
+      // past the overlay fade band so the render is fully visible again).
       map.easeTo({
         center: [selectedProject.longitude, selectedProject.latitude],
-        zoom: 15.3,
+        zoom: 16.6,
         padding: isMobile ? { top: 0, bottom: 0, left: 0, right: 0 } : { right: PANEL_W, top: 0, bottom: 0, left: 0 },
-        duration: 650,
+        duration: 800,
       })
     }
+  }
+
+  // Once the driving route geometry arrives, pull the camera back to frame the
+  // ENTIRE route (not just the straight line between the two points).
+  function handleRouteGeometry(coords: [number, number][]) {
+    const map = mapRef.current
+    if (!map || coords.length < 2) return
+    const bounds = coords.reduce(
+      (b, c) => b.extend(c),
+      new maplibregl.LngLatBounds(coords[0], coords[0]),
+    )
+    map.fitBounds(bounds, {
+      padding: isMobile
+        ? { top: 80, bottom: 120, left: 36, right: 36 }
+        : { top: 90, bottom: 90, left: 90, right: PANEL_W + 50 },
+      maxZoom: 15,
+      duration: 900,
+    })
   }
 
   const routeFrom =
@@ -420,7 +446,7 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
       <div className="flex-1 relative overflow-hidden" data-lenis-prevent>
         <div ref={containerRef} className="w-full h-full" style={{ touchAction: 'none' }} />
 
-        <LandmarkRoute map={mapInstance} from={routeFrom} to={routeTo} />
+        <LandmarkRoute map={mapInstance} from={routeFrom} to={routeTo} onRoute={handleRouteGeometry} />
 
         {/* Base-view toggle — satellite vs normal street map.
             On mobile it lifts above the peeking bottom sheet (~38dvh, see BottomSheet

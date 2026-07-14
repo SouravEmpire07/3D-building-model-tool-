@@ -213,6 +213,7 @@ export default function MapDecoratorManager({ projectId, companyId, projectLat, 
       {editing && (
         <GeoTagModal
           projectId={projectId}
+          companyId={companyId}
           sitePlanImageUrl={editing.image_url}
           projectLat={projectLat}
           projectLng={projectLng}

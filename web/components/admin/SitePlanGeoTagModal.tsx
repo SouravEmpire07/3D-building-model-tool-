@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { createBrowserClient } from '@/lib/supabase/client'
+import ImageCutoutEditor from './ImageCutoutEditor'
 
 type Corner = 'nw' | 'ne' | 'se' | 'sw'
 
@@ -17,6 +18,10 @@ interface OverlayRect {
 interface Props {
   projectId: string
   sitePlanImageUrl: string | null
+  /** Owning company — needed to namespace the cutout upload. */
+  companyId: string
+  /** Current map-overlay cutout (if any). Shown while pinning; the pin uses it. */
+  mapOverlayImageUrl?: string | null
   projectLat: number | null
   projectLng: number | null
   initialGeoBounds: number[][] | null
@@ -32,6 +37,8 @@ interface Props {
 export default function SitePlanGeoTagModal({
   projectId,
   sitePlanImageUrl,
+  companyId,
+  mapOverlayImageUrl,
   projectLat,
   projectLng,
   initialGeoBounds,
@@ -40,6 +47,11 @@ export default function SitePlanGeoTagModal({
   title = 'Georeference Site Plan',
   onPersist,
 }: Props) {
+  // The image shown while pinning: the cutout overlay if one exists, else the
+  // full site plan. "Edit Image" opens the cutout editor (which edits from the
+  // ORIGINAL site plan and writes map_overlay_image_url directly).
+  const [overlayUrl, setOverlayUrl] = useState<string | null>(mapOverlayImageUrl || sitePlanImageUrl)
+  const [editorOpen, setEditorOpen] = useState(false)
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const [overlayRect, setOverlayRect] = useState<OverlayRect>({ left: 0, top: 0, width: 320, height: 320 })
@@ -304,11 +316,13 @@ export default function SitePlanGeoTagModal({
       display: 'flex', flexDirection: 'column',
       background: 'rgba(0,0,0,0.88)',
     }}>
-      {/* Header */}
+      {/* Header — position:relative + zIndex so the toolbar always paints ABOVE the
+          map area (which is position:relative and would otherwise composite over it). */}
       <div style={{
+        position: 'relative', zIndex: 20,
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         padding: '12px 20px', background: '#111827', color: '#fff', flexShrink: 0,
-        gap: 16,
+        gap: 12, flexWrap: 'wrap',
       }}>
         <div style={{ flexShrink: 0 }}>
           <p style={{ fontSize: 14, fontWeight: 600, margin: 0 }}>{title}</p>
@@ -372,6 +386,19 @@ export default function SitePlanGeoTagModal({
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
           {error && <span style={{ fontSize: 12, color: '#f87171' }}>{error}</span>}
           <button
+            type="button"
+            onClick={() => sitePlanImageUrl && setEditorOpen(true)}
+            disabled={saving || !sitePlanImageUrl}
+            title="Crop or cut out the plan so only it shows on the map"
+            style={{
+              padding: '7px 14px', border: '1px solid #f59e0b', borderRadius: 4,
+              background: 'none', color: '#fbbf24', fontSize: 13, fontWeight: 500,
+              cursor: sitePlanImageUrl ? 'pointer' : 'not-allowed',
+            }}
+          >
+            ✂️ Edit Image
+          </button>
+          <button
             onClick={onClose}
             disabled={saving}
             style={{
@@ -416,10 +443,10 @@ export default function SitePlanGeoTagModal({
               userSelect: 'none',
             }}
           >
-            {sitePlanImageUrl && (
+            {overlayUrl && (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={sitePlanImageUrl}
+                src={overlayUrl}
                 alt="Site plan"
                 draggable={false}
                 style={{
@@ -483,6 +510,19 @@ export default function SitePlanGeoTagModal({
           </div>
         )}
       </div>
+
+      {editorOpen && sitePlanImageUrl && (
+        <ImageCutoutEditor
+          imageUrl={sitePlanImageUrl}
+          companyId={companyId}
+          projectId={projectId}
+          onClose={() => setEditorOpen(false)}
+          onSaved={(url) => {
+            setOverlayUrl(url || sitePlanImageUrl)
+            setEditorOpen(false)
+          }}
+        />
+      )}
     </div>
   )
 }

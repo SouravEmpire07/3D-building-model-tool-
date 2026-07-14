@@ -38,10 +38,11 @@ Hard Rules
 - Never expose `SUPABASE_SERVICE_ROLE_KEY` in client code.
 - Never store Supabase session access tokens in localStorage or sessionStorage.
 - Never block lead submission on CRM push failure. Save to DB first.
-- Plot status is exactly: `available`, `booked`, `blocked`.
+- Plot status is exactly: `available`, `booked`, `sold`, `blocked`.
 - Status colors are locked:
   - available: `#22c55e`
   - booked: `#ef4444`
+  - sold: `#7f1d1d`
   - blocked: `#9ca3af`
 - All `/admin/*` routes must stay protected by `web/proxy.ts` if present. Do not recreate deprecated `middleware.ts` patterns.
 - No Shadcn/Radix/MUI/component libraries.
@@ -243,25 +244,40 @@ Supabase Patterns
 - Do not write raw SQL in React components.
 
 Site Plan Viewer Notes
-- Uses project-level `site_plan_image_url`, `site_plan_width`, `site_plan_height`.
-- Default view is FILL/cover: `coverScale = max(vw/imgW, vh/imgH)`, opens flat (`pitch:0`),
-  and `minScale === coverScale` so the user can never zoom out to reveal `SOFT_BG` — only
-  the render is visible. Tilt still works via gesture (may reveal edges while tilted).
-  (Was previously `fitScale`=contain + `pitch:30`.)
+- The viewer's coordinate box uses the image's NATURAL dimensions (measured onLoad), NOT
+  the stored `site_plan_width/height` — stored dims can drift from a replaced file. Stored
+  dims remain the polygon/leaflet/map coordinate space.
+- Rest view is FILL/cover, flat (`pitch:0`): the render covers the window, green field
+  (`#0B7044` radial) never shows at rest. Opens with a fit→cover intro zoom (1.8s, skipped
+  for prefers-reduced-motion). Wheel/pinch may PEEK below cover (down to 0.6×fit) but the
+  view springs back to cover on release (`snapToCover`); the +/- buttons floor at cover.
+- Plot polygons render as `roundedPolygonPath()` <path>s (quadratic-rounded corners), not
+  raw <polygon>s.
 - Keep panning bounded to the image; do not use MapLibre for this viewer.
 
-Map view vs Site view (per project)
-- Two images: `site_plan_image_url` (site viewer) and `map_overlay_image_url` (the geo-map
-  overlay in `SitePlanLayer`; falls back to the site image). BOTH share the project's one
-  `geo_bounds`, so plot polygons project identically — the map image is just a different
-  asset for the same geo extent.
-- The public map overlay renders at FULL opacity. Overlay opacity is only a TRANSIENT admin
-  alignment aid inside the geo-tag/pinning tool (`SitePlanGeoTagModal` opacity slider) — it
-  fades the image while placing it and is NOT persisted (no opacity column).
-- `map_view_enabled` (default true) gates ONLY the on-map plot overlay ("map view") — the
-  `SitePlanLayer` render in `MaplibreMap.tsx` is conditioned on `selectedProject.map_view_enabled`.
-  The site-plan viewer (`/[project]/plan`) is ALWAYS available. Add `map_view_enabled` to any
-  new `MapProject` query.
+Map view (per project) — ONE image + cutout
+- ONE artwork: `site_plan_image_url`. The geo-map overlay optionally uses
+  `map_overlay_image_url` — a SAME-DIMENSIONS transparent-PNG cutout of that same image,
+  produced by the brush cutout tool (Pin to Map → Edit Image, `ImageCutoutEditor.tsx`:
+  Remove/Keep brushes, undo, exports via destination-out). Same dims ⇒ same polygon space;
+  never introduce a differently-sized map image.
+- `SitePlanLayer` raster opacity is ZOOM-INTERPOLATED: 14.4→0, 16.4→full (layer mounts at
+  zoom≥14, so it never pops). Pin-click entry eases to zoom 16.6 so the render dissolves in;
+  zooming out fades it to 0. Landmark route line ('landmark-route-line') must stay ABOVE the
+  plan/plot layers — SitePlanLayer inserts its layers with `beforeRoute()`.
+- Landmark routing (`LandmarkRoute.tsx`): OSRM demo server, dashed straight-line fallback on
+  failure, `onRoute` → camera fits the FULL route. `router.project-osrm.org` must stay in the
+  CSP connect-src (next.config.ts) or prod routing silently dies.
+- Pinning-tool opacity slider is a TRANSIENT alignment aid only (not persisted).
+- `map_view_enabled` (default true) gates ONLY the on-map plot overlay; the site-plan viewer
+  is ALWAYS available. Add `map_view_enabled` to any new `MapProject` query.
+
+Storage uploads — cache-busting (invariant)
+- Any upload that REUSES a fixed storage path (site-plan.jpg, hero.jpg, tour.jpg, logos,
+  map-overlay.png, …) MUST store a cache-busted URL (`url + '?v=' + Date.now()`): replacing
+  the file keeps the same URL and stale browser/CDN caches keep serving the OLD image (this
+  caused mismatched "stretched" site plans). ProjectForm/PlotForm/CompanyForm/ImageCutoutEditor
+  all do this — new uploaders must too. Timestamped/UUID paths don't need it.
 
 MapLibre Usage
 - Use MapLibre only for geographic/public map surfaces.

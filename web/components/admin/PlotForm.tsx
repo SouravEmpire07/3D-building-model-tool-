@@ -582,7 +582,9 @@ export default function PlotForm({
             storagePath={`${projectId}/${plot!.id}/tour.jpg`}
             accept="image/*"
             currentUrl={tour360Url || null}
-            onUpload={(url) => {
+            onUpload={(rawUrl) => {
+              // Fixed storage path — cache-bust so a replaced panorama shows everywhere.
+              const url = `${rawUrl.split('?')[0]}?v=${Date.now()}`
               setTour360Url(url)
               const supabase = createBrowserClient()
               supabase

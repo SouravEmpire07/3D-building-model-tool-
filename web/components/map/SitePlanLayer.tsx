@@ -80,14 +80,48 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
       if (cancelled) return
 
       const geoBounds = Array.isArray(project?.geo_bounds) ? (project.geo_bounds as number[][]) : null
-      // Prefer the dedicated map-overlay image; fall back to the site-plan image.
-      // Both cover the same geo extent (geo_bounds), so plot polygons project the same way.
+      // ONE image: the site-plan render — optionally the admin's cutout of that
+      // same image (map_overlay_image_url, same dimensions → same polygon space).
       const imageUrl  = project?.map_overlay_image_url ?? project?.site_plan_image_url ?? null
-      // Public map shows the overlay at full opacity. (Opacity is only an admin
-      // alignment aid inside the geo-tag/pinning tool, not a saved public value.)
-      const overlayOpacity = 1
       const imgW      = project?.site_plan_width  ?? 1
       const imgH      = project?.site_plan_height ?? 1
+
+      // Cinematic zoom-tied reveal: the render fades IN as you zoom toward the
+      // site and fades back OUT (→ 0) as you pull away. The layer mounts at
+      // zoom ≥ 14 (highZoom), so starting the ramp at 14.4 means it never pops.
+      const zoomFade = (peak: number) =>
+        ['interpolate', ['linear'], ['zoom'], 14.4, 0, 16.4, peak] as unknown as number
+
+      // Keep the landmark route line (if any) above the rasters/polygons so
+      // driving directions stay visible over the site plan.
+      const beforeRoute = () => (map.getLayer('landmark-route-line') ? 'landmark-route-line' : undefined)
+
+      // Aesthetic rounded plot corners (mirrors the site viewer's
+      // roundedPolygonPath): each vertex becomes a small quadratic arc, sampled
+      // into segments in IMAGE-PIXEL space before projecting to lat/lng.
+      const roundRingPx = (pts: number[][], radius: number): [number, number][] => {
+        const n = pts.length
+        if (n < 3) return pts as [number, number][]
+        const out: [number, number][] = []
+        const SEG = 4
+        for (let i = 0; i < n; i++) {
+          const p0 = pts[(i - 1 + n) % n]
+          const p1 = pts[i]
+          const p2 = pts[(i + 1) % n]
+          const v1x = p0[0] - p1[0], v1y = p0[1] - p1[1]
+          const v2x = p2[0] - p1[0], v2y = p2[1] - p1[1]
+          const l1 = Math.hypot(v1x, v1y) || 1
+          const l2 = Math.hypot(v2x, v2y) || 1
+          const r = Math.min(radius, l1 / 2, l2 / 2)
+          const ax = p1[0] + (v1x / l1) * r, ay = p1[1] + (v1y / l1) * r
+          const bx = p1[0] + (v2x / l2) * r, by = p1[1] + (v2y / l2) * r
+          for (let s = 0; s <= SEG; s++) {
+            const t = s / SEG, u = 1 - t
+            out.push([u * u * ax + 2 * u * t * p1[0] + t * t * bx, u * u * ay + 2 * u * t * p1[1] + t * t * by])
+          }
+        }
+        return out
+      }
 
       if (!geoBounds || geoBounds.length < 4) return
 
@@ -118,10 +152,10 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
           type: 'raster',
           source: srcId,
           paint: {
-            'raster-opacity': typeof deco.opacity === 'number' ? deco.opacity : 1,
+            'raster-opacity': zoomFade(typeof deco.opacity === 'number' ? deco.opacity : 1),
             'raster-fade-duration': 0,
           },
-        })
+        }, beforeRoute())
         decoratorSourceIds.push(srcId)
         decoratorLayerIds.push(layerId)
       }
@@ -143,8 +177,8 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
           id: 'site-plan-raster',
           type: 'raster',
           source: 'site-plan-image',
-          paint: { 'raster-opacity': overlayOpacity, 'raster-fade-duration': 0 },
-        })
+          paint: { 'raster-opacity': zoomFade(1), 'raster-fade-duration': 0 },
+        }, beforeRoute())
       }
 
       // ── Build GeoJSON features ─────────────────────────────────────
@@ -169,7 +203,7 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
         const totalPrice = (plot as { total_price?: number | null }).total_price ?? null
         if (totalPrice != null) maxPrice = Math.max(maxPrice, totalPrice)
 
-        const ring: [number, number][] = coords.map(([px, py]) =>
+        const ring: [number, number][] = roundRingPx(coords, 13).map(([px, py]) =>
           pixelToLatLng(px, py, imgW, imgH, geoBounds)
         )
         // close ring
@@ -212,12 +246,14 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
         map.addLayer({
           id: 'plot-fill',
           type: 'fill',
+          // Insert below the route line (when present) so directions stay visible.
           source: 'plot-polygons',
           paint: {
             'fill-color': [
               'match', ['get', 'status'],
               'available', STATUS_COLOR.available,
               'booked',    STATUS_COLOR.booked,
+              'sold',      STATUS_COLOR.sold,
               STATUS_COLOR.blocked,
             ],
             'fill-opacity': [
@@ -226,7 +262,7 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
             // Kill the default 300ms paint transition so hover feedback is instant
             'fill-opacity-transition': { duration: 0, delay: 0 },
           },
-        })
+        }, beforeRoute())
 
         map.addLayer({
           id: 'plot-outline',
@@ -237,12 +273,13 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
               'match', ['get', 'status'],
               'available', STATUS_COLOR.available,
               'booked',    STATUS_COLOR.booked,
+              'sold',      STATUS_COLOR.sold,
               STATUS_COLOR.blocked,
             ],
             'line-width': 1.5,
             'line-opacity': 0.9,
           },
-        })
+        }, beforeRoute())
       }
 
       // ── Hover ──────────────────────────────────────────────────────
@@ -355,10 +392,10 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
 
   if (!ready) return null
 
-  const counts: StatusCounts = { available: 0, booked: 0, blocked: 0, total: 0 }
+  const counts: StatusCounts = { available: 0, booked: 0, sold: 0, blocked: 0, total: 0 }
   for (const f of allFeaturesRef.current) {
-    const s = (f.properties?.status as 'available' | 'booked' | 'blocked') ?? 'blocked'
-    if (s === 'available' || s === 'booked' || s === 'blocked') counts[s]++
+    const s = (f.properties?.status as 'available' | 'booked' | 'sold' | 'blocked') ?? 'blocked'
+    if (s === 'available' || s === 'booked' || s === 'sold' || s === 'blocked') counts[s]++
     counts.total++
   }
   if (counts.total === 0) return null

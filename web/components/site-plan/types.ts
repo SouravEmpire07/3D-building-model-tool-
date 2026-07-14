@@ -1,6 +1,6 @@
 // Shared shapes for the dedicated site-plan view + plot popup.
 
-export type PlotStatus = 'available' | 'booked' | 'blocked'
+export type PlotStatus = 'available' | 'booked' | 'sold' | 'blocked'
 
 export interface SiteDimension {
   north_ft?: number | null

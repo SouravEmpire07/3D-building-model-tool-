@@ -37,6 +37,7 @@
   /* ---- Plot status (brand-mapped) ---- */
   --status-available: var(--forest-green);
   --status-booked:    var(--indian-red);
+  --status-sold:      #7f1d1d;
   --status-blocked:   var(--n-400);
 
   /* ---- Spectrum gradient (approved brand asset) ---- */

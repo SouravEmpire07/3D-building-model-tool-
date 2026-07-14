@@ -31,6 +31,7 @@ type Mode = 'VIEW' | 'DRAW' | 'CLOSING' | 'EDIT' | 'MULTISELECT' | 'MULTISELECT_
 const STATUS_COLORS: Record<PlotStatus, string> = {
   available: '#22c55e',
   booked: '#ef4444',
+  sold: '#7f1d1d',
   blocked: '#9ca3af',
 }
 

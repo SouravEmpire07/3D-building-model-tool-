@@ -46,7 +46,7 @@ interface Props {
   onSuccess: (message: string) => void
 }
 
-const STATUS_OPTIONS: PlotStatus[] = ['available', 'booked', 'blocked']
+const STATUS_OPTIONS: PlotStatus[] = ['available', 'booked', 'sold', 'blocked']
 const FACING_OPTIONS: PlotFacing[] = [
   'North', 'South', 'East', 'West',
   'North-East', 'North-West', 'South-East', 'South-West',

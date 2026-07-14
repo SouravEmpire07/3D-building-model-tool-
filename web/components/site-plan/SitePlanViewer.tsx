@@ -27,9 +27,43 @@ type TouchGesture =
   | { mode: 'touch-pan'; pointerId: number; start: Point; origin: Point }
   | { mode: 'pinch'; startDist: number; startAngle: number; startMid: Point; origin: { scale: number; x: number; y: number; bearing: number } }
 
-const SOFT_BG = '#F0ECE3'
+// Brand green field the plan floats on (radial for depth, honouring #0B7044).
+const VIEW_BG = 'radial-gradient(135% 125% at 50% 38%, #0f8a56 0%, #0B7044 46%, #073c25 100%)'
+const VIEW_PADDING = 64
+const VIEW_PADDING_MOBILE = 28
 const MIN_IMAGE_SIZE = 1
 const MAX_ZOOM_MULTIPLIER = 6
+// Corner radius (image-pixel space) for the aesthetic rounded plot polygons.
+const PLOT_CORNER_RADIUS = 13
+
+/**
+ * Build an SVG path for a polygon with rounded corners. Each vertex is replaced
+ * by a quadratic curve tucked in by `radius` along both adjacent edges (clamped
+ * to half the shorter edge so small plots don't self-overlap).
+ */
+function roundedPolygonPath(pts: [number, number][], radius: number): string {
+  const n = pts.length
+  if (n < 3) return ''
+  let d = ''
+  for (let i = 0; i < n; i++) {
+    const prev = pts[(i - 1 + n) % n]
+    const curr = pts[i]
+    const next = pts[(i + 1) % n]
+    const v1x = prev[0] - curr[0]
+    const v1y = prev[1] - curr[1]
+    const v2x = next[0] - curr[0]
+    const v2y = next[1] - curr[1]
+    const len1 = Math.hypot(v1x, v1y) || 1
+    const len2 = Math.hypot(v2x, v2y) || 1
+    const r = Math.min(radius, len1 / 2, len2 / 2)
+    const p1x = curr[0] + (v1x / len1) * r
+    const p1y = curr[1] + (v1y / len1) * r
+    const p2x = curr[0] + (v2x / len2) * r
+    const p2y = curr[1] + (v2y / len2) * r
+    d += `${i === 0 ? 'M' : 'L'} ${p1x.toFixed(2)} ${p1y.toFixed(2)} Q ${curr[0].toFixed(2)} ${curr[1].toFixed(2)} ${p2x.toFixed(2)} ${p2y.toFixed(2)} `
+  }
+  return d + 'Z'
+}
 // CSS perspective distance for the tilt. MUST match the viewport's `perspective`
 // style so our custom hit-test unprojects with the same camera the browser renders.
 const PERSPECTIVE = 1400
@@ -49,11 +83,22 @@ export default function SitePlanViewer({
   const router = useRouter()
   const [isMobile, setIsMobile] = useState(false)
 
-  const imageW = Math.max(project.imgW || MIN_IMAGE_SIZE, MIN_IMAGE_SIZE)
-  const imageH = Math.max(project.imgH || MIN_IMAGE_SIZE, MIN_IMAGE_SIZE)
+  // Use the image's REAL natural dimensions (measured on load) as the coordinate
+  // box so it never displays stretched — the stored site_plan_width/height can be
+  // wrong/swapped relative to the actual file. For correctly-configured projects
+  // the natural dims equal the stored dims, so nothing changes.
+  const [naturalDims, setNaturalDims] = useState<{ w: number; h: number } | null>(null)
+  const imageW = Math.max(naturalDims?.w || project.imgW || MIN_IMAGE_SIZE, MIN_IMAGE_SIZE)
+  const imageH = Math.max(naturalDims?.h || project.imgH || MIN_IMAGE_SIZE, MIN_IMAGE_SIZE)
 
   const [viewport, setViewport] = useState<Size>({ w: 0, h: 0 })
   const [transform, setTransform] = useState<Transform>({ scale: 1, x: 0, y: 0, pitch: 0, bearing: 0 })
+  // Live mirror of transform for use inside timers/rAF without stale closures.
+  const transformRef = useRef(transform)
+  useEffect(() => { transformRef.current = transform }, [transform])
+  // Rubber-band snap-back: a peek below fill springs back to fill on release.
+  const snapRafRef = useRef(0)
+  const snapTimerRef = useRef(0)
   const [ready, setReady] = useState(false)
   const [showHint, setShowHint] = useState(true)
   const [activePhase, setActivePhase] = useState('all')
@@ -79,18 +124,28 @@ export default function SitePlanViewer({
     return m
   })
 
-  // FILL (cover): scale so the image covers the whole viewport with no
-  // background (SOFT_BG) showing. The larger of the two ratios guarantees full
-  // coverage; overflow on the other axis is croppable by panning. minScale is
-  // pinned to the fill scale so the user can never zoom out to reveal the edges.
+  const padding = isMobile ? VIEW_PADDING_MOBILE : VIEW_PADDING
+
+  // FIT (contain): the whole plan with breathing room — the intro's starting frame,
+  // and how far out the user may zoom (revealing the green field).
+  const fitScale = useMemo(() => {
+    if (!viewport.w || !viewport.h) return 1
+    return Math.min(
+      (viewport.w - padding * 2) / imageW,
+      (viewport.h - padding * 2) / imageH,
+    )
+  }, [imageH, imageW, viewport.h, viewport.w, padding])
+
+  // COVER (fill): the RESTING view — the plan fills the window so no background
+  // shows, even if that crops the plan. The intro animates fit → cover.
   const coverScale = useMemo(() => {
     if (!viewport.w || !viewport.h) return 1
     return Math.max(viewport.w / imageW, viewport.h / imageH)
   }, [imageH, imageW, viewport.h, viewport.w])
 
-  const minScale = coverScale
+  const minScale = Math.max(fitScale * 0.6, 0.02)
   const defaultScale = coverScale
-  const maxScale = Math.max(defaultScale * MAX_ZOOM_MULTIPLIER, defaultScale + 0.01)
+  const maxScale = Math.max(coverScale * MAX_ZOOM_MULTIPLIER, coverScale + 0.01)
 
   const clampTransform = useCallback((next: Transform): Transform => {
     if (!viewport.w || !viewport.h) return next
@@ -138,11 +193,47 @@ export default function SitePlanViewer({
     return () => observer.disconnect()
   }, [])
 
+  // Intro: cinematic zoom from the WHOLE plan (fit) into the resting FILL (cover),
+  // center-anchored, ease-out. Runs when the viewport is first known (and again on
+  // a real resize — rare, and a fresh zoom is fine). No persistent "done" ref,
+  // because React StrictMode's double-invoke would leave it set and skip the
+  // animation. Deps are stable primitives so it doesn't re-run spuriously.
   useEffect(() => {
     if (!viewport.w || !viewport.h) return
-    setTransform(clampTransform({ scale: defaultScale, x: 0, y: 0, pitch: 0, bearing: 0 }))
+    const cover = Math.max(viewport.w / imageW, viewport.h / imageH)
+    const fit = Math.min((viewport.w - padding * 2) / imageW, (viewport.h - padding * 2) / imageH)
+    const cx = imageW / 2
+    const cy = imageH / 2
+    const frame = (s: number): Transform => ({
+      scale: s,
+      x: viewport.w / 2 - cx * s,
+      y: viewport.h / 2 - cy * s,
+      pitch: 0,
+      bearing: 0,
+    })
+
     setReady(true)
-  }, [clampTransform, defaultScale, viewport.h, viewport.w])
+
+    const reduce =
+      typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (reduce || cover <= fit) {
+      setTransform(frame(cover))
+      return
+    }
+
+    setTransform(frame(fit))
+    let raf = 0
+    const start = performance.now()
+    const dur = 1800
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / dur)
+      const e = 1 - Math.pow(1 - t, 3) // easeOutCubic
+      setTransform(frame(fit + (cover - fit) * e))
+      if (t < 1) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [viewport.w, viewport.h, imageW, imageH, padding])
 
   const plotItems = useMemo(() => {
     const phaseSet = new Set<string>()
@@ -188,7 +279,7 @@ export default function SitePlanViewer({
   const priceFilterActive = priceRange[0] > 0 || priceRange[1] < priceCeil
 
   const counts: StatusCounts = useMemo(() => {
-    const c = { available: 0, booked: 0, blocked: 0, total: 0 }
+    const c = { available: 0, booked: 0, sold: 0, blocked: 0, total: 0 }
     for (const p of plots) {
       const s = statusById[p.id] ?? p.status
       c[s]++
@@ -234,12 +325,13 @@ export default function SitePlanViewer({
     return () => clearTimeout(t)
   }, [showHint])
 
-  function handleWheel(e: React.WheelEvent<HTMLDivElement>) {
+  function handleWheel(e: WheelEvent) {
     e.preventDefault()
     e.stopPropagation()
     setShowHint(false)
+    cancelSnap()
 
-    const rect = e.currentTarget.getBoundingClientRect()
+    const rect = viewportRef.current!.getBoundingClientRect()
     const cursor = { x: e.clientX - rect.left, y: e.clientY - rect.top }
     const zoomFactor = Math.exp(-e.deltaY * 0.0012)
     const nextScale = Math.min(Math.max(transform.scale * zoomFactor, minScale), maxScale)
@@ -255,7 +347,24 @@ export default function SitePlanViewer({
       pitch: transform.pitch,
       bearing: transform.bearing,
     }))
+
+    // When the wheel settles, spring back up to fill if we peeked past it.
+    scheduleSnapBack()
   }
+
+  // React binds onWheel PASSIVELY at the root, so e.preventDefault() inside a
+  // React wheel handler is a no-op that also logs "Unable to preventDefault
+  // inside passive event listener" on every tick. Bind a NATIVE non-passive
+  // listener instead (same workaround as MaplibreMap's container).
+  const onWheelRef = useRef<(e: WheelEvent) => void>(() => {})
+  onWheelRef.current = handleWheel
+  useEffect(() => {
+    const el = viewportRef.current
+    if (!el) return
+    const listener = (e: WheelEvent) => onWheelRef.current(e)
+    el.addEventListener('wheel', listener, { passive: false })
+    return () => el.removeEventListener('wheel', listener)
+  }, [])
 
   // Distance / twist-angle / midpoint between the two active touch pointers.
   function twoPointerMetrics() {
@@ -371,10 +480,11 @@ export default function SitePlanViewer({
 
   function handlePointerDown(e: React.PointerEvent<HTMLDivElement>) {
     setShowHint(false)
+    cancelSnap()
 
     // ── Touch: 1 finger = pan/tap, 2 fingers = pinch-zoom + twist-rotate ──
     if (e.pointerType === 'touch') {
-      e.currentTarget.setPointerCapture(e.pointerId)
+      try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* no active pointer (synthetic/edge) */ }
       pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
       // A single finger that barely moves is a tap → select the plot under it.
       // A second finger (pinch) or any drag cancels the tap candidate.
@@ -387,7 +497,7 @@ export default function SitePlanViewer({
 
     // ── Mouse / pen: left = pan + click-select, right = tilt/rotate ──
     if (e.button !== 0 && e.button !== 2) return
-    e.currentTarget.setPointerCapture(e.pointerId)
+    try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* no active pointer (synthetic/edge) */ }
     if (e.button === 2) {
       tapRef.current = null
       dragRef.current = {
@@ -502,6 +612,7 @@ export default function SitePlanViewer({
         selectTappedPlot()
         tapRef.current = null
         touchRef.current = null
+        snapToCover() // all fingers up → spring back to fill if peeked out
       } else if (pointersRef.current.size === 1) {
         // Drop from 2→1 fingers: hand off to a fresh pan with the remaining finger
         // (using current transform as origin) so the view doesn't jump.
@@ -516,6 +627,7 @@ export default function SitePlanViewer({
     if (drag?.pointerId === e.pointerId) dragRef.current = null
     selectTappedPlot()
     tapRef.current = null
+    snapToCover() // release → spring back to fill if peeked out
   }
 
   function tiltBy(delta: number) {
@@ -525,10 +637,52 @@ export default function SitePlanViewer({
     }))
   }
 
+  function cancelSnap() {
+    cancelAnimationFrame(snapRafRef.current)
+    window.clearTimeout(snapTimerRef.current)
+  }
+
+  // Spring the view back to FILL (cover) after a zoom-out peek, so the green
+  // background is only ever a transient glimpse. Center-anchored, ease-out.
+  function snapToCover() {
+    if (!viewport.w || !viewport.h) return
+    const cur = transformRef.current
+    if (cur.scale >= coverScale - 0.001) return
+    cancelAnimationFrame(snapRafRef.current)
+    const cx = imageW / 2
+    const cy = imageH / 2
+    const from = { scale: cur.scale, x: cur.x, y: cur.y }
+    const to = {
+      scale: coverScale,
+      x: viewport.w / 2 - cx * coverScale,
+      y: viewport.h / 2 - cy * coverScale,
+    }
+    const start = performance.now()
+    const dur = 340
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / dur)
+      const e = 1 - Math.pow(1 - t, 3)
+      setTransform((prev) => ({
+        ...prev,
+        scale: from.scale + (to.scale - from.scale) * e,
+        x: from.x + (to.x - from.x) * e,
+        y: from.y + (to.y - from.y) * e,
+      }))
+      if (t < 1) snapRafRef.current = requestAnimationFrame(step)
+    }
+    snapRafRef.current = requestAnimationFrame(step)
+  }
+
+  function scheduleSnapBack() {
+    window.clearTimeout(snapTimerRef.current)
+    snapTimerRef.current = window.setTimeout(snapToCover, 200)
+  }
+
   function zoomBy(multiplier: number) {
     if (!viewport.w || !viewport.h) return
     const center = { x: viewport.w / 2, y: viewport.h / 2 }
-    const nextScale = Math.min(Math.max(transform.scale * multiplier, minScale), maxScale)
+    // Buttons never rest below FILL — they floor at coverScale.
+    const nextScale = Math.min(Math.max(transform.scale * multiplier, coverScale), maxScale)
     const imagePoint = {
       x: (center.x - transform.x) / transform.scale,
       y: (center.y - transform.y) / transform.scale,
@@ -618,7 +772,6 @@ export default function SitePlanViewer({
         className="flex-1 relative overflow-hidden"
         data-lenis-prevent
         draggable={false}
-        onWheel={handleWheel}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={endDrag}
@@ -632,7 +785,7 @@ export default function SitePlanViewer({
         // drag that originates on the viewport, so cancel it here for the subtree.
         onDragStart={(e) => e.preventDefault()}
         style={{
-          background: SOFT_BG,
+          background: VIEW_BG,
           touchAction: 'none',
           userSelect: 'none',
           WebkitUserSelect: 'none',
@@ -682,7 +835,16 @@ export default function SitePlanViewer({
                   src={project.imageUrl}
                   alt={`${project.name} site plan`}
                   draggable={false}
-                  style={{ position: 'absolute', inset: 0, width: imageW, height: imageH, userSelect: 'none', pointerEvents: 'none' }}
+                  onLoad={(e) => {
+                    const { naturalWidth: w, naturalHeight: h } = e.currentTarget
+                    if (w && h && (w !== naturalDims?.w || h !== naturalDims?.h)) setNaturalDims({ w, h })
+                  }}
+                  style={{
+                    position: 'absolute', inset: 0, width: imageW, height: imageH,
+                    userSelect: 'none', pointerEvents: 'none',
+                    // Lift the plan off the green field when zoomed out.
+                    boxShadow: '0 18px 60px rgba(4,40,24,0.45)',
+                  }}
                 />
               ) : (
                 <div style={{ position: 'absolute', inset: 0, background: 'var(--surface)', border: '1px solid var(--n-200)' }} />
@@ -694,7 +856,7 @@ export default function SitePlanViewer({
                 viewBox={`0 0 ${imageW} ${imageH}`}
                 style={{ position: 'absolute', inset: 0, overflow: 'visible' }}
               >
-                {plotItems.items.map(({ plot, points, phase, dimension, areaBucket }) => {
+                {plotItems.items.map(({ plot, coords, phase, dimension, areaBucket }) => {
                   const status = statusById[plot.id] ?? plot.status
                   const matches =
                     (activePhase === 'all' || phase === activePhase) &&
@@ -707,17 +869,18 @@ export default function SitePlanViewer({
                   const fill = STATUS_COLOR[status] ?? STATUS_COLOR.blocked
 
                   return (
-                    <polygon
+                    <path
                       key={plot.id}
                       data-plot-id={plot.id}
-                      points={points}
+                      d={roundedPolygonPath(coords, PLOT_CORNER_RADIUS)}
                       fill={fill}
-                      fillOpacity={matches ? (hovered ? 0.64 : 0.42) : 0.05}
+                      fillOpacity={matches ? (hovered ? 0.6 : 0.4) : 0.06}
                       stroke={fill}
-                      strokeOpacity={matches ? 0.95 : 0.14}
-                      strokeWidth={Math.max(1.5 / transform.scale, 0.8)}
+                      strokeOpacity={matches ? (hovered ? 1 : 0.9) : 0.12}
+                      strokeWidth={Math.max((hovered ? 2.4 : 1.6) / transform.scale, 0.8)}
+                      strokeLinejoin="round"
                       vectorEffect="non-scaling-stroke"
-                      style={{ cursor: 'pointer', transition: 'fill-opacity .12s, stroke-opacity .12s' }}
+                      style={{ cursor: 'pointer', transition: 'fill-opacity .16s ease, stroke-opacity .16s ease, stroke-width .16s ease' }}
                     />
                   )
                 })}
