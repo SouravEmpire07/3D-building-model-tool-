@@ -16,11 +16,13 @@ interface Decorator {
 
 interface Props {
   projectId: string
+  /** Owning company — namespaces uploads for tenant isolation. */
+  companyId: string
   projectLat: number | null
   projectLng: number | null
 }
 
-export default function MapDecoratorManager({ projectId, projectLat, projectLng }: Props) {
+export default function MapDecoratorManager({ projectId, companyId, projectLat, projectLng }: Props) {
   const [decorators, setDecorators] = useState<Decorator[]>([])
   const [loading, setLoading] = useState(true)
   const [uploading, setUploading] = useState(false)
@@ -58,7 +60,7 @@ export default function MapDecoratorManager({ projectId, projectLat, projectLng 
     try {
       const ext = (file.name.split('.').pop() || 'png').toLowerCase()
       const fileId = crypto.randomUUID()
-      const path = `${projectId}/decorators/${fileId}.${ext}`
+      const path = `${companyId}/${projectId}/decorators/${fileId}.${ext}`
 
       const res = await fetch('/api/storage/upload-url', {
         method: 'POST',

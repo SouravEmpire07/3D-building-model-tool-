@@ -13,7 +13,7 @@ export default async function NewPlotPage({ params }: PageProps) {
 
   const { data: project } = await supabase
     .from('projects')
-    .select('id, name')
+    .select('id, name, company_id')
     .eq('id', id)
     .single()
 
@@ -41,7 +41,7 @@ export default async function NewPlotPage({ params }: PageProps) {
         <h1 className="text-xl font-semibold text-gray-900">Add Plot</h1>
       </div>
 
-      <PlotForm projectId={id} />
+      <PlotForm projectId={id} companyId={project.company_id} />
     </div>
   )
 }

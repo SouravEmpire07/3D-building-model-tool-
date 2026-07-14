@@ -44,6 +44,10 @@ export default function SitePlanGeoTagModal({
   const mapRef = useRef<maplibregl.Map | null>(null)
   const [overlayRect, setOverlayRect] = useState<OverlayRect>({ left: 0, top: 0, width: 320, height: 320 })
   const [rotation, setRotation] = useState(0)
+  // Transient alignment aid: fade the pinned image so the admin can line it up
+  // against the satellite while placing it. NOT persisted — the public map shows
+  // the overlay at full (100%) opacity.
+  const [pinOpacity, setPinOpacity] = useState(0.72)
   const [mapReady, setMapReady] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -344,6 +348,27 @@ export default function SitePlanGeoTagModal({
           </button>
         </div>
 
+        {/* Opacity control — alignment aid only (public map shows 100%) */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, maxWidth: 260 }}>
+          <span style={{ fontSize: 12, color: '#9ca3af', flexShrink: 0 }}>Opacity</span>
+          <input
+            type="range"
+            min={0.1}
+            max={1}
+            step={0.05}
+            value={pinOpacity}
+            onChange={(e) => setPinOpacity(parseFloat(e.target.value))}
+            style={{ flex: 1, accentColor: '#f59e0b', cursor: 'pointer' }}
+            title="Fade the image to align it — the live map always shows it at 100%"
+          />
+          <span style={{
+            fontSize: 12, color: '#f59e0b', fontFamily: 'monospace',
+            minWidth: 40, textAlign: 'right', flexShrink: 0,
+          }}>
+            {Math.round(pinOpacity * 100)}%
+          </span>
+        </div>
+
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
           {error && <span style={{ fontSize: 12, color: '#f87171' }}>{error}</span>}
           <button
@@ -399,7 +424,7 @@ export default function SitePlanGeoTagModal({
                 draggable={false}
                 style={{
                   width: '100%', height: '100%', objectFit: 'fill',
-                  opacity: 0.72, display: 'block', pointerEvents: 'none',
+                  opacity: pinOpacity, display: 'block', pointerEvents: 'none',
                   userSelect: 'none',
                 }}
               />

@@ -12,6 +12,8 @@ type PlotStatus = 'available' | 'booked' | 'blocked'
 interface PlotListProps {
   plots: Plot[]
   projectId: string
+  /** Owning company — namespaces uploads for tenant isolation. */
+  companyId: string
 }
 
 const STATUS_COLORS: Record<PlotStatus, string> = {
@@ -38,7 +40,7 @@ function plotPhase(p: Plot): string | null {
 const selectCls =
   'px-2.5 py-1.5 border border-gray-300 rounded-md text-sm bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-900'
 
-export default function PlotList({ plots: initialPlots, projectId }: PlotListProps) {
+export default function PlotList({ plots: initialPlots, projectId, companyId }: PlotListProps) {
   const [plots, setPlots] = useState<Plot[]>(initialPlots)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [updatingId, setUpdatingId] = useState<string | null>(null)
@@ -386,6 +388,7 @@ export default function PlotList({ plots: initialPlots, projectId }: PlotListPro
         <BulkEditModal
           plotIds={Array.from(selected)}
           projectId={projectId}
+          companyId={companyId}
           onClose={() => setShowBulkEdit(false)}
           onSuccess={handleBulkEditSuccess}
         />

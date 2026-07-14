@@ -44,7 +44,7 @@ export default async function MapPage({ params }: { params: Promise<Params> }) {
 
   const { data: projects } = await supabase
     .from('projects')
-    .select(`id, name, slug, latitude, longitude, thumbnail_url, brochure_url, plots(status, total_price)`)
+    .select(`id, name, slug, latitude, longitude, thumbnail_url, brochure_url, map_view_enabled, plots(status, total_price)`)
     .eq('company_id', company.id)
     .eq('is_published', true)
 
@@ -68,6 +68,7 @@ export default async function MapPage({ params }: { params: Promise<Params> }) {
       brochure_url: p.brochure_url,
       available_count: availableCount,
       starting_price: minPrice,
+      map_view_enabled: p.map_view_enabled ?? true,
     }
   })
 

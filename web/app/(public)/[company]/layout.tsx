@@ -3,8 +3,9 @@ import { notFound } from 'next/navigation'
 import PublicLayoutClient from './layout-client'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { jsonLdGraph, organizationJsonLd, websiteJsonLd } from '@/lib/seo/jsonld'
-import { getCompanyBySlug, companyLogos } from '@/lib/company'
+import { getCompanyBySlug, companyLogos, isCompanyActive } from '@/lib/company'
 import { tenantSeoFor, locationLabel } from '@/lib/seo/site'
+import PausedSite from '@/components/PausedSite'
 
 // The tenant gate: every public route lives under this segment. proxy.ts maps
 // the request host to a company slug and rewrites here — the slug never shows
@@ -67,6 +68,11 @@ export default async function PublicLayout({
   const { company: companySlug } = await params
   const company = await getCompanyBySlug(companySlug)
   if (!company) notFound()
+
+  // Subscription gate: a suspended/canceled tenant's whole public site pauses.
+  if (!(await isCompanyActive(company.id))) {
+    return <PausedSite companyName={company.name} />
+  }
 
   const tenant = tenantSeoFor(company)
   const logos = companyLogos(company)

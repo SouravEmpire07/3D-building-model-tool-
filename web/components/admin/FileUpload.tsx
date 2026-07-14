@@ -6,6 +6,10 @@ interface FileUploadProps {
   label: string
   bucket: string
   storagePath: string
+  /** Tenant isolation: every upload is namespaced under `{companyId}/…`. The
+   *  server independently checks a non-super admin only writes under their own
+   *  company's prefix, so this is the target company (own, or any for supers). */
+  companyId: string
   accept?: string
   currentUrl?: string | null
   /** Set true for private buckets (e.g. plot-docs). onUpload receives the
@@ -20,6 +24,7 @@ export default function FileUpload({
   label,
   bucket,
   storagePath,
+  companyId,
   accept,
   currentUrl,
   isPrivate = false,
@@ -38,13 +43,17 @@ export default function FileUpload({
     setError(null)
     setUploading(true)
 
+    // Namespace under the company so uploads are tenant-isolated (the server
+    // enforces that a non-super admin can only write under their own prefix).
+    const fullPath = `${companyId}/${storagePath}`
+
     try {
       const res = await fetch('/api/storage/upload-url', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           bucket,
-          path: storagePath,
+          path: fullPath,
           content_type: file.type,
         }),
         credentials: 'include',
@@ -65,8 +74,8 @@ export default function FileUpload({
 
       if (!putRes.ok) throw new Error('Upload to storage failed')
 
-      // Private buckets have no public_url — store the storage path instead
-      const result = isPrivate ? storagePath : (public_url as string)
+      // Private buckets have no public_url — store the (full) storage path instead
+      const result = isPrivate ? fullPath : (public_url as string)
       setUploadedValue(result)
       onUpload(result)
     } catch (err) {

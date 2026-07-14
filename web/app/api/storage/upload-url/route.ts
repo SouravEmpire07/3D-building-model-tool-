@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
 
   const { data: admin } = await sessionClient
     .from('admins')
-    .select('id')
+    .select('id, company_id')
     .eq('id', user.id)
     .eq('is_active', true)
     .maybeSingle()
@@ -89,6 +89,14 @@ export async function POST(request: NextRequest) {
   }
   if (!BUCKET_MIME[bucket as AllowedBucket].test(content_type)) {
     return NextResponse.json({ error: 'invalid_content_type' }, { status: 400 })
+  }
+
+  // TENANT ISOLATION: uploads are namespaced under `{companyId}/…`. A company
+  // admin (non-null company_id) may only write under their OWN company's prefix,
+  // so they can't overwrite another tenant's files even by guessing a project id.
+  // A platform super-admin (company_id null) manages every company → unrestricted.
+  if (admin.company_id && !path.startsWith(`${admin.company_id}/`)) {
+    return NextResponse.json({ error: 'forbidden_path' }, { status: 403 })
   }
 
   // 3) Use service role to mint the signed upload URL (bypasses bucket RLS).

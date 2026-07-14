@@ -174,6 +174,56 @@ export type Database = {
         }
         Relationships: []
       }
+      company_subscriptions: {
+        Row: {
+          billing_email: string | null
+          company_id: string
+          current_period_end: string | null
+          gstin: string | null
+          notes: string | null
+          plan: string
+          razorpay_customer_id: string | null
+          razorpay_subscription_id: string | null
+          status: string
+          trial_ends_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          billing_email?: string | null
+          company_id: string
+          current_period_end?: string | null
+          gstin?: string | null
+          notes?: string | null
+          plan?: string
+          razorpay_customer_id?: string | null
+          razorpay_subscription_id?: string | null
+          status?: string
+          trial_ends_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          billing_email?: string | null
+          company_id?: string
+          current_period_end?: string | null
+          gstin?: string | null
+          notes?: string | null
+          plan?: string
+          razorpay_customer_id?: string | null
+          razorpay_subscription_id?: string | null
+          status?: string
+          trial_ends_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_subscriptions_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       landmarks: {
         Row: {
           created_at: string | null
@@ -486,6 +536,8 @@ export type Database = {
           is_published: boolean | null
           latitude: number | null
           longitude: number | null
+          map_overlay_image_url: string | null
+          map_view_enabled: boolean
           name: string
           site_plan_height: number | null
           site_plan_image_url: string | null
@@ -506,6 +558,8 @@ export type Database = {
           is_published?: boolean | null
           latitude?: number | null
           longitude?: number | null
+          map_overlay_image_url?: string | null
+          map_view_enabled?: boolean
           name: string
           site_plan_height?: number | null
           site_plan_image_url?: string | null
@@ -526,6 +580,8 @@ export type Database = {
           is_published?: boolean | null
           latitude?: number | null
           longitude?: number | null
+          map_overlay_image_url?: string | null
+          map_view_enabled?: boolean
           name?: string
           site_plan_height?: number | null
           site_plan_image_url?: string | null
@@ -634,15 +690,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      apply_bulk_pricing: {
-        Args: {
-          p_charges: Json
-          p_cost_per_sqft: number
-          p_total_price: number
-          plot_ids: string[]
-        }
-        Returns: undefined
-      }
       check_submission_quota: {
         Args: {
           p_device_id: string
@@ -652,6 +699,7 @@ export type Database = {
         }
         Returns: Json
       }
+      company_is_active: { Args: { target: string }; Returns: boolean }
     }
     Enums: {
       charge_type: "percentage" | "flat" | "per_sqft"

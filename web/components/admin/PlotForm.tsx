@@ -30,6 +30,8 @@ interface PlotFormProps {
   documents?: PlotDocument[]
   charges?: PlotCharge[]
   projectId: string
+  /** Owning company — namespaces uploads for tenant isolation. */
+  companyId: string
 }
 
 interface ChargeRow {
@@ -69,6 +71,7 @@ export default function PlotForm({
   documents: initialDocs = [],
   charges: initialCharges = [],
   projectId,
+  companyId,
 }: PlotFormProps) {
   const router = useRouter()
   const isEdit = !!plot
@@ -553,6 +556,7 @@ export default function PlotForm({
               </div>
             )}
             <FileUpload
+        companyId={companyId}
               label="Add image"
               bucket="plot-gallery"
               storagePath={`${projectId}/${plot!.id}/${Date.now()}.jpg`}
@@ -572,6 +576,7 @@ export default function PlotForm({
           <p className="text-sm text-gray-400">Save the plot first to upload a 360° image.</p>
         ) : (
           <FileUpload
+        companyId={companyId}
             label="360° panorama image"
             bucket="plot-360"
             storagePath={`${projectId}/${plot!.id}/tour.jpg`}
@@ -633,6 +638,7 @@ export default function PlotForm({
                 className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
               />
               <FileUpload
+        companyId={companyId}
                 key={docUploadKey}
                 label="Upload document (PDF)"
                 bucket="plot-docs"

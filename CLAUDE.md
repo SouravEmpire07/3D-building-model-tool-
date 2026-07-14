@@ -200,6 +200,32 @@ Multi-Tenant (READ before touching routing, proxy, RLS, or SEO)
 - `company_settings` (singleton) is DEPRECATED, superseded by `companies`; kept for
   now, drop in a later cleanup migration.
 
+Subscription / Billing (SaaS — sales-led, manual billing, Razorpay-ready)
+- Each company has one `company_subscriptions` row (status trialing/active/past_due/
+  suspended/canceled, plan, current_period_end, billing_email, gstin, razorpay_* placeholders).
+  Billing is NOT on `companies` (that's anon-readable) — this table is super-write /
+  own-company-read only. Only the platform super-admin changes status/plan (a company
+  admin must not be able to un-suspend themselves).
+- Public gate: `public.company_is_active(uuid)` (SECURITY DEFINER, anon-executable so the
+  gate works without exposing billing; returns bool, missing row ⇒ active). The `[company]`
+  layout AND the `/book` page (separate route group!) render `<PausedSite>` instead of the
+  site when false; sitemap skips paused tenants. `lib/company.ts` `isCompanyActive()` is
+  FAIL-OPEN — a transient error must never dark a paying tenant.
+- Admin banner: `app/(admin)/admin/layout.tsx` shows a billing notice to a company admin
+  when their status is past_due/suspended/trialing.
+- Provisioning is sales-led via `/api/admin/companies/provision` (super-admin only): creates
+  company + active subscription + (optional) the first admin auth user; the new admin sets
+  their password through the EXISTING `/admin/forgot-password` flow (no invite-redirect page).
+  Billing is MANUAL — the super sets status on the Companies page after invoicing.
+
+Storage tenant isolation (read before touching uploads)
+- Every upload is namespaced under `{companyId}/…`. `FileUpload` prepends it; direct
+  uploaders (`MapDecoratorManager`, `BulkEditModal`) build the prefix themselves. The
+  `/api/storage/upload-url` route ENFORCES that a non-super admin's `path` starts with their
+  own `company_id/` — so a tenant can't overwrite another tenant's files even by guessing a
+  project id. Supers (company_id null) are unrestricted. Every uploader must pass `companyId`.
+  Pre-multi-tenant NAVA files live at old un-prefixed paths (still served by their stored URLs).
+
 Current Public Routes (per company; company = the subdomain, invisible in the path)
 - `/` company landing.
 - `/map` public MapLibre map.
@@ -218,8 +244,24 @@ Supabase Patterns
 
 Site Plan Viewer Notes
 - Uses project-level `site_plan_image_url`, `site_plan_width`, `site_plan_height`.
-- Default view: `fitScale` (whole image fits with padding) + `pitch: 30` for aesthetics.
+- Default view is FILL/cover: `coverScale = max(vw/imgW, vh/imgH)`, opens flat (`pitch:0`),
+  and `minScale === coverScale` so the user can never zoom out to reveal `SOFT_BG` — only
+  the render is visible. Tilt still works via gesture (may reveal edges while tilted).
+  (Was previously `fitScale`=contain + `pitch:30`.)
 - Keep panning bounded to the image; do not use MapLibre for this viewer.
+
+Map view vs Site view (per project)
+- Two images: `site_plan_image_url` (site viewer) and `map_overlay_image_url` (the geo-map
+  overlay in `SitePlanLayer`; falls back to the site image). BOTH share the project's one
+  `geo_bounds`, so plot polygons project identically — the map image is just a different
+  asset for the same geo extent.
+- The public map overlay renders at FULL opacity. Overlay opacity is only a TRANSIENT admin
+  alignment aid inside the geo-tag/pinning tool (`SitePlanGeoTagModal` opacity slider) — it
+  fades the image while placing it and is NOT persisted (no opacity column).
+- `map_view_enabled` (default true) gates ONLY the on-map plot overlay ("map view") — the
+  `SitePlanLayer` render in `MaplibreMap.tsx` is conditioned on `selectedProject.map_view_enabled`.
+  The site-plan viewer (`/[project]/plan`) is ALWAYS available. Add `map_view_enabled` to any
+  new `MapProject` query.
 
 MapLibre Usage
 - Use MapLibre only for geographic/public map surfaces.

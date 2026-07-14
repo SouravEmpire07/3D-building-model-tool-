@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { createBrowserClient } from '@/lib/supabase/client'
 import { TENANT_ROOT_DOMAIN, isValidCompanySlug } from '@/lib/tenant'
 
 function slugify(text: string) {
@@ -15,10 +14,14 @@ function slugify(text: string) {
     .replace(/^-|-$/g, '')
 }
 
+const inputClass =
+  'w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent'
+
 /**
- * Platform-owner-only (RLS: companies_admin_insert requires a super admin).
- * Creates the tenant; the company's admin login is provisioned separately
- * (auth user + admins row with this company's id).
+ * Platform-owner-only. Creates the tenant (company + active subscription) and,
+ * if an admin email is given, provisions that company's first admin account via
+ * /api/admin/companies/provision. The new admin sets their password through the
+ * existing /admin/forgot-password flow.
  */
 export default function CompanyCreateForm() {
   const router = useRouter()
@@ -26,8 +29,10 @@ export default function CompanyCreateForm() {
   const [name, setName] = useState('')
   const [slug, setSlug] = useState('')
   const [slugEdited, setSlugEdited] = useState(false)
+  const [adminEmail, setAdminEmail] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [done, setDone] = useState<{ email: string | null } | null>(null)
 
   const effectiveSlug = slugEdited ? slug : slugify(name)
   const slugInvalid = effectiveSlug.length > 0 && !isValidCompanySlug(effectiveSlug)
@@ -37,27 +42,79 @@ export default function CompanyCreateForm() {
       setError('Enter a company name and a valid, non-reserved subdomain.')
       return
     }
-    setSaving(true)
-    setError(null)
-    const supabase = createBrowserClient()
-    const { error: err } = await supabase
-      .from('companies')
-      .insert({ name: name.trim(), slug: effectiveSlug })
-
-    setSaving(false)
-    if (err) {
-      setError(
-        err.message.includes('companies_slug')
-          ? 'That subdomain is already taken or not allowed.'
-          : err.message,
-      )
+    if (adminEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail.trim())) {
+      setError('That admin email doesn’t look right.')
       return
     }
-    setName('')
-    setSlug('')
-    setSlugEdited(false)
-    setOpen(false)
-    router.refresh()
+    setSaving(true)
+    setError(null)
+    try {
+      const res = await fetch('/api/admin/companies/provision', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          name: name.trim(),
+          slug: effectiveSlug,
+          admin_email: adminEmail.trim() || undefined,
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setError(
+          data.error === 'slug_taken'
+            ? 'That subdomain is already taken.'
+            : data.error === 'invalid_company'
+              ? 'Company name or subdomain is invalid.'
+              : data.error === 'invalid_email'
+                ? 'That admin email is invalid.'
+                : 'Could not create the company. Please try again.',
+        )
+        return
+      }
+      const provisionedEmail = data.admin_provisioned ? adminEmail.trim() : null
+      if (adminEmail && !data.admin_provisioned) {
+        // Company created, but the admin account wasn't (e.g. email already in use).
+        setError('Company created, but the admin account could not be set up (email may already be in use). Add the admin manually.')
+      }
+      setDone({ email: provisionedEmail })
+      setName('')
+      setSlug('')
+      setSlugEdited(false)
+      setAdminEmail('')
+      router.refresh()
+    } catch {
+      setError('Network error. Please try again.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (done) {
+    return (
+      <div className="mb-8 max-w-2xl bg-green-50 border border-green-200 rounded-lg p-6 space-y-2">
+        <h2 className="text-sm font-semibold text-green-800">Company created</h2>
+        <p className="text-sm text-green-700">
+          The public site is live at its subdomain now.
+          {done.email ? (
+            <>
+              {' '}The admin <span className="font-medium">{done.email}</span> should set their
+              password at <span className="font-mono">admin.{TENANT_ROOT_DOMAIN}/admin/forgot-password</span> (enter
+              the email → get the code → set a password), then sign in.
+            </>
+          ) : (
+            ' Add an admin account for it whenever you’re ready.'
+          )}
+        </p>
+        <button
+          type="button"
+          onClick={() => { setDone(null); setOpen(false) }}
+          className="mt-2 px-4 py-2 bg-gray-900 text-white text-sm font-medium rounded-md hover:bg-gray-800 transition-colors"
+        >
+          Done
+        </button>
+      </div>
+    )
   }
 
   if (!open) {
@@ -79,8 +136,8 @@ export default function CompanyCreateForm() {
       <div>
         <h2 className="text-sm font-medium text-gray-800">New Company</h2>
         <p className="text-xs text-gray-400">
-          The company site goes live at its subdomain the moment it is created. Link an admin
-          account to it afterwards (admins.company_id).
+          The company site goes live at its subdomain immediately. Give an admin email to also
+          create their login (they set their own password via “Forgot password”).
         </p>
       </div>
 
@@ -92,7 +149,7 @@ export default function CompanyCreateForm() {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. NAVA"
-            className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent"
+            className={inputClass}
           />
         </div>
         <div>
@@ -105,12 +162,26 @@ export default function CompanyCreateForm() {
                 setSlugEdited(true)
                 setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))
               }}
-              className={`w-full px-3 py-2 border rounded-md text-sm font-mono focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent ${slugInvalid ? 'border-red-400' : 'border-gray-300'}`}
+              className={`${inputClass} font-mono ${slugInvalid ? 'border-red-400' : ''}`}
             />
             <span className="text-xs text-gray-500 font-mono whitespace-nowrap">.{TENANT_ROOT_DOMAIN}</span>
           </div>
           {slugInvalid && <p className="mt-1 text-xs text-red-600">Invalid or reserved subdomain.</p>}
         </div>
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">
+          Admin Email{' '}
+          <span className="font-normal text-gray-400">— optional; creates their login</span>
+        </label>
+        <input
+          type="email"
+          value={adminEmail}
+          onChange={(e) => setAdminEmail(e.target.value)}
+          placeholder="owner@company.com"
+          className={inputClass}
+        />
       </div>
 
       {error && <p className="text-sm text-red-600">{error}</p>}

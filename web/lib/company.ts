@@ -38,6 +38,22 @@ export const getCompanyBySlug = cache(async (slug: string): Promise<Company | nu
   }
 })
 
+/**
+ * Whether a company's public site is live (subscription not suspended/canceled).
+ * Reads through the SECURITY DEFINER `company_is_active` fn so anon can check
+ * without the billing table being readable. FAIL-OPEN: a transient error must
+ * never take a paying tenant's live site down — only an explicit suspension does.
+ */
+export const isCompanyActive = cache(async (companyId: string): Promise<boolean> => {
+  try {
+    const supabase = createStaticClient()
+    const { data } = await supabase.rpc('company_is_active', { target: companyId })
+    return data ?? true
+  } catch {
+    return true
+  }
+})
+
 /** Branding marks for a company, with the bundled fallbacks where unset. */
 export function companyLogos(company: Company | null): CompanyLogos {
   return {

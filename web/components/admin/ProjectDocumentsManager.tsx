@@ -32,10 +32,12 @@ const ACCEPT: Record<string, string> = {
 
 interface Props {
   projectId: string
+  /** Owning company — namespaces uploads for tenant isolation. */
+  companyId: string
   initialDocuments: ProjectDocument[]
 }
 
-export default function ProjectDocumentsManager({ projectId, initialDocuments }: Props) {
+export default function ProjectDocumentsManager({ projectId, companyId, initialDocuments }: Props) {
   const [docs, setDocs] = useState<ProjectDocument[]>(initialDocuments)
   const [category, setCategory] = useState<string>('legal')
   const [kind, setKind] = useState<string>('pdf')
@@ -192,6 +194,7 @@ export default function ProjectDocumentsManager({ projectId, initialDocuments }:
           </div>
         ) : (
           <FileUpload
+        companyId={companyId}
             key={uploadKey}
             label="File"
             bucket="project-media"

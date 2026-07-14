@@ -28,8 +28,6 @@ type TouchGesture =
   | { mode: 'pinch'; startDist: number; startAngle: number; startMid: Point; origin: { scale: number; x: number; y: number; bearing: number } }
 
 const SOFT_BG = '#F0ECE3'
-const VIEW_PADDING = 42
-const VIEW_PADDING_MOBILE = 20
 const MIN_IMAGE_SIZE = 1
 const MAX_ZOOM_MULTIPLIER = 6
 // CSS perspective distance for the tilt. MUST match the viewport's `perspective`
@@ -81,18 +79,17 @@ export default function SitePlanViewer({
     return m
   })
 
-  const padding = isMobile ? VIEW_PADDING_MOBILE : VIEW_PADDING
-
-  const fitScale = useMemo(() => {
+  // FILL (cover): scale so the image covers the whole viewport with no
+  // background (SOFT_BG) showing. The larger of the two ratios guarantees full
+  // coverage; overflow on the other axis is croppable by panning. minScale is
+  // pinned to the fill scale so the user can never zoom out to reveal the edges.
+  const coverScale = useMemo(() => {
     if (!viewport.w || !viewport.h) return 1
-    return Math.min(
-      (viewport.w - padding * 2) / imageW,
-      (viewport.h - padding * 2) / imageH
-    )
-  }, [imageH, imageW, viewport.h, viewport.w, padding])
+    return Math.max(viewport.w / imageW, viewport.h / imageH)
+  }, [imageH, imageW, viewport.h, viewport.w])
 
-  const minScale = Math.max(fitScale * 0.85, 0.05)
-  const defaultScale = fitScale
+  const minScale = coverScale
+  const defaultScale = coverScale
   const maxScale = Math.max(defaultScale * MAX_ZOOM_MULTIPLIER, defaultScale + 0.01)
 
   const clampTransform = useCallback((next: Transform): Transform => {
@@ -121,7 +118,9 @@ export default function SitePlanViewer({
   }, [imageH, imageW, maxScale, minScale, viewport.h, viewport.w])
 
   const resetView = useCallback(() => {
-    setTransform(clampTransform({ scale: defaultScale, x: 0, y: 0, pitch: 30, bearing: 0 }))
+    // Open flat (pitch 0) so the fill is a clean, edge-to-edge render. The user
+    // can still tilt afterwards by dragging.
+    setTransform(clampTransform({ scale: defaultScale, x: 0, y: 0, pitch: 0, bearing: 0 }))
   }, [clampTransform, defaultScale])
 
   useEffect(() => {
@@ -141,7 +140,7 @@ export default function SitePlanViewer({
 
   useEffect(() => {
     if (!viewport.w || !viewport.h) return
-    setTransform(clampTransform({ scale: defaultScale, x: 0, y: 0, pitch: 30, bearing: 0 }))
+    setTransform(clampTransform({ scale: defaultScale, x: 0, y: 0, pitch: 0, bearing: 0 }))
     setReady(true)
   }, [clampTransform, defaultScale, viewport.h, viewport.w])
 
@@ -618,6 +617,7 @@ export default function SitePlanViewer({
         ref={viewportRef}
         className="flex-1 relative overflow-hidden"
         data-lenis-prevent
+        draggable={false}
         onWheel={handleWheel}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -626,9 +626,16 @@ export default function SitePlanViewer({
         onPointerLeave={hideTooltip}
         onDoubleClick={resetView}
         onContextMenu={(e) => e.preventDefault()}
+        // Kill the browser's native drag-and-drop (the "ghost image" that appears
+        // when a drag — especially a diagonal one — trips the native drag threshold
+        // instead of panning). draggable=false on the <img> alone doesn't stop a
+        // drag that originates on the viewport, so cancel it here for the subtree.
+        onDragStart={(e) => e.preventDefault()}
         style={{
           background: SOFT_BG,
           touchAction: 'none',
+          userSelect: 'none',
+          WebkitUserSelect: 'none',
           cursor: dragRef.current?.mode === 'angle' ? 'grabbing' : dragRef.current ? 'grabbing' : 'grab',
           perspective: PERSPECTIVE,
         }}

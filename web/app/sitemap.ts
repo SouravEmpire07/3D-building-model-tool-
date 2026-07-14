@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { createStaticClient } from '@/lib/supabase/server'
+import { isCompanyActive } from '@/lib/company'
 import { SITE_URL } from '@/lib/seo/site'
 import { companyOrigin } from '@/lib/tenant'
 
@@ -22,6 +23,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const { data: companies } = await supabase.from('companies').select('id, slug')
 
     for (const company of companies ?? []) {
+      // Suspended/canceled tenants: keep their URLs out of every sitemap.
+      if (!(await isCompanyActive(company.id))) continue
       const origin = companyOrigin(company.slug, SITE_URL)
       const abs = (path: string) => `${origin}${path}`
 

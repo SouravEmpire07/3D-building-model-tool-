@@ -51,6 +51,8 @@ export default function ProjectForm({ project, companies }: ProjectFormProps) {
   const [sitePlanUrl, setSitePlanUrl] = useState<string | null>((project as unknown as { site_plan_image_url?: string | null })?.site_plan_image_url ?? null)
   const [sitePlanWidth, setSitePlanWidth] = useState<number | null>((project as unknown as { site_plan_width?: number | null })?.site_plan_width ?? null)
   const [sitePlanHeight, setSitePlanHeight] = useState<number | null>((project as unknown as { site_plan_height?: number | null })?.site_plan_height ?? null)
+  const [mapViewEnabled, setMapViewEnabled] = useState(project?.map_view_enabled ?? true)
+  const [mapOverlayUrl, setMapOverlayUrl] = useState<string | null>(project?.map_overlay_image_url ?? null)
   const [heroImageUrl, setHeroImageUrl] = useState<string | null>(project?.hero_image_url ?? null)
   const [floatingPlaneUrl, setFloatingPlaneUrl] = useState<string | null>((project as unknown as { floating_plane_image_url?: string | null })?.floating_plane_image_url ?? null)
   const [tileImages, setTileImages] = useState<(string | null)[]>(() => {
@@ -98,6 +100,8 @@ export default function ProjectForm({ project, companies }: ProjectFormProps) {
       site_plan_image_url: sitePlanUrl,
       site_plan_width: sitePlanWidth,
       site_plan_height: sitePlanHeight,
+      map_view_enabled: mapViewEnabled,
+      map_overlay_image_url: mapOverlayUrl,
       hero_image_url: heroImageUrl,
       floating_plane_image_url: floatingPlaneUrl,
       tile_images: tileImages.filter((u): u is string => !!u),
@@ -278,6 +282,7 @@ export default function ProjectForm({ project, companies }: ProjectFormProps) {
 
       <div>
         <FileUpload
+        companyId={companyId}
           label="Site Plan Image"
           bucket="site-plans"
           storagePath={`${formId}/site-plan.jpg`}
@@ -313,9 +318,60 @@ export default function ProjectForm({ project, companies }: ProjectFormProps) {
         {isEdit && (
           <MapDecoratorManager
             projectId={formId}
+            companyId={companyId}
             projectLat={latitude ? parseFloat(latitude) : null}
             projectLng={longitude ? parseFloat(longitude) : null}
           />
+        )}
+      </div>
+
+      {/* ── Map view ─────────────────────────────────────────────────────── */}
+      <div className="rounded-lg border border-gray-200 p-4 space-y-4">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h3 className="text-sm font-medium text-gray-800">Map View</h3>
+            <p className="text-xs text-gray-400 mt-0.5">
+              Show this project&apos;s plots on the geographic map. When off, users only get the
+              site-plan viewer. The site-plan viewer is always available.
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={mapViewEnabled}
+            onClick={() => setMapViewEnabled((v) => !v)}
+            className="flex items-center gap-3 group shrink-0"
+          >
+            <span className={`relative inline-flex h-6 w-10 rounded-full transition-colors ${mapViewEnabled ? 'bg-gray-900' : 'bg-gray-300'}`}>
+              <span className={`absolute top-1 left-1 h-4 w-4 rounded-full bg-white shadow transition-transform ${mapViewEnabled ? 'translate-x-4' : 'translate-x-0'}`} />
+            </span>
+            <span className="text-sm font-medium text-gray-700">{mapViewEnabled ? 'On' : 'Off'}</span>
+          </button>
+        </div>
+
+        {mapViewEnabled && (
+          <>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Map Overlay Image{' '}
+                <span className="font-normal text-gray-400">— shown on the map. Leave empty to reuse the site-plan image.</span>
+              </label>
+              {mapOverlayUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={mapOverlayUrl} alt="Map overlay preview" className="mb-2 w-full h-40 object-contain bg-gray-50 rounded-md border border-gray-200" />
+              )}
+              <FileUpload
+                companyId={companyId}
+                label=""
+                bucket="site-plans"
+                storagePath={`${formId}/map-overlay.jpg`}
+                accept="image/*"
+                currentUrl={mapOverlayUrl}
+                hint="Aligned to the same geo-tag as the site plan. Shown on the map at full opacity, under the colored plots. Use the Pin to Map tool's opacity slider to align it."
+                onUpload={setMapOverlayUrl}
+              />
+            </div>
+          </>
         )}
       </div>
 
@@ -333,6 +389,7 @@ export default function ProjectForm({ project, companies }: ProjectFormProps) {
           />
         )}
         <FileUpload
+        companyId={companyId}
           label=""
           bucket="project-media"
           storagePath={`${formId}/hero.jpg`}
@@ -357,6 +414,7 @@ export default function ProjectForm({ project, companies }: ProjectFormProps) {
           />
         )}
         <FileUpload
+        companyId={companyId}
           label=""
           bucket="project-media"
           storagePath={`${formId}/floating-plane.jpg`}
@@ -385,6 +443,7 @@ export default function ProjectForm({ project, companies }: ProjectFormProps) {
                 />
               )}
               <FileUpload
+        companyId={companyId}
                 label=""
                 bucket="project-media"
                 storagePath={`${formId}/tile-${i + 1}.jpg`}
@@ -404,6 +463,7 @@ export default function ProjectForm({ project, companies }: ProjectFormProps) {
       </div>
 
       <FileUpload
+        companyId={companyId}
         label="Thumbnail"
         bucket="thumbnails"
         storagePath={`${formId}/thumbnail.jpg`}
@@ -414,6 +474,7 @@ export default function ProjectForm({ project, companies }: ProjectFormProps) {
       />
 
       <FileUpload
+        companyId={companyId}
         label="Brochure (PDF)"
         bucket="brochures"
         storagePath={`${formId}/${slug || 'brochure'}.pdf`}

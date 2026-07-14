@@ -40,6 +40,8 @@ function calculateTotalPrice(costPerSqft: string, areaSqft: string, charges: Cha
 interface Props {
   plotIds: string[]
   projectId: string
+  /** Owning company — namespaces uploads for tenant isolation. */
+  companyId: string
   onClose: () => void
   onSuccess: (message: string) => void
 }
@@ -53,7 +55,7 @@ const FACING_OPTIONS: PlotFacing[] = [
 const fieldCls =
   'w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent disabled:bg-gray-50 disabled:text-gray-400'
 
-export default function BulkEditModal({ plotIds, projectId, onClose, onSuccess }: Props) {
+export default function BulkEditModal({ plotIds, projectId, companyId, onClose, onSuccess }: Props) {
   const count = plotIds.length
 
   // Each section is opt-in via its own checkbox — only enabled ones are written.
@@ -233,7 +235,7 @@ export default function BulkEditModal({ plotIds, projectId, onClose, onSuccess }
       if (applyDoc && docFile) {
         setProgress('Uploading document…')
         const ext = docFile.name.split('.').pop() ?? 'pdf'
-        const storagePath = `${projectId}/shared-docs/${Date.now()}.${ext}`
+        const storagePath = `${companyId}/${projectId}/shared-docs/${Date.now()}.${ext}`
         const res = await fetch('/api/storage/upload-url', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

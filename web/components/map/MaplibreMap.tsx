@@ -25,6 +25,8 @@ export type MapProject = {
   brochure_url: string | null
   available_count: number
   starting_price: number | null
+  /** When false, the on-map plot overlay ("map view") is not shown for this project. */
+  map_view_enabled: boolean
 }
 
 export type Landmark = {
@@ -455,8 +457,9 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
           })}
         </div>
 
-        {/* Site plan layer — mounts when zoom ≥ 16 and a project is selected */}
-        {highZoom && selectedProject && mapInstance && (
+        {/* Site plan layer ("map view") — mounts when zoom ≥ 16 and a project is
+            selected, and only when the project has map view enabled. */}
+        {highZoom && selectedProject && selectedProject.map_view_enabled && mapInstance && (
           <SitePlanLayer
             key={selectedProject.id}
             map={mapInstance}

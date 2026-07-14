@@ -130,7 +130,7 @@ export default async function ProjectDetailPage({ params, searchParams }: PagePr
           <p className="text-sm text-gray-500 mb-6">
             Project-level documents and media shown on the public Documents &amp; Media page (linked from the site plan). Grouped into Legal &amp; Approvals, Plot &amp; Layout, Brochures &amp; Pricing, and Walkthroughs &amp; Media.
           </p>
-          <ProjectDocumentsManager projectId={id} initialDocuments={documents ?? []} />
+          <ProjectDocumentsManager projectId={id} companyId={project.company_id} initialDocuments={documents ?? []} />
         </div>
       )}
     </div>

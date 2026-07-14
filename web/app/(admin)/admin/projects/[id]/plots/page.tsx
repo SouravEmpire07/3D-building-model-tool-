@@ -12,7 +12,7 @@ export default async function PlotsPage({ params }: PageProps) {
   const supabase = await createServerClient()
 
   const [{ data: project }, { data: plots }] = await Promise.all([
-    supabase.from('projects').select('id, name').eq('id', id).single(),
+    supabase.from('projects').select('id, name, company_id').eq('id', id).single(),
     supabase.from('plots').select('*').eq('project_id', id).order('plot_identifier'),
   ])
 
@@ -50,7 +50,7 @@ export default async function PlotsPage({ params }: PageProps) {
         </div>
       </div>
 
-      <PlotList plots={plots ?? []} projectId={id} />
+      <PlotList plots={plots ?? []} projectId={id} companyId={project.company_id} />
     </div>
   )
 }

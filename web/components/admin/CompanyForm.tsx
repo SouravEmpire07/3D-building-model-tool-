@@ -196,9 +196,10 @@ export default function CompanyForm({ company, showHeader = false }: Props) {
           <img src={logoDark} alt="Company logo" className="h-12 w-auto object-contain bg-gray-50 border border-gray-200 rounded px-3 py-2" />
         )}
         <FileUpload
+        companyId={company.id}
           label=""
           bucket="project-media"
-          storagePath={`branding/${company.id}/company-logo.png`}
+          storagePath={`branding/company-logo.png`}
           accept="image/*"
           onUpload={(url) => setLogoDark(bust(url))}
         />
@@ -214,9 +215,10 @@ export default function CompanyForm({ company, showHeader = false }: Props) {
           <img src={logoWhite} alt="Company logo (white)" className="h-12 w-auto object-contain bg-gray-800 border border-gray-700 rounded px-3 py-2" />
         )}
         <FileUpload
+        companyId={company.id}
           label=""
           bucket="project-media"
-          storagePath={`branding/${company.id}/company-logo-white.png`}
+          storagePath={`branding/company-logo-white.png`}
           accept="image/*"
           onUpload={(url) => setLogoWhite(bust(url))}
         />
@@ -232,9 +234,10 @@ export default function CompanyForm({ company, showHeader = false }: Props) {
           <img src={sublogo} alt="Sublogo" className="h-10 w-auto object-contain bg-gray-50 border border-gray-200 rounded px-3 py-2" />
         )}
         <FileUpload
+        companyId={company.id}
           label=""
           bucket="project-media"
-          storagePath={`branding/${company.id}/sublogo.png`}
+          storagePath={`branding/sublogo.png`}
           accept="image/*"
           onUpload={(url) => setSublogo(bust(url))}
         />

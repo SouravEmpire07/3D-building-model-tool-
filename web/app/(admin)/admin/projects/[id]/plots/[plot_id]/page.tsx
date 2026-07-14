@@ -13,7 +13,7 @@ export default async function EditPlotPage({ params }: PageProps) {
 
   const [{ data: project }, { data: plot }, { data: images }, { data: documents }, { data: charges }] =
     await Promise.all([
-      supabase.from('projects').select('id, name').eq('id', id).single(),
+      supabase.from('projects').select('id, name, company_id').eq('id', id).single(),
       supabase.from('plots').select('*').eq('id', plot_id).eq('project_id', id).single(),
       supabase.from('plot_images').select('*').eq('plot_id', plot_id).order('display_order'),
       supabase.from('plot_documents').select('*').eq('plot_id', plot_id),
@@ -56,6 +56,7 @@ export default async function EditPlotPage({ params }: PageProps) {
         documents={documents ?? []}
         charges={charges ?? []}
         projectId={id}
+        companyId={project.company_id}
       />
     </div>
   )

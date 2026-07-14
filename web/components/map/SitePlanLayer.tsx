@@ -62,7 +62,7 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
       const [{ data: project }, { data: plots }, { data: decorators }] = await Promise.all([
         supabase
           .from('projects')
-          .select('site_plan_image_url, geo_bounds, site_plan_width, site_plan_height')
+          .select('site_plan_image_url, map_overlay_image_url, geo_bounds, site_plan_width, site_plan_height')
           .eq('id', projectId)
           .single(),
         supabase
@@ -80,7 +80,12 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
       if (cancelled) return
 
       const geoBounds = Array.isArray(project?.geo_bounds) ? (project.geo_bounds as number[][]) : null
-      const imageUrl  = project?.site_plan_image_url ?? null
+      // Prefer the dedicated map-overlay image; fall back to the site-plan image.
+      // Both cover the same geo extent (geo_bounds), so plot polygons project the same way.
+      const imageUrl  = project?.map_overlay_image_url ?? project?.site_plan_image_url ?? null
+      // Public map shows the overlay at full opacity. (Opacity is only an admin
+      // alignment aid inside the geo-tag/pinning tool, not a saved public value.)
+      const overlayOpacity = 1
       const imgW      = project?.site_plan_width  ?? 1
       const imgH      = project?.site_plan_height ?? 1
 
@@ -138,7 +143,7 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
           id: 'site-plan-raster',
           type: 'raster',
           source: 'site-plan-image',
-          paint: { 'raster-opacity': 0.82 },
+          paint: { 'raster-opacity': overlayOpacity, 'raster-fade-duration': 0 },
         })
       }
 
