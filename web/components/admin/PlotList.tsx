@@ -207,6 +207,7 @@ export default function PlotList({ plots: initialPlots, projectId, companyId }: 
             <option value="all">All statuses</option>
             <option value="available">Available</option>
             <option value="booked">Booked</option>
+            <option value="sold">Sold</option>
             <option value="blocked">Blocked</option>
           </select>
           <select value={phaseFilter} onChange={(e) => setPhaseFilter(e.target.value)} className={selectCls}>
@@ -341,7 +342,7 @@ export default function PlotList({ plots: initialPlots, projectId, companyId }: 
                             onClick={() => setOpenDropdown(null)}
                           />
                           <div className="absolute left-0 top-full mt-1 z-20 bg-white rounded-lg border border-gray-200 shadow-lg overflow-hidden min-w-[130px]">
-                            {(['available', 'booked', 'blocked'] as PlotStatus[]).map((s) => (
+                            {(['available', 'booked', 'sold', 'blocked'] as PlotStatus[]).map((s) => (
                               <button
                                 key={s}
                                 onClick={() => handleStatusChange(plot.id, s)}

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 const STATUS = [
   { key: 'available', label: 'Available', color: '#22c55e' },
   { key: 'booked', label: 'Booked', color: '#ef4444' },
+  { key: 'sold', label: 'Sold', color: '#7f1d1d' },
   { key: 'blocked', label: 'Blocked', color: '#9ca3af' },
 ] as const
 
@@ -15,7 +16,7 @@ export type ProjectRow = {
   slug: string
   is_published: boolean
   created_at: string | null
-  counts: { total: number; available: number; booked: number; blocked: number }
+  counts: { total: number; available: number; booked: number; sold: number; blocked: number }
 }
 
 export default function ProjectsTable({ projects }: { projects: ProjectRow[] }) {
