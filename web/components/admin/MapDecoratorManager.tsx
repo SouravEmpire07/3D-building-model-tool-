@@ -9,7 +9,10 @@ const GeoTagModal = dynamic(() => import('./SitePlanGeoTagModal'), { ssr: false 
 interface Decorator {
   id: string
   name: string | null
+  /** Untouched original — the cutout editor always re-edits from this. */
   image_url: string
+  /** Transparent-PNG cutout shown on maps when present. */
+  cutout_image_url: string | null
   geo_bounds: number[][] | null
   display_order: number
 }
@@ -51,7 +54,7 @@ export default function MapDecoratorManager({ projectId, companyId, projectLat, 
       const supabase = createBrowserClient()
       const { data } = await supabase
         .from('map_decorators')
-        .select('id, name, image_url, geo_bounds, display_order')
+        .select('id, name, image_url, cutout_image_url, geo_bounds, display_order')
         .eq('project_id', projectId)
         .order('display_order', { ascending: true })
       if (cancelled) return
@@ -110,7 +113,7 @@ export default function MapDecoratorManager({ projectId, companyId, projectLat, 
           image_url: public_url,
           display_order: decorators.length,
         })
-        .select('id, name, image_url, geo_bounds, display_order')
+        .select('id, name, image_url, cutout_image_url, geo_bounds, display_order')
         .single()
       if (err || !data) throw new Error(err?.message || 'Could not save decorator')
 
@@ -238,11 +241,29 @@ export default function MapDecoratorManager({ projectId, companyId, projectLat, 
           projectId={projectId}
           companyId={companyId}
           sitePlanImageUrl={editing.image_url}
+          mapOverlayImageUrl={editing.cutout_image_url}
           projectLat={projectLat}
           projectLng={projectLng}
           initialGeoBounds={editing.geo_bounds}
           referenceOverlay={sitePlanRef}
-          showCutoutTool={false}
+          cutoutOptions={{
+            title: 'Cut Out Decorator',
+            uploadPath: `${companyId}/${projectId}/decorators/${editing.id}-cutout.png`,
+            bucket: 'project-media',
+            onPersist: async (url) => {
+              const supabase = createBrowserClient()
+              const { error: err } = await supabase
+                .from('map_decorators')
+                .update({ cutout_image_url: url })
+                .eq('id', editing.id)
+              if (err) return err.message
+              setDecorators((prev) =>
+                prev.map((d) => (d.id === editing.id ? { ...d, cutout_image_url: url } : d))
+              )
+              setEditing((prev) => (prev ? { ...prev, cutout_image_url: url } : prev))
+              return null
+            },
+          }}
           title="Place Map Decorator"
           onPersist={async (bounds) => {
             const supabase = createBrowserClient()

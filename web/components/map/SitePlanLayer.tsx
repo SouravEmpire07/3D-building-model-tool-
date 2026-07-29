@@ -72,7 +72,7 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
           .not('polygon_coordinates', 'is', null),
         supabase
           .from('map_decorators')
-          .select('id, image_url, geo_bounds, opacity, display_order')
+          .select('id, image_url, cutout_image_url, geo_bounds, opacity, display_order')
           .eq('project_id', projectId)
           .order('display_order', { ascending: true }),
       ])
@@ -139,7 +139,7 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
         const [dnw, dne, dse, dsw] = db
         map.addSource(srcId, {
           type: 'image',
-          url: deco.image_url,
+          url: deco.cutout_image_url || deco.image_url,
           coordinates: [
             [dnw[0], dnw[1]],
             [dne[0], dne[1]],

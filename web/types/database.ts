@@ -265,6 +265,7 @@ export type Database = {
       map_decorators: {
         Row: {
           created_at: string
+          cutout_image_url: string | null
           display_order: number
           geo_bounds: Json | null
           id: string
@@ -275,6 +276,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          cutout_image_url?: string | null
           display_order?: number
           geo_bounds?: Json | null
           id?: string
@@ -285,6 +287,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          cutout_image_url?: string | null
           display_order?: number
           geo_bounds?: Json | null
           id?: string

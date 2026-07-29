@@ -17,12 +17,31 @@ interface Props {
   projectId: string
   onClose: () => void
   onSaved: (url: string | null) => void
+  /** Toolbar heading. Defaults to the site-plan wording. */
+  title?: string
+  /** Storage destination override. Defaults to the project map-overlay path in
+   *  the site-plans bucket. Fixed paths get cache-busted by uploadBlob. */
+  uploadPath?: string
+  bucket?: string
+  /** When provided, called to persist the cutout URL (null = remove) instead of
+   *  writing projects.map_overlay_image_url. Return an error string or null. */
+  onPersist?: (url: string | null) => Promise<string | null>
 }
 
 const REMOVE_RGBA = 'rgba(220,38,38,1)' // solid; the canvas is shown at reduced opacity
 const UNDO_LIMIT = 25
 
-export default function ImageCutoutEditor({ imageUrl, companyId, projectId, onClose, onSaved }: Props) {
+export default function ImageCutoutEditor({
+  imageUrl,
+  companyId,
+  projectId,
+  onClose,
+  onSaved,
+  title = 'Cut Out Map Overlay',
+  uploadPath,
+  bucket = 'site-plans',
+  onPersist,
+}: Props) {
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null)
   const [fit, setFit] = useState<{ w: number; h: number } | null>(null)
   const [mode, setMode] = useState<Mode>('remove')
@@ -195,12 +214,12 @@ export default function ImageCutoutEditor({ imageUrl, companyId, projectId, onCl
   }
 
   async function uploadBlob(blob: Blob): Promise<string> {
-    const path = `${companyId}/${projectId}/map-overlay.png`
+    const path = uploadPath ?? `${companyId}/${projectId}/map-overlay.png`
     const res = await fetch('/api/storage/upload-url', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
-      body: JSON.stringify({ bucket: 'site-plans', path, content_type: 'image/png' }),
+      body: JSON.stringify({ bucket, path, content_type: 'image/png' }),
     })
     if (!res.ok) {
       const d = await res.json().catch(() => ({}))
@@ -234,9 +253,14 @@ export default function ImageCutoutEditor({ imageUrl, companyId, projectId, onCl
       const blob = await new Promise<Blob | null>((r) => out.toBlob(r, 'image/png'))
       if (!blob) throw new Error('Could not export (the image may block cross-origin canvas export).')
       const url = await uploadBlob(blob)
-      const supabase = createBrowserClient()
-      const { error: err } = await supabase.from('projects').update({ map_overlay_image_url: url }).eq('id', projectId)
-      if (err) throw new Error(err.message)
+      if (onPersist) {
+        const errMsg = await onPersist(url)
+        if (errMsg) throw new Error(errMsg)
+      } else {
+        const supabase = createBrowserClient()
+        const { error: err } = await supabase.from('projects').update({ map_overlay_image_url: url }).eq('id', projectId)
+        if (err) throw new Error(err.message)
+      }
       onSaved(url)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Save failed.')
@@ -249,9 +273,14 @@ export default function ImageCutoutEditor({ imageUrl, companyId, projectId, onCl
     setSaving(true)
     setError(null)
     try {
-      const supabase = createBrowserClient()
-      const { error: err } = await supabase.from('projects').update({ map_overlay_image_url: null }).eq('id', projectId)
-      if (err) throw new Error(err.message)
+      if (onPersist) {
+        const errMsg = await onPersist(null)
+        if (errMsg) throw new Error(errMsg)
+      } else {
+        const supabase = createBrowserClient()
+        const { error: err } = await supabase.from('projects').update({ map_overlay_image_url: null }).eq('id', projectId)
+        if (err) throw new Error(err.message)
+      }
       onSaved(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not remove the overlay.')
@@ -282,7 +311,7 @@ export default function ImageCutoutEditor({ imageUrl, companyId, projectId, onCl
         padding: '12px 20px', background: '#111827', color: '#fff', flexShrink: 0,
       }}>
         <div style={{ flexShrink: 0 }}>
-          <p style={{ fontSize: 14, fontWeight: 600, margin: 0 }}>Cut Out Map Overlay</p>
+          <p style={{ fontSize: 14, fontWeight: 600, margin: 0 }}>{title}</p>
           <p style={{ fontSize: 12, color: '#9ca3af', margin: '3px 0 0' }}>
             Paint over what to REMOVE (shows red). Switch to Keep to paint it back. Removed areas become transparent on the map.
           </p>

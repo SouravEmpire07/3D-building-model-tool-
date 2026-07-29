@@ -36,9 +36,15 @@ interface Props {
    *  the map for reference while placing something else, exactly at its saved
    *  bounds. Moves with the map, not draggable. */
   referenceOverlay?: { imageUrl: string; geoBounds: number[][] } | null
-  /** The cutout editor writes projects.map_overlay_image_url, so it only makes
-   *  sense when pinning the project site plan itself. Pass false for decorators. */
-  showCutoutTool?: boolean
+  /** Where "Edit Image" uploads and persists its cutout. Omit for the default:
+   *  the project map-overlay path + projects.map_overlay_image_url. Decorators
+   *  MUST pass this or the cutout would clobber the project's overlay. */
+  cutoutOptions?: {
+    title?: string
+    uploadPath: string
+    bucket: string
+    onPersist: (url: string | null) => Promise<string | null>
+  }
 }
 
 export default function SitePlanGeoTagModal({
@@ -54,7 +60,7 @@ export default function SitePlanGeoTagModal({
   title = 'Georeference Site Plan',
   onPersist,
   referenceOverlay = null,
-  showCutoutTool = true,
+  cutoutOptions,
 }: Props) {
   // The image shown while pinning: the cutout overlay if one exists, else the
   // full site plan. "Edit Image" opens the cutout editor (which edits from the
@@ -434,21 +440,19 @@ export default function SitePlanGeoTagModal({
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
           {error && <span style={{ fontSize: 12, color: '#f87171' }}>{error}</span>}
-          {showCutoutTool && (
-            <button
-              type="button"
-              onClick={() => sitePlanImageUrl && setEditorOpen(true)}
-              disabled={saving || !sitePlanImageUrl}
-              title="Crop or cut out the plan so only it shows on the map"
-              style={{
-                padding: '7px 14px', border: '1px solid #f59e0b', borderRadius: 4,
-                background: 'none', color: '#fbbf24', fontSize: 13, fontWeight: 500,
-                cursor: sitePlanImageUrl ? 'pointer' : 'not-allowed',
-              }}
-            >
-              ✂️ Edit Image
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => sitePlanImageUrl && setEditorOpen(true)}
+            disabled={saving || !sitePlanImageUrl}
+            title="Crop or cut out the image so only it shows on the map"
+            style={{
+              padding: '7px 14px', border: '1px solid #f59e0b', borderRadius: 4,
+              background: 'none', color: '#fbbf24', fontSize: 13, fontWeight: 500,
+              cursor: sitePlanImageUrl ? 'pointer' : 'not-allowed',
+            }}
+          >
+            ✂️ Edit Image
+          </button>
           <button
             onClick={onClose}
             disabled={saving}
@@ -567,6 +571,10 @@ export default function SitePlanGeoTagModal({
           imageUrl={sitePlanImageUrl}
           companyId={companyId}
           projectId={projectId}
+          title={cutoutOptions?.title}
+          uploadPath={cutoutOptions?.uploadPath}
+          bucket={cutoutOptions?.bucket}
+          onPersist={cutoutOptions?.onPersist}
           onClose={() => setEditorOpen(false)}
           onSaved={(url) => {
             setOverlayUrl(url || sitePlanImageUrl)
