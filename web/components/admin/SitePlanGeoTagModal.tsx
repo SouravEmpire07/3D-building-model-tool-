@@ -32,6 +32,13 @@ interface Props {
   /** When provided, the modal calls this to persist the bounds instead of
    *  updating projects.geo_bounds. Return an error string, or null on success. */
   onPersist?: (bounds: number[][]) => Promise<string | null>
+  /** Read-only geo-anchored raster (e.g. the already-pinned site plan) drawn on
+   *  the map for reference while placing something else, exactly at its saved
+   *  bounds. Moves with the map, not draggable. */
+  referenceOverlay?: { imageUrl: string; geoBounds: number[][] } | null
+  /** The cutout editor writes projects.map_overlay_image_url, so it only makes
+   *  sense when pinning the project site plan itself. Pass false for decorators. */
+  showCutoutTool?: boolean
 }
 
 export default function SitePlanGeoTagModal({
@@ -46,6 +53,8 @@ export default function SitePlanGeoTagModal({
   onSaved,
   title = 'Georeference Site Plan',
   onPersist,
+  referenceOverlay = null,
+  showCutoutTool = true,
 }: Props) {
   // The image shown while pinning: the cutout overlay if one exists, else the
   // full site plan. "Edit Image" opens the cutout editor (which edits from the
@@ -101,6 +110,46 @@ export default function SitePlanGeoTagModal({
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Reference raster (the pinned site plan) — geo-anchored so it pans/zooms with
+  // the map. May arrive after map load (it's fetched fresh), hence its own effect.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!mapReady || !map || !referenceOverlay) return
+    const gb = referenceOverlay.geoBounds
+    if (!Array.isArray(gb) || gb.length < 4) return
+    const coords = [
+      [gb[0][0], gb[0][1]],
+      [gb[1][0], gb[1][1]],
+      [gb[2][0], gb[2][1]],
+      [gb[3][0], gb[3][1]],
+    ] as [[number, number], [number, number], [number, number], [number, number]]
+
+    const existing = map.getSource('reference-overlay') as maplibregl.ImageSource | undefined
+    if (existing) {
+      existing.updateImage({ url: referenceOverlay.imageUrl, coordinates: coords })
+      return
+    }
+    map.addSource('reference-overlay', {
+      type: 'image',
+      url: referenceOverlay.imageUrl,
+      coordinates: coords,
+    })
+    map.addLayer({
+      id: 'reference-overlay',
+      type: 'raster',
+      source: 'reference-overlay',
+      paint: { 'raster-opacity': 0.85, 'raster-fade-duration': 0 },
+    })
+    // Nothing being re-positioned yet: land the camera on the pinned site plan
+    // instead of the bare project coordinates.
+    if (!initialGeoBounds || initialGeoBounds.length < 4) {
+      const b = new maplibregl.LngLatBounds()
+      coords.forEach((c) => b.extend(c))
+      map.fitBounds(b, { padding: 140, duration: 0 })
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapReady, referenceOverlay])
 
   useEffect(() => {
     if (!mapReady || !mapContainerRef.current) return
@@ -385,19 +434,21 @@ export default function SitePlanGeoTagModal({
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
           {error && <span style={{ fontSize: 12, color: '#f87171' }}>{error}</span>}
-          <button
-            type="button"
-            onClick={() => sitePlanImageUrl && setEditorOpen(true)}
-            disabled={saving || !sitePlanImageUrl}
-            title="Crop or cut out the plan so only it shows on the map"
-            style={{
-              padding: '7px 14px', border: '1px solid #f59e0b', borderRadius: 4,
-              background: 'none', color: '#fbbf24', fontSize: 13, fontWeight: 500,
-              cursor: sitePlanImageUrl ? 'pointer' : 'not-allowed',
-            }}
-          >
-            ✂️ Edit Image
-          </button>
+          {showCutoutTool && (
+            <button
+              type="button"
+              onClick={() => sitePlanImageUrl && setEditorOpen(true)}
+              disabled={saving || !sitePlanImageUrl}
+              title="Crop or cut out the plan so only it shows on the map"
+              style={{
+                padding: '7px 14px', border: '1px solid #f59e0b', borderRadius: 4,
+                background: 'none', color: '#fbbf24', fontSize: 13, fontWeight: 500,
+                cursor: sitePlanImageUrl ? 'pointer' : 'not-allowed',
+              }}
+            >
+              ✂️ Edit Image
+            </button>
+          )}
           <button
             onClick={onClose}
             disabled={saving}

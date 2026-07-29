@@ -1,7 +1,7 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createBrowserClient } from '@/lib/supabase/client'
 
 const GeoTagModal = dynamic(() => import('./SitePlanGeoTagModal'), { ssr: false })
@@ -28,7 +28,22 @@ export default function MapDecoratorManager({ projectId, companyId, projectLat, 
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState<Decorator | null>(null)
+  // The pinned site plan, shown as a read-only reference while placing decorators.
+  const [sitePlanRef, setSitePlanRef] = useState<{ imageUrl: string; geoBounds: number[][] } | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+
+  const refreshSitePlanRef = useCallback(async () => {
+    const supabase = createBrowserClient()
+    const { data } = await supabase
+      .from('projects')
+      .select('site_plan_image_url, map_overlay_image_url, geo_bounds')
+      .eq('id', projectId)
+      .single()
+    // Prefer the cutout — that's what the public map shows.
+    const imageUrl = data?.map_overlay_image_url || data?.site_plan_image_url
+    const geoBounds = Array.isArray(data?.geo_bounds) ? (data.geo_bounds as number[][]) : null
+    setSitePlanRef(imageUrl && geoBounds && geoBounds.length >= 4 ? { imageUrl, geoBounds } : null)
+  }, [projectId])
 
   useEffect(() => {
     let cancelled = false
@@ -49,8 +64,16 @@ export default function MapDecoratorManager({ projectId, companyId, projectLat, 
       setLoading(false)
     }
     load()
+    refreshSitePlanRef()
     return () => { cancelled = true }
-  }, [projectId])
+  }, [projectId, refreshSitePlanRef])
+
+  // Re-read the pin before opening the placement modal — the site plan may have
+  // been (re-)pinned in this same session via the geo-tagger above.
+  function openPlacement(deco: Decorator) {
+    refreshSitePlanRef()
+    setEditing(deco)
+  }
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
@@ -93,7 +116,7 @@ export default function MapDecoratorManager({ projectId, companyId, projectLat, 
 
       const deco: Decorator = { ...data, geo_bounds: null }
       setDecorators((prev) => [...prev, deco])
-      setEditing(deco) // open the placement modal immediately
+      openPlacement(deco) // open the placement modal immediately
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Upload failed')
     } finally {
@@ -187,7 +210,7 @@ export default function MapDecoratorManager({ projectId, companyId, projectLat, 
               </div>
               <button
                 type="button"
-                onClick={() => setEditing(deco)}
+                onClick={() => openPlacement(deco)}
                 style={{
                   padding: '5px 12px', border: '1px solid #d1d5db', borderRadius: 4,
                   background: 'none', color: '#374151', fontSize: 12, cursor: 'pointer', flexShrink: 0,
@@ -218,6 +241,8 @@ export default function MapDecoratorManager({ projectId, companyId, projectLat, 
           projectLat={projectLat}
           projectLng={projectLng}
           initialGeoBounds={editing.geo_bounds}
+          referenceOverlay={sitePlanRef}
+          showCutoutTool={false}
           title="Place Map Decorator"
           onPersist={async (bounds) => {
             const supabase = createBrowserClient()
