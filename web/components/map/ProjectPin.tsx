@@ -1,5 +1,12 @@
 import './project-pin.css'
+import { attachPinHoverCard } from './pin-hover-card'
 import type { MapProject } from './MaplibreMap'
+
+function shortPrice(n: number) {
+  if (n >= 10000000) return `₹${(n / 10000000).toFixed(1)} Cr`
+  if (n >= 100000) return `₹${(n / 100000).toFixed(1)} L`
+  return `₹${n.toLocaleString('en-IN')}`
+}
 
 export function createProjectPinElement(project: MapProject, logoWhite = '/logo-white.png'): HTMLElement {
   const wrapper = document.createElement('div')
@@ -15,6 +22,14 @@ export function createProjectPinElement(project: MapProject, logoWhite = '/logo-
         : ''}
     </div>
   `
+
+  const bits = [project.available_count > 0 ? `${project.available_count} plots available` : 'Sold out']
+  if (project.starting_price) bits.push(`from ${shortPrice(project.starting_price)}`)
+  attachPinHoverCard(wrapper, {
+    imageUrl: project.thumbnail_url,
+    title: project.name,
+    subtitle: bits.join(' · '),
+  })
 
   return wrapper
 }

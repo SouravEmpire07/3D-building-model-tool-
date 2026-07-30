@@ -91,7 +91,7 @@ export default async function PlotDetailPage({ params }: { params: Promise<Param
     supabase
       .from('landmarks')
       .select('id, name, icon, latitude, longitude')
-      .eq('project_id', project.id)
+      .eq('company_id', company.id)
       .order('created_at', { ascending: true }),
     supabase
       .from('project_documents')

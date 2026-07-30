@@ -12,6 +12,7 @@ import { createProjectPinElement } from './ProjectPin'
 import SidePanel from './SidePanel'
 import BottomSheet from './BottomSheet'
 import LandmarkRoute from './LandmarkRoute'
+import type { RouteDestination, RouteResult } from './LandmarkRoute'
 import SitePlanLayer from './SitePlanLayer'
 import type { PlotClickPayload } from './SitePlanLayer'
 
@@ -35,18 +36,26 @@ export type Landmark = {
   latitude: number
   longitude: number
   icon: string
+  /** Photo shown in the pin's hover preview card. */
+  image_url: string | null
+  /** Favicon-style uploaded icon replacing the built-in SVG in the pin. */
+  custom_icon_url: string | null
 }
 
 export type PanelData = {
   availableCount: number
   startingPrice: number | null
-  landmarks: Landmark[]
 }
+
+/** Driving distance of the active landmark route (approx = straight-line fallback). */
+export type ActiveRouteInfo = { km: number; approx: boolean }
 
 export type SelectedPlot = PlotClickPayload
 
 interface Props {
   projects: MapProject[]
+  /** Company-wide landmarks — shown for every project. */
+  landmarks: Landmark[]
   initialSlug?: string
   logoDark?: string
   logoWhite?: string
@@ -66,7 +75,7 @@ const PANEL_W = 312
 const MINI_SHEET_DVH = 9
 const PEEK_SHEET_DVH = 38
 
-export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-ink.png', logoWhite = '/logo-white.png', xsquaredLogo = null }: Props) {
+export default function MaplibreMap({ projects, landmarks, initialSlug, logoDark = '/logo-ink.png', logoWhite = '/logo-white.png', xsquaredLogo = null }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const markersRef = useRef<Array<{ marker: maplibregl.Marker; el: HTMLElement }>>([])
   const landmarkMarkersRef = useRef<maplibregl.Marker[]>([])
@@ -78,6 +87,7 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
   const [panelData, setPanelData] = useState<PanelData | null>(null)
   const [isPanelLoading, setIsPanelLoading] = useState(false)
   const [activeLandmark, setActiveLandmark] = useState<Landmark | null>(null)
+  const [activeRouteInfo, setActiveRouteInfo] = useState<ActiveRouteInfo | null>(null)
   const [selectedPlot, setSelectedPlot] = useState<SelectedPlot | null>(null)
   const [highZoom, setHighZoom] = useState(false)
   const [baseView, setBaseView] = useState<'satellite' | 'normal'>('satellite')
@@ -94,6 +104,11 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
 
   const totalProjects = projects.filter((p) => p.available_count > 0).length
   const totalAvailable = projects.reduce((s, p) => s + p.available_count, 0)
+
+  const validProjects = projects.filter(
+    (p): p is MapProject & { latitude: number; longitude: number } =>
+      p.latitude !== null && p.longitude !== null
+  )
 
   useEffect(() => {
     if (!containerRef.current) return
@@ -156,11 +171,6 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
     markersRef.current.forEach(({ marker }) => marker.remove())
     markersRef.current = []
 
-    const validProjects = projects.filter(
-      (p): p is MapProject & { latitude: number; longitude: number } =>
-        p.latitude !== null && p.longitude !== null
-    )
-
     // Auto-select: prefer ?project=slug, fall back to solo project
     const preselect = initialSlug
       ? validProjects.findIndex((p) => p.slug === initialSlug)
@@ -216,15 +226,17 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
   const activeLandmarkRef = useRef<Landmark | null>(null)
   activeLandmarkRef.current = activeLandmark
 
-  // Render aesthetic landmark pins (with admin-chosen icons) for the selected
-  // project. Rebuilt whenever the panel's landmark list changes; cleared on close.
+  // Render aesthetic landmark pins (with admin-chosen icons). Landmarks are
+  // company-wide, so they are always on the map regardless of selection.
   useEffect(() => {
     if (!mapInstance) return
     landmarkMarkersRef.current.forEach((m) => m.remove())
     landmarkMarkersRef.current = []
-    const lms = panelData?.landmarks ?? []
-    for (const lm of lms) {
-      const el = createLandmarkPinElement(lm.icon, lm.name)
+    for (const lm of landmarks) {
+      const el = createLandmarkPinElement(lm.icon, lm.name, {
+        customIconUrl: lm.custom_icon_url,
+        imageUrl: lm.image_url,
+      })
       el.addEventListener('click', (e) => {
         e.stopPropagation()
         handleLandmarkSelect(activeLandmarkRef.current?.id === lm.id ? null : lm)
@@ -239,7 +251,7 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
       landmarkMarkersRef.current = []
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapInstance, panelData])
+  }, [mapInstance, landmarks])
 
   async function handlePinClick(project: MapProject, clickedEl: HTMLElement, cinematic = false) {
     markersRef.current.forEach(({ el }) => el.classList.remove('active'))
@@ -249,6 +261,7 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
     setIsPanelLoading(true)
     setPanelData(null)
     setActiveLandmark(null)
+    setActiveRouteInfo(null)
     setSelectedPlot(null)
 
     // Glide in past the overlay's zoom-fade band (14.4 → 16.4, see
@@ -267,16 +280,10 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
 
     const supabase = createBrowserClient()
 
-    const [plotsRes, landmarksRes] = await Promise.all([
-      supabase
-        .from('plots')
-        .select('status, total_price')
-        .eq('project_id', project.id),
-      supabase
-        .from('landmarks')
-        .select('id, name, latitude, longitude, icon')
-        .eq('project_id', project.id),
-    ])
+    const plotsRes = await supabase
+      .from('plots')
+      .select('status, total_price')
+      .eq('project_id', project.id)
 
     const plots = (plotsRes.data ?? []) as { status: string; total_price: number | null }[]
     let availableCount = 0
@@ -291,7 +298,6 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
     setPanelData({
       availableCount,
       startingPrice: minPrice,
-      landmarks: (landmarksRes.data ?? []) as Landmark[],
     })
     setIsPanelLoading(false)
   }
@@ -309,68 +315,96 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
     setSelectedProject(null)
     setPanelData(null)
     setActiveLandmark(null)
+    setActiveRouteInfo(null)
     setSelectedPlot(null)
     mapRef.current?.easeTo({ padding: { right: 0, top: 0, bottom: 0, left: 0 }, duration: 350 })
   }
 
+  // Camera padding while routes are on screen: desktop reserves room for the
+  // side panel only when a project is selected (all-projects mode has no panel).
+  function routePadding(panelOpen: boolean) {
+    return isMobile
+      ? { top: 80, bottom: 120, left: 36, right: 36 }
+      : { top: 90, bottom: 90, left: 90, right: panelOpen ? PANEL_W + 50 : 90 }
+  }
+
   function handleLandmarkSelect(landmark: Landmark | null) {
     setActiveLandmark(landmark)
+    setActiveRouteInfo(null)
     const map = mapRef.current
-    if (!map || !selectedProject?.latitude || !selectedProject?.longitude) return
+    if (!map) return
+
+    const projectSelected = !!(selectedProject?.latitude && selectedProject?.longitude)
 
     if (landmark) {
-      // Zoom out just enough to frame both the project and the landmark so the
-      // driving route between them is fully visible (leaving room for the panel).
+      // Zoom out just enough to frame the landmark plus its route target(s):
+      // the selected project, or EVERY project when none is selected.
       const bounds = new maplibregl.LngLatBounds()
-      bounds.extend([selectedProject.longitude, selectedProject.latitude])
       bounds.extend([landmark.longitude, landmark.latitude])
+      if (projectSelected) {
+        bounds.extend([selectedProject!.longitude!, selectedProject!.latitude!])
+      } else {
+        validProjects.forEach((p) => bounds.extend([p.longitude, p.latitude]))
+      }
       map.fitBounds(bounds, {
         // Mobile: the sheet minimizes, so reserve a little room at the bottom for
         // its title bar; desktop: reserve room on the right for the side panel.
-        padding: isMobile
-          ? { top: 80, bottom: 120, left: 36, right: 36 }
-          : { top: 90, bottom: 90, left: 90, right: PANEL_W + 50 },
+        padding: routePadding(projectSelected),
         maxZoom: 15,
         duration: 800,
       })
-    } else {
+    } else if (projectSelected) {
       // Cleared — return to the focused project view (same zoom as pin entry,
       // past the overlay fade band so the render is fully visible again).
       map.easeTo({
-        center: [selectedProject.longitude, selectedProject.latitude],
+        center: [selectedProject!.longitude!, selectedProject!.latitude!],
         zoom: 16.6,
         padding: isMobile ? { top: 0, bottom: 0, left: 0, right: 0 } : { right: PANEL_W, top: 0, bottom: 0, left: 0 },
         duration: 800,
       })
+    } else if (validProjects.length > 0) {
+      // Cleared with no project selected — back to the all-projects framing.
+      const bounds = new maplibregl.LngLatBounds()
+      validProjects.forEach((p) => bounds.extend([p.longitude, p.latitude]))
+      map.fitBounds(bounds, { padding: 80, duration: 800 })
     }
   }
 
-  // Once the driving route geometry arrives, pull the camera back to frame the
-  // ENTIRE route (not just the straight line between the two points).
-  function handleRouteGeometry(coords: [number, number][]) {
+  // Once the driving routes arrive, pull the camera back to frame EVERY route
+  // in full (not just the straight lines between the endpoints), and surface
+  // the driving distance for the panel chip in single-project mode.
+  function handleRoutes(routes: RouteResult[]) {
     const map = mapRef.current
-    if (!map || coords.length < 2) return
-    const bounds = coords.reduce(
+    if (!map || routes.length === 0) return
+    const all = routes.flatMap((r) => r.coords)
+    if (all.length < 2) return
+    const bounds = all.reduce(
       (b, c) => b.extend(c),
-      new maplibregl.LngLatBounds(coords[0], coords[0]),
+      new maplibregl.LngLatBounds(all[0], all[0]),
     )
     map.fitBounds(bounds, {
-      padding: isMobile
-        ? { top: 80, bottom: 120, left: 36, right: 36 }
-        : { top: 90, bottom: 90, left: 90, right: PANEL_W + 50 },
+      padding: routePadding(!!selectedProject),
       maxZoom: 15,
       duration: 900,
     })
+    if (selectedProject && routes.length === 1) {
+      setActiveRouteInfo({ km: routes[0].distanceKm, approx: routes[0].approx })
+    }
   }
 
-  const routeFrom =
-    selectedProject?.latitude && selectedProject?.longitude
+  // Route endpoints. Project selected: project → landmark (one route). No
+  // project: landmark → every project, each badge labeled with the project name.
+  const routeOrigin = activeLandmark
+    ? selectedProject?.latitude && selectedProject?.longitude
       ? { lat: selectedProject.latitude, lng: selectedProject.longitude }
-      : null
-
-  const routeTo = activeLandmark
-    ? { lat: activeLandmark.latitude, lng: activeLandmark.longitude }
+      : { lat: activeLandmark.latitude, lng: activeLandmark.longitude }
     : null
+
+  const routeDestinations: RouteDestination[] = activeLandmark
+    ? selectedProject?.latitude && selectedProject?.longitude
+      ? [{ id: activeLandmark.id, lat: activeLandmark.latitude, lng: activeLandmark.longitude }]
+      : validProjects.map((p) => ({ id: p.id, lat: p.latitude, lng: p.longitude, label: p.name }))
+    : []
 
   return (
     <div className="flex flex-col h-full">
@@ -446,7 +480,7 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
       <div className="flex-1 relative overflow-hidden" data-lenis-prevent>
         <div ref={containerRef} className="w-full h-full" style={{ touchAction: 'none' }} />
 
-        <LandmarkRoute map={mapInstance} from={routeFrom} to={routeTo} onRoute={handleRouteGeometry} />
+        <LandmarkRoute map={mapInstance} origin={routeOrigin} destinations={routeDestinations} onRoutes={handleRoutes} />
 
         {/* Base-view toggle — satellite vs normal street map.
             On mobile it lifts above the peeking bottom sheet (~38dvh, see BottomSheet
@@ -501,8 +535,10 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
           <SidePanel
             project={selectedProject}
             data={panelData}
+            landmarks={landmarks}
             loading={isPanelLoading}
             activeLandmark={activeLandmark}
+            activeRouteInfo={activeRouteInfo}
             selectedPlot={selectedPlot}
             onClose={handleClose}
             onLandmarkSelect={handleLandmarkSelect}
@@ -516,8 +552,10 @@ export default function MaplibreMap({ projects, initialSlug, logoDark = '/logo-i
           <BottomSheet
             project={selectedProject}
             data={panelData}
+            landmarks={landmarks}
             loading={isPanelLoading}
             activeLandmark={activeLandmark}
+            activeRouteInfo={activeRouteInfo}
             selectedPlot={selectedPlot}
             onClose={handleClose}
             onLandmarkSelect={handleLandmarkSelect}

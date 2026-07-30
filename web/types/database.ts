@@ -226,38 +226,44 @@ export type Database = {
       }
       landmarks: {
         Row: {
+          company_id: string
           created_at: string | null
+          custom_icon_url: string | null
           icon: string
           id: string
+          image_url: string | null
           latitude: number
           longitude: number
           name: string
-          project_id: string
         }
         Insert: {
+          company_id: string
           created_at?: string | null
+          custom_icon_url?: string | null
           icon?: string
           id?: string
+          image_url?: string | null
           latitude: number
           longitude: number
           name: string
-          project_id: string
         }
         Update: {
+          company_id?: string
           created_at?: string | null
+          custom_icon_url?: string | null
           icon?: string
           id?: string
+          image_url?: string | null
           latitude?: number
           longitude?: number
           name?: string
-          project_id?: string
         }
         Relationships: [
           {
-            foreignKeyName: "landmarks_project_id_fkey"
-            columns: ["project_id"]
+            foreignKeyName: "landmarks_company_id_fkey"
+            columns: ["company_id"]
             isOneToOne: false
-            referencedRelation: "projects"
+            referencedRelation: "companies"
             referencedColumns: ["id"]
           },
         ]

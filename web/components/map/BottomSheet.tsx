@@ -6,7 +6,8 @@ import Link from 'next/link'
 import { gsap } from 'gsap'
 import { PlotSpecGrid, formatPrice, type Spec } from '@/components/plot/PlotSpecGrid'
 import PlotPricingLive from '@/components/plot/PlotPricingLive'
-import type { MapProject, PanelData, Landmark, SelectedPlot } from './MaplibreMap'
+import type { MapProject, PanelData, Landmark, SelectedPlot, ActiveRouteInfo } from './MaplibreMap'
+import { haversineKm, formatDistKm } from '@/lib/geo'
 
 // Snap heights as a share of the dynamic viewport (dvh = mobile nav-bar safe).
 // mini = a slim bar that keeps the map/site plan in view; peek = essentials;
@@ -21,26 +22,17 @@ const SNAP_TRANSITION = 'height 0.34s cubic-bezier(0.32,0.72,0,1), transform 0.3
 interface Props {
   project: MapProject | null
   data: PanelData | null
+  landmarks: Landmark[]
   loading: boolean
   activeLandmark: Landmark | null
+  /** Driving distance of the active route (null until the route resolves). */
+  activeRouteInfo: ActiveRouteInfo | null
   selectedPlot: SelectedPlot | null
   onClose: () => void
   onLandmarkSelect: (landmark: Landmark | null) => void
   onPlotBack: () => void
   onViewSitePlan: () => void
   onSnapChange?: (snap: Snap) => void
-}
-
-function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number) {
-  const R = 6371
-  const dLat = (lat2 - lat1) * Math.PI / 180
-  const dLng = (lng2 - lng1) * Math.PI / 180
-  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) ** 2
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
-}
-
-function formatDist(km: number) {
-  return km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)}km`
 }
 
 const STATUS_COLOR: Record<string, string> = {
@@ -62,8 +54,10 @@ const SNAP_DVH: Record<Snap, number> = { mini: MINI_DVH, peek: PEEK_DVH, full: F
 export default function BottomSheet({
   project,
   data,
+  landmarks,
   loading,
   activeLandmark,
+  activeRouteInfo,
   selectedPlot,
   onClose,
   onLandmarkSelect,
@@ -298,17 +292,21 @@ export default function BottomSheet({
                   </a>
                 )}
 
-                {data && data.landmarks.length > 0 && (
+                {landmarks.length > 0 && (
                   <div>
                     <div style={{ fontSize: 11, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--n-500)', fontFamily: 'var(--font-body)', marginBottom: 8 }}>
                       Nearby landmarks · tap for route
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                      {data.landmarks.map((lm) => {
+                      {landmarks.map((lm) => {
                         const isActive = activeLandmark?.id === lm.id
-                        const dist = project?.latitude && project?.longitude
-                          ? formatDist(haversineKm(project.latitude, project.longitude, lm.latitude, lm.longitude))
-                          : null
+                        // Active chip upgrades to the actual driving distance once
+                        // the route resolves; otherwise straight-line estimate.
+                        const dist = isActive && activeRouteInfo
+                          ? `${activeRouteInfo.approx ? '~' : ''}${formatDistKm(activeRouteInfo.km)}`
+                          : project?.latitude && project?.longitude
+                            ? formatDistKm(haversineKm(project.latitude, project.longitude, lm.latitude, lm.longitude))
+                            : null
                         return (
                           <button
                             key={lm.id}

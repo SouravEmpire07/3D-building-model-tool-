@@ -2,7 +2,6 @@ import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { createServerClient } from '@/lib/supabase/server'
 import ProjectForm from '@/components/admin/ProjectForm'
-import LandmarkManager from '@/components/admin/LandmarkManager'
 import ProjectDocumentsManager from '@/components/admin/ProjectDocumentsManager'
 
 
@@ -17,18 +16,17 @@ export default async function ProjectDetailPage({ params, searchParams }: PagePr
 
   const supabase = await createServerClient()
 
-  const [{ data: project }, { count }, { data: landmarks }, { data: documents }] = await Promise.all([
+  const [{ data: project }, { count }, { data: documents }] = await Promise.all([
     supabase.from('projects').select('*').eq('id', id).single(),
     supabase.from('plots').select('*', { count: 'exact', head: true }).eq('project_id', id),
-    supabase.from('landmarks').select('*').eq('project_id', id).order('created_at'),
     supabase.from('project_documents').select('*').eq('project_id', id).order('display_order'),
   ])
 
   if (!project) notFound()
 
+  // Landmarks are company-wide now — managed at /admin/landmarks, not per project.
   const tabs = [
     { key: 'details', label: 'Project Details' },
-    { key: 'landmarks', label: 'Landmarks' },
     { key: 'documents', label: 'Documents & Media' },
   ]
 
@@ -109,20 +107,6 @@ export default async function ProjectDetailPage({ params, searchParams }: PagePr
             </div>
           </div>
         </>
-      )}
-
-      {tab === 'landmarks' && (
-        <div className="max-w-2xl">
-          <p className="text-sm text-gray-500 mb-6">
-            Landmarks appear as chips in the public map side panel. Clicking a chip plots the driving route from the project pin to that location.
-          </p>
-          <LandmarkManager
-            projectId={id}
-            projectLatitude={project.latitude ? Number(project.latitude) : null}
-            projectLongitude={project.longitude ? Number(project.longitude) : null}
-            initialLandmarks={landmarks ?? []}
-          />
-        </div>
       )}
 
       {tab === 'documents' && (

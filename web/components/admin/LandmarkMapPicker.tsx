@@ -7,9 +7,15 @@ import type { Tables } from '@/types/database'
 
 type Landmark = Tables<'landmarks'>
 
+interface ProjectRef {
+  name: string
+  latitude: number
+  longitude: number
+}
+
 interface LandmarkMapPickerProps {
-  projectLatitude: number | null
-  projectLongitude: number | null
+  /** All the company's projects — dark reference pins. */
+  projects: ProjectRef[]
   landmarks: Landmark[]
   pendingLat: number | null
   pendingLng: number | null
@@ -17,8 +23,7 @@ interface LandmarkMapPickerProps {
 }
 
 export default function LandmarkMapPicker({
-  projectLatitude,
-  projectLongitude,
+  projects,
   landmarks,
   pendingLat,
   pendingLng,
@@ -39,16 +44,15 @@ export default function LandmarkMapPicker({
     const stopWheel = (e: WheelEvent) => { e.stopPropagation(); e.preventDefault() }
     container.addEventListener('wheel', stopWheel, { passive: false })
 
-    const hasProject = projectLatitude !== null && projectLongitude !== null
-    const center: [number, number] = hasProject
-      ? [projectLongitude!, projectLatitude!]
+    const center: [number, number] = projects.length > 0
+      ? [projects[0].longitude, projects[0].latitude]
       : [78.9629, 20.5937]
 
     const map = new maplibregl.Map({
       container,
       style: '/api/map/esri-style',
       center,
-      zoom: hasProject ? 11 : 4,
+      zoom: projects.length > 0 ? 11 : 4,
       // Cap zoom: past ~18 the free ESRI satellite imagery has no more native
       // resolution, so zooming further only upscales the last tile into blur.
       maxZoom: 18,
@@ -64,12 +68,25 @@ export default function LandmarkMapPicker({
     map.addControl(new maplibregl.FullscreenControl({ pseudo: true }), 'top-right')
     mapRef.current = map
 
-    // Project pin — dark, non-interactive reference
-    if (hasProject) {
+    // Project pins — dark, non-interactive references (one per project)
+    projects.forEach((p) => {
       new maplibregl.Marker({ color: '#111827' })
-        .setLngLat([projectLongitude!, projectLatitude!])
-        .setPopup(new maplibregl.Popup({ offset: 25 }).setText('Project'))
+        .setLngLat([p.longitude, p.latitude])
+        .setPopup(new maplibregl.Popup({ offset: 25 }).setText(p.name))
         .addTo(map)
+    })
+
+    // Frame every project (and existing landmarks) rather than just the first.
+    const framed = [
+      ...projects.map((p) => [p.longitude, p.latitude] as [number, number]),
+      ...landmarks.map((lm) => [lm.longitude, lm.latitude] as [number, number]),
+    ]
+    if (framed.length > 1) {
+      const bounds = framed.reduce(
+        (b, c) => b.extend(c),
+        new maplibregl.LngLatBounds(framed[0], framed[0]),
+      )
+      map.fitBounds(bounds, { padding: 60, maxZoom: 13, duration: 0 })
     }
 
     // Existing landmark pins

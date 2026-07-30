@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { createStaticClient } from '@/lib/supabase/server'
 import { notFound } from 'next/navigation'
 import MaplibreMapClient from '@/components/map/MaplibreMapClient'
-import type { MapProject } from '@/components/map/MaplibreMap'
+import type { MapProject, Landmark } from '@/components/map/MaplibreMap'
 import { getCompanyBySlug, companyLogos } from '@/lib/company'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { jsonLdGraph, itemListJsonLd } from '@/lib/seo/jsonld'
@@ -42,11 +42,28 @@ export default async function MapPage({ params }: { params: Promise<Params> }) {
   const logos = companyLogos(company)
   const supabase = createStaticClient()
 
-  const { data: projects } = await supabase
-    .from('projects')
-    .select(`id, name, slug, latitude, longitude, thumbnail_url, brochure_url, map_view_enabled, plots(status, total_price)`)
-    .eq('company_id', company.id)
-    .eq('is_published', true)
+  const [{ data: projects }, { data: landmarkRows }] = await Promise.all([
+    supabase
+      .from('projects')
+      .select(`id, name, slug, latitude, longitude, thumbnail_url, brochure_url, map_view_enabled, plots(status, total_price)`)
+      .eq('company_id', company.id)
+      .eq('is_published', true),
+    supabase
+      .from('landmarks')
+      .select('id, name, latitude, longitude, icon, image_url, custom_icon_url')
+      .eq('company_id', company.id)
+      .order('created_at', { ascending: true }),
+  ])
+
+  const landmarks: Landmark[] = (landmarkRows ?? []).map((l) => ({
+    id: l.id,
+    name: l.name,
+    latitude: Number(l.latitude),
+    longitude: Number(l.longitude),
+    icon: l.icon,
+    image_url: l.image_url,
+    custom_icon_url: l.custom_icon_url,
+  }))
 
   const mapProjects: MapProject[] = (projects ?? []).map((p) => {
     const plots = (p.plots ?? []) as Array<{ status: string; total_price: number | null }>
@@ -110,7 +127,7 @@ export default async function MapPage({ params }: { params: Promise<Params> }) {
       <div style={{ height: '100dvh', overflow: 'hidden' }}>
         {/* Warm up the tile/style connection before MapLibre's first request */}
         <link rel="preconnect" href="https://api.maptiler.com" crossOrigin="anonymous" />
-        <MaplibreMapClient projects={mapProjects} logoDark={logos.logoDark} logoWhite={logos.logoWhite} xsquaredLogo={logos.xsquared} />
+        <MaplibreMapClient projects={mapProjects} landmarks={landmarks} logoDark={logos.logoDark} logoWhite={logos.logoWhite} xsquaredLogo={logos.xsquared} />
       </div>
     </>
   )

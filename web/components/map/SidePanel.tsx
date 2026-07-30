@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation'
 import { gsap } from 'gsap'
 import Image from 'next/image'
 import PlotPricingLive from '@/components/plot/PlotPricingLive'
-import type { MapProject, PanelData, Landmark, SelectedPlot } from './MaplibreMap'
+import type { MapProject, PanelData, Landmark, SelectedPlot, ActiveRouteInfo } from './MaplibreMap'
+import { haversineKm, formatDistKm } from '@/lib/geo'
 
 const DIMENSION_SIDES: { key: 'north_ft' | 'east_ft' | 'south_ft' | 'west_ft'; label: string }[] = [
   { key: 'north_ft', label: 'N' },
@@ -17,8 +18,11 @@ const DIMENSION_SIDES: { key: 'north_ft' | 'east_ft' | 'south_ft' | 'west_ft'; l
 interface Props {
   project: MapProject | null
   data: PanelData | null
+  landmarks: Landmark[]
   loading: boolean
   activeLandmark: Landmark | null
+  /** Driving distance of the active route (null until the route resolves). */
+  activeRouteInfo: ActiveRouteInfo | null
   selectedPlot: SelectedPlot | null
   onClose: () => void
   onLandmarkSelect: (landmark: Landmark | null) => void
@@ -30,18 +34,6 @@ function formatPrice(price: number) {
   if (price >= 10000000) return `₹${(price / 10000000).toFixed(1)} Cr`
   if (price >= 100000) return `₹${(price / 100000).toFixed(1)} L`
   return `₹${price.toLocaleString('en-IN')}`
-}
-
-function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number) {
-  const R = 6371
-  const dLat = (lat2 - lat1) * Math.PI / 180
-  const dLng = (lng2 - lng1) * Math.PI / 180
-  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) ** 2
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
-}
-
-function formatDist(km: number) {
-  return km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)}km`
 }
 
 const STATUS_COLOR: Record<string, string> = {
@@ -70,8 +62,10 @@ const Skeleton = ({ h = 56 }: { h?: number }) => (
 export default function SidePanel({
   project,
   data,
+  landmarks,
   loading,
   activeLandmark,
+  activeRouteInfo,
   selectedPlot,
   onClose,
   onLandmarkSelect,
@@ -385,17 +379,21 @@ export default function SidePanel({
                     </div>
                   )}
 
-                  {data && data.landmarks.length > 0 && (
+                  {landmarks.length > 0 && (
                     <div style={{ padding: '16px 26px 0' }}>
                       <div style={{ fontSize: 10, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--n-500)', fontFamily: 'var(--font-body)', marginBottom: 8 }}>
                         Nearby · tap for route
                       </div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                        {data.landmarks.map((lm) => {
+                        {landmarks.map((lm) => {
                           const isActive = activeLandmark?.id === lm.id
-                          const dist = project?.latitude && project?.longitude
-                            ? formatDist(haversineKm(project.latitude, project.longitude, lm.latitude, lm.longitude))
-                            : null
+                          // Active chip upgrades to the actual driving distance once
+                          // the route resolves; otherwise straight-line estimate.
+                          const dist = isActive && activeRouteInfo
+                            ? `${activeRouteInfo.approx ? '~' : ''}${formatDistKm(activeRouteInfo.km)}`
+                            : project?.latitude && project?.longitude
+                              ? formatDistKm(haversineKm(project.latitude, project.longitude, lm.latitude, lm.longitude))
+                              : null
                           return (
                             <button
                               key={lm.id}

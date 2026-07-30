@@ -3,6 +3,8 @@
 // each entry stores the inner markup so the same paths render both in React
 // (<LandmarkIcon>) and as a raw DOM string (createLandmarkPinElement).
 
+import { attachPinHoverCard } from '@/components/map/pin-hover-card'
+
 export type LandmarkIconSlug =
   | 'hospital'
   | 'school'
@@ -134,10 +136,14 @@ export function LandmarkIcon({
  * styles .project-pin-wrapper). The outer wrapper never transforms so the
  * MapLibre anchor stays fixed at the pin tip; only the inner assembly scales
  * on hover via CSS — identical pattern to the project pin.
+ *
+ * opts.customIconUrl replaces the built-in stroke SVG with an uploaded
+ * favicon-style image; opts.imageUrl attaches a hover preview card.
  */
 export function createLandmarkPinElement(
   slug: string | null | undefined,
-  label: string
+  label: string,
+  opts?: { customIconUrl?: string | null; imageUrl?: string | null }
 ): HTMLElement {
   const def = LANDMARK_ICONS[normalizeIcon(slug)]
   const el = document.createElement('div')
@@ -155,5 +161,26 @@ export function createLandmarkPinElement(
         </span>
       </div>
     </div>`
+
+  // Custom uploaded icon — swap it in via DOM (not innerHTML interpolation) so
+  // the stored URL can never break out of the markup. The __icon span already
+  // counter-rotates its content, so the img itself carries no transform.
+  if (opts?.customIconUrl) {
+    const iconSpan = el.querySelector('.landmark-pin__icon')
+    if (iconSpan) {
+      iconSpan.innerHTML = ''
+      const img = document.createElement('img')
+      img.className = 'landmark-pin__custom'
+      img.src = opts.customIconUrl
+      img.alt = ''
+      img.draggable = false
+      iconSpan.appendChild(img)
+    }
+  }
+
+  if (opts?.imageUrl) {
+    attachPinHoverCard(el, { imageUrl: opts.imageUrl, title: label })
+  }
+
   return el
 }
