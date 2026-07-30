@@ -6,6 +6,14 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { createBrowserClient } from '@/lib/supabase/client'
 import ImageCutoutEditor from './ImageCutoutEditor'
 
+// Combined placement editor: the site plan AND every map decorator live on ONE
+// map. Items are GEO-ANCHORED — they stick to the map while panning/zooming
+// (their geo bounds are the source of truth; screen rects are re-projected on
+// every map move). Click an item to select it; drag/resize/rotate updates its
+// geo bounds on release. The toolbar (Edit Image, Delete, rotation) acts on
+// the selection. Confirm persists the site plan to projects.geo_bounds and
+// each decorator to map_decorators.geo_bounds.
+
 type Corner = 'nw' | 'ne' | 'se' | 'sw'
 
 interface OverlayRect {
@@ -15,36 +23,76 @@ interface OverlayRect {
   height: number
 }
 
+interface Placement {
+  rect: OverlayRect
+  rotation: number
+}
+
+interface EditorItem {
+  id: string // 'site-plan' or the decorator uuid
+  kind: 'site-plan' | 'decorator'
+  label: string
+  /** Untouched original — the cutout editor always re-edits from this. */
+  originalUrl: string
+  /** Transparent-PNG cutout shown when present. */
+  cutoutUrl: string | null
+  /** Source of truth for position; null until first anchored on the map. */
+  geoBounds: number[][] | null
+  /** Per-item alignment fade. Transient — the public map always shows 100%. */
+  opacity: number
+}
+
+const DEFAULT_OPACITY = 0.72
+
 interface Props {
   projectId: string
   sitePlanImageUrl: string | null
-  /** Owning company — needed to namespace the cutout upload. */
+  /** Owning company — namespaces uploads for tenant isolation. */
   companyId: string
-  /** Current map-overlay cutout (if any). Shown while pinning; the pin uses it. */
+  /** Current site-plan cutout (if any). Shown while pinning; the pin uses it. */
   mapOverlayImageUrl?: string | null
   projectLat: number | null
   projectLng: number | null
   initialGeoBounds: number[][] | null
   onClose: () => void
   onSaved: (bounds: number[][]) => void
-  /** Heading shown in the modal toolbar. Defaults to the site-plan wording. */
-  title?: string
-  /** When provided, the modal calls this to persist the bounds instead of
-   *  updating projects.geo_bounds. Return an error string, or null on success. */
-  onPersist?: (bounds: number[][]) => Promise<string | null>
-  /** Read-only geo-anchored raster (e.g. the already-pinned site plan) drawn on
-   *  the map for reference while placing something else, exactly at its saved
-   *  bounds. Moves with the map, not draggable. */
-  referenceOverlay?: { imageUrl: string; geoBounds: number[][] } | null
-  /** Where "Edit Image" uploads and persists its cutout. Omit for the default:
-   *  the project map-overlay path + projects.map_overlay_image_url. Decorators
-   *  MUST pass this or the cutout would clobber the project's overlay. */
-  cutoutOptions?: {
-    title?: string
-    uploadPath: string
-    bucket: string
-    onPersist: (url: string | null) => Promise<string | null>
+}
+
+const SITE_PLAN_ID = 'site-plan'
+
+function rotatePoint(px: number, py: number, cx: number, cy: number, deg: number) {
+  const rad = (deg * Math.PI) / 180
+  return {
+    x: cx + (px - cx) * Math.cos(rad) - (py - cy) * Math.sin(rad),
+    y: cy + (px - cx) * Math.sin(rad) + (py - cy) * Math.cos(rad),
   }
+}
+
+/** Geo corners [nw, ne, se, sw] → screen rect + rotation. */
+function projectPlacement(map: maplibregl.Map, gb: number[][]): Placement {
+  const [nw, ne, , sw] = gb
+  const pNW = map.project([nw[0], nw[1]] as [number, number])
+  const pNE = map.project([ne[0], ne[1]] as [number, number])
+  const pSW = map.project([sw[0], sw[1]] as [number, number])
+  const width = Math.hypot(pNE.x - pNW.x, pNE.y - pNW.y)
+  const height = Math.hypot(pSW.x - pNW.x, pSW.y - pNW.y)
+  const cx = (pNW.x + pNE.x) / 2 + (pSW.x - pNW.x) / 2
+  const cy = (pNW.y + pNE.y) / 2 + (pSW.y - pNW.y) / 2
+  const rotation = Math.atan2(pNE.y - pNW.y, pNE.x - pNW.x) * (180 / Math.PI)
+  return { rect: { left: cx - width / 2, top: cy - height / 2, width, height }, rotation }
+}
+
+/** Screen rect + rotation → geo corners [nw, ne, se, sw] at the CURRENT view. */
+function unprojectPlacement(map: maplibregl.Map, rect: OverlayRect, rotation: number): number[][] {
+  const { left, top, width, height } = rect
+  const cx = left + width / 2
+  const cy = top + height / 2
+  const corner = (px: number, py: number) => {
+    const r = rotatePoint(px, py, cx, cy, rotation)
+    const ll = map.unproject([r.x, r.y])
+    return [ll.lng, ll.lat]
+  }
+  return [corner(left, top), corner(left + width, top), corner(left + width, top + height), corner(left, top + height)]
 }
 
 export default function SitePlanGeoTagModal({
@@ -57,38 +105,82 @@ export default function SitePlanGeoTagModal({
   initialGeoBounds,
   onClose,
   onSaved,
-  title = 'Georeference Site Plan',
-  onPersist,
-  referenceOverlay = null,
-  cutoutOptions,
 }: Props) {
-  // The image shown while pinning: the cutout overlay if one exists, else the
-  // full site plan. "Edit Image" opens the cutout editor (which edits from the
-  // ORIGINAL site plan and writes map_overlay_image_url directly).
-  const [overlayUrl, setOverlayUrl] = useState<string | null>(mapOverlayImageUrl || sitePlanImageUrl)
-  const [editorOpen, setEditorOpen] = useState(false)
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
-  const [overlayRect, setOverlayRect] = useState<OverlayRect>({ left: 0, top: 0, width: 320, height: 320 })
-  const [rotation, setRotation] = useState(0)
-  // Transient alignment aid: fade the pinned image so the admin can line it up
-  // against the satellite while placing it. NOT persisted — the public map shows
-  // the overlay at full (100%) opacity.
-  const [pinOpacity, setPinOpacity] = useState(0.72)
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  const [items, setItems] = useState<EditorItem[]>(() =>
+    sitePlanImageUrl
+      ? [{
+          id: SITE_PLAN_ID,
+          kind: 'site-plan',
+          label: 'Site Plan',
+          originalUrl: sitePlanImageUrl,
+          cutoutUrl: mapOverlayImageUrl || null,
+          geoBounds: initialGeoBounds && initialGeoBounds.length >= 4 ? initialGeoBounds : null,
+          opacity: DEFAULT_OPACITY,
+        }]
+      : []
+  )
+  const [selectedId, setSelectedId] = useState(SITE_PLAN_ID)
+  // Screen-space projections of every anchored item (recomputed on map move).
+  const [placements, setPlacements] = useState<Record<string, Placement>>({})
+  // Transient screen-space state of the item being dragged/resized/rotated.
+  const [active, setActive] = useState<({ id: string } & Placement) | null>(null)
   const [mapReady, setMapReady] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [editorOpen, setEditorOpen] = useState(false)
+
+  const itemsRef = useRef(items)
+  itemsRef.current = items
+
+  const selected = items.find((it) => it.id === selectedId) ?? null
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
+  // ── Load decorators ────────────────────────────────────────────────────────
+  useEffect(() => {
+    let cancelled = false
+    async function load() {
+      const supabase = createBrowserClient()
+      const { data } = await supabase
+        .from('map_decorators')
+        .select('id, name, image_url, cutout_image_url, geo_bounds')
+        .eq('project_id', projectId)
+        .order('display_order', { ascending: true })
+      if (cancelled || !data) return
+      setItems((prev) => [
+        ...prev.filter((it) => it.kind === 'site-plan'),
+        ...data.map((d): EditorItem => ({
+          id: d.id,
+          kind: 'decorator',
+          label: d.name || 'Decorator',
+          originalUrl: d.image_url,
+          cutoutUrl: d.cutout_image_url,
+          geoBounds: Array.isArray(d.geo_bounds) && (d.geo_bounds as number[][]).length >= 4
+            ? (d.geo_bounds as number[][])
+            : null,
+          opacity: DEFAULT_OPACITY,
+        })),
+      ])
+    }
+    load()
+    return () => { cancelled = true }
+  }, [projectId])
+
+  // ── Map init ───────────────────────────────────────────────────────────────
   useEffect(() => {
     if (!mapContainerRef.current) return
 
     const center: [number, number] = [projectLng ?? 77.5946, projectLat ?? 12.9716]
-
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
       style: '/api/map/esri-style',
@@ -97,7 +189,6 @@ export default function SitePlanGeoTagModal({
       dragRotate: true,
       pitchWithRotate: true,
     })
-
     map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: true }), 'top-right')
     mapRef.current = map
 
@@ -117,95 +208,84 @@ export default function SitePlanGeoTagModal({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Reference raster (the pinned site plan) — geo-anchored so it pans/zooms with
-  // the map. May arrive after map load (it's fetched fresh), hence its own effect.
+  // ── Keep screen placements glued to the map ────────────────────────────────
   useEffect(() => {
     const map = mapRef.current
-    if (!mapReady || !map || !referenceOverlay) return
-    const gb = referenceOverlay.geoBounds
-    if (!Array.isArray(gb) || gb.length < 4) return
-    const coords = [
-      [gb[0][0], gb[0][1]],
-      [gb[1][0], gb[1][1]],
-      [gb[2][0], gb[2][1]],
-      [gb[3][0], gb[3][1]],
-    ] as [[number, number], [number, number], [number, number], [number, number]]
-
-    const existing = map.getSource('reference-overlay') as maplibregl.ImageSource | undefined
-    if (existing) {
-      existing.updateImage({ url: referenceOverlay.imageUrl, coordinates: coords })
-      return
+    if (!mapReady || !map) return
+    const projectAll = () => {
+      const out: Record<string, Placement> = {}
+      for (const it of itemsRef.current) {
+        if (it.geoBounds && it.geoBounds.length >= 4) out[it.id] = projectPlacement(map, it.geoBounds)
+      }
+      setPlacements(out)
     }
-    map.addSource('reference-overlay', {
-      type: 'image',
-      url: referenceOverlay.imageUrl,
-      coordinates: coords,
-    })
-    map.addLayer({
-      id: 'reference-overlay',
-      type: 'raster',
-      source: 'reference-overlay',
-      paint: { 'raster-opacity': 0.85, 'raster-fade-duration': 0 },
-    })
-    // Nothing being re-positioned yet: land the camera on the pinned site plan
-    // instead of the bare project coordinates.
-    if (!initialGeoBounds || initialGeoBounds.length < 4) {
-      const b = new maplibregl.LngLatBounds()
-      coords.forEach((c) => b.extend(c))
-      map.fitBounds(b, { padding: 140, duration: 0 })
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapReady, referenceOverlay])
+    projectAll()
+    map.on('move', projectAll)
+    return () => { map.off('move', projectAll) }
+  }, [mapReady, items])
 
+  // ── Anchor items that have no geo bounds yet (fresh pin / new decorator) ───
   useEffect(() => {
-    if (!mapReady || !mapContainerRef.current) return
     const map = mapRef.current
+    const container = mapContainerRef.current
+    if (!mapReady || !map || !container) return
+    if (!items.some((it) => !it.geoBounds)) return
+    const W = container.clientWidth
+    const H = container.clientHeight
+    setItems((prev) =>
+      prev.map((it) => {
+        if (it.geoBounds) return it
+        const size = Math.min(W, H) * (it.kind === 'site-plan' ? 0.48 : 0.26)
+        const rect = { left: (W - size) / 2, top: (H - size) / 2, width: size, height: size }
+        return { ...it, geoBounds: unprojectPlacement(map, rect, 0) }
+      })
+    )
+  }, [mapReady, items])
+
+  function getPlacement(id: string): Placement | null {
+    if (active && active.id === id) return active
+    return placements[id] ?? null
+  }
+
+  /** Persist a finished screen-space interaction back into geo bounds. */
+  function commitPlacement(id: string, placement: Placement) {
+    const map = mapRef.current
+    setActive(null)
     if (!map) return
+    const gb = unprojectPlacement(map, placement.rect, placement.rotation)
+    setItems((prev) => prev.map((it) => (it.id === id ? { ...it, geoBounds: gb } : it)))
+  }
 
-    const W = mapContainerRef.current.clientWidth
-    const H = mapContainerRef.current.clientHeight
-
-    if (initialGeoBounds && initialGeoBounds.length >= 4) {
-      const [nw, ne, , sw] = initialGeoBounds
-      const pNW = map.project([nw[0], nw[1]] as [number, number])
-      const pNE = map.project([ne[0], ne[1]] as [number, number])
-      const pSW = map.project([sw[0], sw[1]] as [number, number])
-
-      const width = Math.sqrt((pNE.x - pNW.x) ** 2 + (pNE.y - pNW.y) ** 2)
-      const height = Math.sqrt((pSW.x - pNW.x) ** 2 + (pSW.y - pNW.y) ** 2)
-      const cx = (pNW.x + pNE.x) / 2 + (pSW.x - pNW.x) / 2
-      const cy = (pNW.y + pNE.y) / 2 + (pSW.y - pNW.y) / 2
-      const rot = Math.atan2(pNE.y - pNW.y, pNE.x - pNW.x) * (180 / Math.PI)
-
-      setOverlayRect({ left: cx - width / 2, top: cy - height / 2, width, height })
-      setRotation(rot)
-    } else {
-      const size = Math.min(W, H) * 0.48
-      setOverlayRect({ left: (W - size) / 2, top: (H - size) / 2, width: size, height: size })
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapReady])
-
-  function onOverlayMouseDown(e: React.MouseEvent<HTMLDivElement>) {
+  // ── Interactions (drag / resize / rotate the SELECTED item) ────────────────
+  function onItemMouseDown(e: React.MouseEvent<HTMLDivElement>, id: string) {
     e.preventDefault()
+    setSelectedId(id)
+    const pl = getPlacement(id)
+    if (!pl) return
     mapRef.current?.dragPan.disable()
 
     const startX = e.clientX
     const startY = e.clientY
-    const startLeft = overlayRect.left
-    const startTop = overlayRect.top
+    const start = { rect: { ...pl.rect }, rotation: pl.rotation }
+    let last = { id, ...start }
 
     const onMove = (ev: MouseEvent) => {
-      setOverlayRect(prev => ({
-        ...prev,
-        left: startLeft + (ev.clientX - startX),
-        top: startTop + (ev.clientY - startY),
-      }))
+      last = {
+        id,
+        rotation: start.rotation,
+        rect: {
+          ...start.rect,
+          left: start.rect.left + (ev.clientX - startX),
+          top: start.rect.top + (ev.clientY - startY),
+        },
+      }
+      setActive(last)
     }
     const onUp = () => {
       mapRef.current?.dragPan.enable()
       window.removeEventListener('mousemove', onMove)
       window.removeEventListener('mouseup', onUp)
+      commitPlacement(id, last)
     }
     window.addEventListener('mousemove', onMove)
     window.addEventListener('mouseup', onUp)
@@ -214,13 +294,18 @@ export default function SitePlanGeoTagModal({
   function onHandleMouseDown(e: React.MouseEvent, corner: Corner) {
     e.preventDefault()
     e.stopPropagation()
+    const id = selectedId
+    const pl = getPlacement(id)
+    if (!pl) return
     mapRef.current?.dragPan.disable()
 
-    const MIN = 80
+    const MIN = 60
     const startX = e.clientX
     const startY = e.clientY
-    const s = { ...overlayRect }
+    const s = { ...pl.rect }
+    const rotation = pl.rotation
     const rad = -(rotation * Math.PI) / 180
+    let last = { id, rect: { ...s }, rotation }
 
     const onMove = (ev: MouseEvent) => {
       const dxScreen = ev.clientX - startX
@@ -252,12 +337,14 @@ export default function SitePlanGeoTagModal({
         height = Math.max(MIN, s.height + dy)
       }
 
-      setOverlayRect({ left, top, width, height })
+      last = { id, rect: { left, top, width, height }, rotation }
+      setActive(last)
     }
     const onUp = () => {
       mapRef.current?.dragPan.enable()
       window.removeEventListener('mousemove', onMove)
       window.removeEventListener('mouseup', onUp)
+      commitPlacement(id, last)
     }
     window.addEventListener('mousemove', onMove)
     window.addEventListener('mouseup', onUp)
@@ -266,90 +353,135 @@ export default function SitePlanGeoTagModal({
   function onRotateHandleMouseDown(e: React.MouseEvent) {
     e.preventDefault()
     e.stopPropagation()
+    const id = selectedId
+    const pl = getPlacement(id)
+    const container = mapContainerRef.current
+    if (!pl || !container) return
     mapRef.current?.dragPan.disable()
 
-    const container = mapContainerRef.current
-    if (!container) return
     const rect = container.getBoundingClientRect()
-
-    const cx = rect.left + overlayRect.left + overlayRect.width / 2
-    const cy = rect.top + overlayRect.top + overlayRect.height / 2
-
+    const cx = rect.left + pl.rect.left + pl.rect.width / 2
+    const cy = rect.top + pl.rect.top + pl.rect.height / 2
     const startAngle = Math.atan2(e.clientY - cy, e.clientX - cx) * (180 / Math.PI)
-    const startRotation = rotation
+    const startRotation = pl.rotation
+    let last = { id, rect: { ...pl.rect }, rotation: startRotation }
 
     const onMove = (ev: MouseEvent) => {
       const currentAngle = Math.atan2(ev.clientY - cy, ev.clientX - cx) * (180 / Math.PI)
-      setRotation(startRotation + (currentAngle - startAngle))
+      last = { id, rect: { ...pl.rect }, rotation: startRotation + (currentAngle - startAngle) }
+      setActive(last)
     }
     const onUp = () => {
       mapRef.current?.dragPan.enable()
       window.removeEventListener('mousemove', onMove)
       window.removeEventListener('mouseup', onUp)
+      commitPlacement(id, last)
     }
     window.addEventListener('mousemove', onMove)
     window.addEventListener('mouseup', onUp)
   }
 
-  function rotatePoint(px: number, py: number, cx: number, cy: number, deg: number) {
-    const rad = (deg * Math.PI) / 180
-    return {
-      x: cx + (px - cx) * Math.cos(rad) - (py - cy) * Math.sin(rad),
-      y: cy + (px - cx) * Math.sin(rad) + (py - cy) * Math.cos(rad),
+  function setRotationForSelected(deg: number) {
+    const map = mapRef.current
+    const pl = getPlacement(selectedId)
+    if (!map || !pl) return
+    const gb = unprojectPlacement(map, pl.rect, deg)
+    setItems((prev) => prev.map((it) => (it.id === selectedId ? { ...it, geoBounds: gb } : it)))
+  }
+
+  // ── Add / delete decorators ────────────────────────────────────────────────
+  async function handleAddDecorator(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (fileRef.current) fileRef.current.value = ''
+    if (!file) return
+    setError(null)
+    setUploading(true)
+    try {
+      const ext = (file.name.split('.').pop() || 'png').toLowerCase()
+      const fileId = crypto.randomUUID()
+      const path = `${companyId}/${projectId}/decorators/${fileId}.${ext}`
+
+      const res = await fetch('/api/storage/upload-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bucket: 'project-media', path, content_type: file.type }),
+        credentials: 'include',
+      })
+      if (!res.ok) throw new Error('Failed to get upload URL')
+      const { upload_url, public_url } = await res.json()
+
+      const put = await fetch(upload_url, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file })
+      if (!put.ok) throw new Error('Upload to storage failed')
+
+      const supabase = createBrowserClient()
+      const { data, error: err } = await supabase
+        .from('map_decorators')
+        .insert({
+          project_id: projectId,
+          name: file.name,
+          image_url: public_url,
+          display_order: items.filter((it) => it.kind === 'decorator').length,
+        })
+        .select('id, name, image_url, cutout_image_url')
+        .single()
+      if (err || !data) throw new Error(err?.message || 'Could not save decorator')
+
+      setItems((prev) => [...prev, {
+        id: data.id,
+        kind: 'decorator',
+        label: data.name || 'Decorator',
+        originalUrl: data.image_url,
+        cutoutUrl: data.cutout_image_url,
+        geoBounds: null, // anchored screen-centre by the anchor effect
+        opacity: DEFAULT_OPACITY,
+      }])
+      setSelectedId(data.id)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Upload failed')
+    } finally {
+      setUploading(false)
     }
   }
 
+  async function handleDeleteSelected() {
+    if (!selected || selected.kind !== 'decorator') return
+    if (!confirm(`Delete decorator "${selected.label}"? This cannot be undone.`)) return
+    setDeleting(true)
+    setError(null)
+    const supabase = createBrowserClient()
+    const { error: err } = await supabase.from('map_decorators').delete().eq('id', selected.id)
+    setDeleting(false)
+    if (err) { setError(err.message); return }
+    setItems((prev) => prev.filter((it) => it.id !== selected.id))
+    setSelectedId(SITE_PLAN_ID)
+  }
+
+  // ── Save everything ────────────────────────────────────────────────────────
   async function handleConfirm() {
-    const map = mapRef.current
-    if (!map) return
     setSaving(true)
     setError(null)
-
-    const { left, top, width, height } = overlayRect
-    const cx = left + width / 2
-    const cy = top + height / 2
-
-    const rNW = rotatePoint(left, top, cx, cy, rotation)
-    const rNE = rotatePoint(left + width, top, cx, cy, rotation)
-    const rSE = rotatePoint(left + width, top + height, cx, cy, rotation)
-    const rSW = rotatePoint(left, top + height, cx, cy, rotation)
-
-    const nw = map.unproject([rNW.x, rNW.y])
-    const ne = map.unproject([rNE.x, rNE.y])
-    const se = map.unproject([rSE.x, rSE.y])
-    const sw = map.unproject([rSW.x, rSW.y])
-
-    const geoBounds = [
-      [nw.lng, nw.lat],
-      [ne.lng, ne.lat],
-      [se.lng, se.lat],
-      [sw.lng, sw.lat],
-    ]
-
-    if (onPersist) {
-      const errMsg = await onPersist(geoBounds)
-      if (errMsg) {
-        setError(errMsg)
-        setSaving(false)
-        return
-      }
-      onSaved(geoBounds)
-      return
-    }
-
-    const supabase = createBrowserClient()
-    const { error: err } = await supabase
-      .from('projects')
-      .update({ geo_bounds: geoBounds })
-      .eq('id', projectId)
-
-    if (err) {
-      setError(err.message)
+    const sitePlan = items.find((it) => it.kind === 'site-plan')
+    if (!sitePlan?.geoBounds) {
+      setError('Site plan has no position yet.')
       setSaving(false)
       return
     }
+    const supabase = createBrowserClient()
+    const { error: e1 } = await supabase
+      .from('projects')
+      .update({ geo_bounds: sitePlan.geoBounds })
+      .eq('id', projectId)
+    if (e1) { setError(e1.message); setSaving(false); return }
 
-    onSaved(geoBounds)
+    for (const it of items) {
+      if (it.kind !== 'decorator' || !it.geoBounds) continue
+      const { error: e2 } = await supabase
+        .from('map_decorators')
+        .update({ geo_bounds: it.geoBounds })
+        .eq('id', it.id)
+      if (e2) { setError(e2.message); setSaving(false); return }
+    }
+    onSaved(sitePlan.geoBounds)
   }
 
   const handleStyle: React.CSSProperties = {
@@ -362,8 +494,19 @@ export default function SitePlanGeoTagModal({
     zIndex: 10,
   }
 
+  const selPlacement = getPlacement(selectedId)
+  const rotation = selPlacement?.rotation ?? 0
   const displayRotation = ((rotation % 360) + 360) % 360
   const displayRotationSigned = rotation > 180 ? rotation - 360 : rotation < -180 ? rotation + 360 : rotation
+
+  // Site plan below, decorators above (so smaller decorators stay clickable);
+  // the selected item always renders on top.
+  const ordered = [...items].sort((a, b) => {
+    if (a.id === selectedId) return 1
+    if (b.id === selectedId) return -1
+    if (a.kind !== b.kind) return a.kind === 'site-plan' ? -1 : 1
+    return 0
+  })
 
   return (
     <div style={{
@@ -380,14 +523,25 @@ export default function SitePlanGeoTagModal({
         gap: 12, flexWrap: 'wrap',
       }}>
         <div style={{ flexShrink: 0 }}>
-          <p style={{ fontSize: 14, fontWeight: 600, margin: 0 }}>{title}</p>
+          <p style={{ fontSize: 14, fontWeight: 600, margin: 0 }}>Pin to Map</p>
           <p style={{ fontSize: 12, color: '#9ca3af', margin: '3px 0 0' }}>
-            Drag to move · Corner handles to resize · Rotation handle to rotate · Right-click drag to rotate/tilt map
+            Click an image to select · Drag to move · Corner handles resize · Rotation handle rotates · Images stay pinned while the map moves
           </p>
         </div>
 
-        {/* Rotation control */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, maxWidth: 340 }}>
+        {/* Selection indicator */}
+        <div style={{
+          display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0,
+          padding: '5px 12px', borderRadius: 999, background: '#1f2937',
+        }}>
+          <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#f59e0b', flexShrink: 0 }} />
+          <span style={{ fontSize: 12, color: '#e5e7eb', maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {selected ? selected.label : 'Nothing selected'}
+          </span>
+        </div>
+
+        {/* Rotation control (selected item) */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, maxWidth: 300 }}>
           <span style={{ fontSize: 12, color: '#9ca3af', flexShrink: 0 }}>Rotation</span>
           <input
             type="range"
@@ -395,18 +549,20 @@ export default function SitePlanGeoTagModal({
             max={180}
             step={0.5}
             value={displayRotationSigned}
-            onChange={(e) => setRotation(parseFloat(e.target.value))}
+            onChange={(e) => setRotationForSelected(parseFloat(e.target.value))}
+            disabled={!selPlacement}
             style={{ flex: 1, accentColor: '#f59e0b', cursor: 'pointer' }}
           />
           <span style={{
             fontSize: 12, color: '#f59e0b', fontFamily: 'monospace',
-            minWidth: 52, textAlign: 'right', flexShrink: 0,
+            minWidth: 44, textAlign: 'right', flexShrink: 0,
           }}>
             {Math.round(displayRotation)}°
           </span>
           <button
             type="button"
-            onClick={() => setRotation(0)}
+            onClick={() => setRotationForSelected(0)}
+            disabled={!selPlacement}
             style={{
               padding: '3px 8px', border: '1px solid #374151', borderRadius: 3,
               background: 'none', color: '#9ca3af', fontSize: 11, cursor: 'pointer',
@@ -417,38 +573,69 @@ export default function SitePlanGeoTagModal({
           </button>
         </div>
 
-        {/* Opacity control — alignment aid only (public map shows 100%) */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, maxWidth: 260 }}>
+        {/* Opacity control — SELECTED item only; alignment aid (public map shows 100%) */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, maxWidth: 220 }}>
           <span style={{ fontSize: 12, color: '#9ca3af', flexShrink: 0 }}>Opacity</span>
           <input
             type="range"
             min={0.1}
             max={1}
             step={0.05}
-            value={pinOpacity}
-            onChange={(e) => setPinOpacity(parseFloat(e.target.value))}
+            value={selected?.opacity ?? DEFAULT_OPACITY}
+            disabled={!selected}
+            onChange={(e) => {
+              const v = parseFloat(e.target.value)
+              setItems((prev) => prev.map((it) => (it.id === selectedId ? { ...it, opacity: v } : it)))
+            }}
             style={{ flex: 1, accentColor: '#f59e0b', cursor: 'pointer' }}
-            title="Fade the image to align it — the live map always shows it at 100%"
+            title="Fade the selected image to align it — the live map always shows it at 100%"
           />
           <span style={{
             fontSize: 12, color: '#f59e0b', fontFamily: 'monospace',
             minWidth: 40, textAlign: 'right', flexShrink: 0,
           }}>
-            {Math.round(pinOpacity * 100)}%
+            {Math.round((selected?.opacity ?? DEFAULT_OPACITY) * 100)}%
           </span>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-          {error && <span style={{ fontSize: 12, color: '#f87171' }}>{error}</span>}
+          {error && <span style={{ fontSize: 12, color: '#f87171', maxWidth: 260 }}>{error}</span>}
           <button
             type="button"
-            onClick={() => sitePlanImageUrl && setEditorOpen(true)}
-            disabled={saving || !sitePlanImageUrl}
-            title="Crop or cut out the image so only it shows on the map"
+            onClick={() => !uploading && fileRef.current?.click()}
+            disabled={uploading || saving}
+            title="Overlay an extra image (garden, trees, landscaping) on the map. Renders beneath the site plan on the public map."
+            style={{
+              padding: '7px 14px', border: '1px solid #4b5563', borderRadius: 4,
+              background: 'none', color: '#d1d5db', fontSize: 13, fontWeight: 500,
+              cursor: uploading ? 'not-allowed' : 'pointer',
+            }}
+          >
+            {uploading ? 'Uploading…' : '+ Add Decorator'}
+          </button>
+          <input ref={fileRef} type="file" accept="image/*" onChange={handleAddDecorator} style={{ display: 'none' }} />
+          {selected?.kind === 'decorator' && (
+            <button
+              type="button"
+              onClick={handleDeleteSelected}
+              disabled={deleting || saving}
+              style={{
+                padding: '7px 14px', border: '1px solid #7f1d1d', borderRadius: 4,
+                background: 'none', color: '#fca5a5', fontSize: 13, cursor: 'pointer',
+              }}
+            >
+              {deleting ? 'Deleting…' : '🗑 Delete'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => selected && setEditorOpen(true)}
+            disabled={saving || !selected}
+            title="Crop or cut out the selected image so only it shows on the map"
             style={{
               padding: '7px 14px', border: '1px solid #f59e0b', borderRadius: 4,
               background: 'none', color: '#fbbf24', fontSize: 13, fontWeight: 500,
-              cursor: sitePlanImageUrl ? 'pointer' : 'not-allowed',
+              cursor: selected ? 'pointer' : 'not-allowed',
             }}
           >
             ✂️ Edit Image
@@ -477,107 +664,128 @@ export default function SitePlanGeoTagModal({
         </div>
       </div>
 
-      {/* Map + overlay */}
+      {/* Map + overlays */}
       <div style={{ position: 'relative', flex: 1 }}>
         <div ref={mapContainerRef} style={{ position: 'absolute', inset: 0 }} />
 
-        {mapReady && (
-          <div
-            onMouseDown={onOverlayMouseDown}
-            style={{
-              position: 'absolute',
-              left: overlayRect.left,
-              top: overlayRect.top,
-              width: overlayRect.width,
-              height: overlayRect.height,
-              transform: `rotate(${rotation}deg)`,
-              transformOrigin: 'center center',
-              cursor: 'move',
-              border: '2px solid #f59e0b',
-              boxSizing: 'border-box',
-              userSelect: 'none',
-            }}
-          >
-            {overlayUrl && (
-              // eslint-disable-next-line @next/next/no-img-element
+        {mapReady && ordered.map((it) => {
+          const pl = getPlacement(it.id)
+          if (!pl) return null
+          const isSelected = it.id === selectedId
+          return (
+            <div
+              key={it.id}
+              onMouseDown={(e) => onItemMouseDown(e, it.id)}
+              title={it.label}
+              style={{
+                position: 'absolute',
+                left: pl.rect.left,
+                top: pl.rect.top,
+                width: pl.rect.width,
+                height: pl.rect.height,
+                transform: `rotate(${pl.rotation}deg)`,
+                transformOrigin: 'center center',
+                cursor: 'move',
+                border: isSelected ? '2px solid #f59e0b' : '1px dashed rgba(245, 158, 11, 0.45)',
+                boxSizing: 'border-box',
+                userSelect: 'none',
+                zIndex: isSelected ? 3 : it.kind === 'decorator' ? 2 : 1,
+              }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={overlayUrl}
-                alt="Site plan"
+                src={it.cutoutUrl || it.originalUrl}
+                alt={it.label}
                 draggable={false}
                 style={{
                   width: '100%', height: '100%', objectFit: 'fill',
-                  opacity: pinOpacity, display: 'block', pointerEvents: 'none',
+                  opacity: it.opacity, display: 'block', pointerEvents: 'none',
                   userSelect: 'none',
                 }}
               />
-            )}
 
-            {/* Rotation handle — top center */}
-            <div
-              onMouseDown={onRotateHandleMouseDown}
-              title="Drag to rotate"
-              style={{
-                position: 'absolute',
-                top: -36,
-                left: '50%',
-                transform: 'translateX(-50%)',
-                width: 20,
-                height: 20,
-                background: '#f59e0b',
-                border: '2px solid #fff',
-                borderRadius: '50%',
-                cursor: 'grab',
-                zIndex: 10,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              {/* stem line */}
-              <div style={{
-                position: 'absolute',
-                bottom: -16,
-                left: '50%',
-                transform: 'translateX(-50%)',
-                width: 2,
-                height: 14,
-                background: '#f59e0b',
-              }} />
-              {/* rotation icon */}
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#111" strokeWidth="2.5" strokeLinecap="round">
-                <path d="M21 12a9 9 0 1 1-9-9" />
-                <polyline points="21 3 21 9 15 9" />
-              </svg>
+              {isSelected && (
+                <>
+                  {/* Rotation handle — top center */}
+                  <div
+                    onMouseDown={onRotateHandleMouseDown}
+                    title="Drag to rotate"
+                    style={{
+                      position: 'absolute',
+                      top: -36,
+                      left: '50%',
+                      transform: 'translateX(-50%)',
+                      width: 20,
+                      height: 20,
+                      background: '#f59e0b',
+                      border: '2px solid #fff',
+                      borderRadius: '50%',
+                      cursor: 'grab',
+                      zIndex: 10,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    {/* stem line */}
+                    <div style={{
+                      position: 'absolute',
+                      bottom: -16,
+                      left: '50%',
+                      transform: 'translateX(-50%)',
+                      width: 2,
+                      height: 14,
+                      background: '#f59e0b',
+                    }} />
+                    {/* rotation icon */}
+                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#111" strokeWidth="2.5" strokeLinecap="round">
+                      <path d="M21 12a9 9 0 1 1-9-9" />
+                      <polyline points="21 3 21 9 15 9" />
+                    </svg>
+                  </div>
+
+                  {/* NW handle */}
+                  <div onMouseDown={(e) => onHandleMouseDown(e, 'nw')}
+                    style={{ ...handleStyle, top: -7, left: -7, cursor: 'nwse-resize' }} />
+                  {/* NE handle */}
+                  <div onMouseDown={(e) => onHandleMouseDown(e, 'ne')}
+                    style={{ ...handleStyle, top: -7, right: -7, cursor: 'nesw-resize' }} />
+                  {/* SE handle */}
+                  <div onMouseDown={(e) => onHandleMouseDown(e, 'se')}
+                    style={{ ...handleStyle, bottom: -7, right: -7, cursor: 'nwse-resize' }} />
+                  {/* SW handle */}
+                  <div onMouseDown={(e) => onHandleMouseDown(e, 'sw')}
+                    style={{ ...handleStyle, bottom: -7, left: -7, cursor: 'nesw-resize' }} />
+                </>
+              )}
             </div>
-
-            {/* NW handle */}
-            <div onMouseDown={(e) => onHandleMouseDown(e, 'nw')}
-              style={{ ...handleStyle, top: -7, left: -7, cursor: 'nwse-resize' }} />
-            {/* NE handle */}
-            <div onMouseDown={(e) => onHandleMouseDown(e, 'ne')}
-              style={{ ...handleStyle, top: -7, right: -7, cursor: 'nesw-resize' }} />
-            {/* SE handle */}
-            <div onMouseDown={(e) => onHandleMouseDown(e, 'se')}
-              style={{ ...handleStyle, bottom: -7, right: -7, cursor: 'nwse-resize' }} />
-            {/* SW handle */}
-            <div onMouseDown={(e) => onHandleMouseDown(e, 'sw')}
-              style={{ ...handleStyle, bottom: -7, left: -7, cursor: 'nesw-resize' }} />
-          </div>
-        )}
+          )
+        })}
       </div>
 
-      {editorOpen && sitePlanImageUrl && (
+      {editorOpen && selected && (
         <ImageCutoutEditor
-          imageUrl={sitePlanImageUrl}
+          imageUrl={selected.originalUrl}
           companyId={companyId}
           projectId={projectId}
-          title={cutoutOptions?.title}
-          uploadPath={cutoutOptions?.uploadPath}
-          bucket={cutoutOptions?.bucket}
-          onPersist={cutoutOptions?.onPersist}
+          title={selected.kind === 'site-plan' ? 'Cut Out Map Overlay' : 'Cut Out Decorator'}
+          uploadPath={selected.kind === 'decorator'
+            ? `${companyId}/${projectId}/decorators/${selected.id}-cutout.png`
+            : undefined}
+          bucket={selected.kind === 'decorator' ? 'project-media' : undefined}
+          onPersist={selected.kind === 'decorator'
+            ? async (url) => {
+                const supabase = createBrowserClient()
+                const { error: err } = await supabase
+                  .from('map_decorators')
+                  .update({ cutout_image_url: url })
+                  .eq('id', selected.id)
+                return err ? err.message : null
+              }
+            : undefined}
           onClose={() => setEditorOpen(false)}
           onSaved={(url) => {
-            setOverlayUrl(url || sitePlanImageUrl)
+            setItems((prev) => prev.map((it) => (it.id === selectedId ? { ...it, cutoutUrl: url } : it)))
             setEditorOpen(false)
           }}
         />

@@ -72,9 +72,9 @@ export default function SitePlanGeoTagger({
               }} />
               <span style={{ fontSize: 12, color: '#6b7280' }}>
                 {geoBounds
-                  ? 'Georeferenced — site plan will appear on the public map at high zoom'
+                  ? 'Georeferenced — site plan will appear on the public map at high zoom. Decorators are placed in the same editor.'
                   : sitePlanImageUrl
-                    ? 'Not georeferenced — click Pin to Map to position the site plan'
+                    ? 'Not georeferenced — click Pin to Map to position the site plan and its decorators'
                     : 'Upload a site plan image above and save before pinning to map'}
               </span>
             </div>

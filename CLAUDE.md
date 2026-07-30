@@ -21,6 +21,13 @@ Working Style (read first)
   and propose the better alternative. Do not blindly implement. The user has explicitly
   asked to be pushed back on; agreeing just to be agreeable is a failure, not politeness.
   After raising the concern, defer to the user's final decision.
+- DELETE DEAD CODE ON SIGHT. If you find a component, export, helper, route, or file with
+  zero references anywhere in the repo, remove it — don't leave it "just in case"; git has
+  the history. Verify first with a repo-wide search for EVERY exported symbol (not just the
+  filename), since a file can be dead while one of its exports is still imported elsewhere.
+  Drop the now-empty directory too, and run `tsc --noEmit` after. Dead code is not harmless:
+  a stale duplicate of a live component (e.g. two pricing panels with opposite formulas) will
+  eventually be read as the source of truth and produce wrong data.
 
 Core Stack
 - Next.js 16 App Router, TypeScript, Tailwind CSS v4.
@@ -135,12 +142,17 @@ Known Gotchas
   `e.stopPropagation()` on `onPointerDown`. Plot polygons do the OPPOSITE — they must NOT
   stop pointerdown propagation, because the viewport handler needs the event to run the
   hit-test and set up tap/pan. Selection happens at the viewport level, not on the polygon.
-- Landmark route double-pin: `LandmarkRoute.tsx` draws only the route line. Do NOT add
-  a destination marker there — `MaplibreMap.tsx` already places landmark markers for all
-  `panelData.landmarks`. Adding one in the route component creates a duplicate.
+- Landmark route double-pin: `LandmarkRoute.tsx` draws only route lines + midpoint distance
+  badges. Do NOT add destination/landmark markers there — `MaplibreMap.tsx` already places
+  landmark pins (company-wide `landmarks` prop) and project pins. Adding one in the route
+  component creates a duplicate.
 - Landmark pin hover: never apply `transform` or `translateY` to the MapLibre marker
   wrapper element — it shifts the geo-anchor. Animate only an inner child element,
   same pattern as `.project-pin` inside `.project-pin-wrapper` in `project-pin.css`.
+  Also never set `position` on the marker root classes: same specificity as maplibre's
+  `.maplibregl-marker { position:absolute }`, so bundle order decides and every pin can
+  fall into layout flow (full-width, wrong place). The marker root is already a
+  containing block for absolute children (`.pin-card` relies on this).
 - GSAP/Lenis isolation: GSAP + Lenis are loaded only on routes with animations (landing, project
   landing). Non-animated routes (/book, /plan, /plot, /documents) are Server Components that don't
   pay the animation bundle cost. AnimationsProvider wraps animation-heavy routes.
@@ -170,6 +182,15 @@ Known Gotchas
   NOT add an anon storage read policy. `PdfViewer.tsx` renders pages with pdf.js (react-pdf) so
   mobile scrolling works and the signed URL is never shown; a bare `<iframe src=pdf>` won't scroll
   multi-page PDFs on iOS.
+- Pricing convention (`PlotPricing.tsx` is the ONLY live pricing component — via PlotDetailView
+  and PlotPricingLive): `cost_per_sqft` is the BASE rate EXCLUDING premiums, base = rate × area,
+  and `total_price` is the ALL-IN total (base + every `plot_charges` row). Facing/corner/park
+  premiums must be itemised as `per_sqft` charges, never folded into the rate — the panel shows
+  buyers what each premium costs and why. (A dead `PricingBreakdown.tsx` encoding the OPPOSITE
+  formula — total_price as base — was deleted; don't reintroduce that shape.)
+- `percentage` charges compute on base only (rate × area), NOT base + other charges. A stamp-
+  duty/registration line levied on base+premium must therefore be stored as `flat` with the exact
+  rupee amount and the rate named in the label — see Harihara P1A. Re-derive it if area/rate change.
 
 Multi-Tenant (READ before touching routing, proxy, RLS, or SEO)
 - The app is MULTI-TENANT: one `companies` row per client, served at
@@ -221,7 +242,7 @@ Subscription / Billing (SaaS — sales-led, manual billing, Razorpay-ready)
 
 Storage tenant isolation (read before touching uploads)
 - Every upload is namespaced under `{companyId}/…`. `FileUpload` prepends it; direct
-  uploaders (`MapDecoratorManager`, `BulkEditModal`) build the prefix themselves. The
+  uploaders (`SitePlanGeoTagModal`, `LandmarkManager`, `BulkEditModal`) build the prefix themselves. The
   `/api/storage/upload-url` route ENFORCES that a non-super admin's `path` starts with their
   own `company_id/` — so a tenant can't overwrite another tenant's files even by guessing a
   project id. Supers (company_id null) are unrestricted. Every uploader must pass `companyId`.
@@ -260,14 +281,24 @@ Map view (per project) — ONE image + cutout
   `map_overlay_image_url` — a SAME-DIMENSIONS transparent-PNG cutout of that same image,
   produced by the brush cutout tool (Pin to Map → Edit Image, `ImageCutoutEditor.tsx`:
   Remove/Keep brushes, undo, exports via destination-out). Same dims ⇒ same polygon space;
-  never introduce a differently-sized map image.
+  never introduce a differently-sized map image. Pin to Map (`SitePlanGeoTagModal`) is the
+  SINGLE editor for the site plan AND decorators: geo-anchored multi-item canvas (items
+  re-project on map 'move'; geo bounds are the source of truth, screen rects derived),
+  click-to-select, Edit Image / Delete / rotation act on the selection, Confirm saves the
+  site plan to projects.geo_bounds and every decorator to map_decorators.geo_bounds.
+  There is NO separate decorator manager UI (MapDecoratorManager was deleted).
 - `SitePlanLayer` raster opacity is ZOOM-INTERPOLATED: 14.4→0, 16.4→full (layer mounts at
   zoom≥14, so it never pops). Pin-click entry eases to zoom 16.6 so the render dissolves in;
   zooming out fades it to 0. Landmark route line ('landmark-route-line') must stay ABOVE the
   plan/plot layers — SitePlanLayer inserts its layers with `beforeRoute()`.
 - Landmark routing (`LandmarkRoute.tsx`): OSRM demo server, dashed straight-line fallback on
-  failure, `onRoute` → camera fits the FULL route. `router.project-osrm.org` must stay in the
-  CSP connect-src (next.config.ts) or prod routing silently dies.
+  failure, `onRoutes` → camera fits ALL routes. Landmarks are COMPANY-wide (`landmarks.company_id`;
+  the old `project_id` column is dropped). No project selected → routes
+  to every project; project selected → single route. ALL routes live in ONE geojson source under
+  the fixed layer id 'landmark-route-line' (+ '-dash' twin directly above it) because
+  SitePlanLayer.beforeRoute() anchors to that exact id — never switch to per-destination layer ids.
+  `router.project-osrm.org` must stay in the CSP connect-src (next.config.ts) or prod routing
+  silently dies.
 - Pinning-tool opacity slider is a TRANSIENT alignment aid only (not persisted).
 - `map_view_enabled` (default true) gates ONLY the on-map plot overlay; the site-plan viewer
   is ALWAYS available. Add `map_view_enabled` to any new `MapProject` query.

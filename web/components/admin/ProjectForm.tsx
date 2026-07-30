@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import FileUpload from './FileUpload'
 import SitePlanGeoTagger from './SitePlanGeoTagger'
-import MapDecoratorManager from './MapDecoratorManager'
 import { createBrowserClient } from '@/lib/supabase/client'
 import type { Tables } from '@/types/database'
 import { RESERVED_PROJECT_SLUGS } from '@/lib/tenant'
@@ -322,14 +321,6 @@ export default function ProjectForm({ project, companies }: ProjectFormProps) {
           />
         )}
 
-        {isEdit && (
-          <MapDecoratorManager
-            projectId={formId}
-            companyId={companyId}
-            projectLat={latitude ? parseFloat(latitude) : null}
-            projectLng={longitude ? parseFloat(longitude) : null}
-          />
-        )}
       </div>
 
       {/* ── Map view ─────────────────────────────────────────────────────── */}
