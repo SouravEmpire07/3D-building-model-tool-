@@ -96,6 +96,33 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
       // driving directions stay visible over the site plan.
       const beforeRoute = () => (map.getLayer('landmark-route-line') ? 'landmark-route-line' : undefined)
 
+      // Layers are ADDED at opacity 0 and eased up to their zoom-faded target so
+      // the site view materialises smoothly on pin-click instead of popping in
+      // whenever the async fetch lands mid-flight. restoreInstantAfter puts the
+      // transition back to 0ms once the fade completes (plot-fill needs instant
+      // transitions for hover feedback via feature-state).
+      const FADE_IN_MS = 1100
+      const fadeInLayer = (
+        layerId: string,
+        prop: 'raster-opacity' | 'fill-opacity' | 'line-opacity',
+        target: unknown,
+        restoreInstantAfter = false,
+      ) => {
+        requestAnimationFrame(() => {
+          try {
+            map.setPaintProperty(layerId, `${prop}-transition`, { duration: FADE_IN_MS, delay: 0 })
+            map.setPaintProperty(layerId, prop, target as never)
+            if (restoreInstantAfter) {
+              setTimeout(() => {
+                try {
+                  map.setPaintProperty(layerId, `${prop}-transition`, { duration: 0, delay: 0 })
+                } catch { /* layer removed before the fade finished — ignore */ }
+              }, FADE_IN_MS + 120)
+            }
+          } catch { /* layer removed mid-frame — ignore */ }
+        })
+      }
+
       // Aesthetic rounded plot corners (mirrors the site viewer's
       // roundedPolygonPath): each vertex becomes a small quadratic arc, sampled
       // into segments in IMAGE-PIXEL space before projecting to lat/lng.
@@ -151,11 +178,9 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
           id: layerId,
           type: 'raster',
           source: srcId,
-          paint: {
-            'raster-opacity': zoomFade(typeof deco.opacity === 'number' ? deco.opacity : 1),
-            'raster-fade-duration': 0,
-          },
+          paint: { 'raster-opacity': 0, 'raster-fade-duration': 0 },
         }, beforeRoute())
+        fadeInLayer(layerId, 'raster-opacity', zoomFade(typeof deco.opacity === 'number' ? deco.opacity : 1))
         decoratorSourceIds.push(srcId)
         decoratorLayerIds.push(layerId)
       }
@@ -177,8 +202,9 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
           id: 'site-plan-raster',
           type: 'raster',
           source: 'site-plan-image',
-          paint: { 'raster-opacity': zoomFade(1), 'raster-fade-duration': 0 },
+          paint: { 'raster-opacity': 0, 'raster-fade-duration': 0 },
         }, beforeRoute())
+        fadeInLayer('site-plan-raster', 'raster-opacity', zoomFade(1))
       }
 
       // ── Build GeoJSON features ─────────────────────────────────────
@@ -243,6 +269,15 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
           promoteId: 'id',
         })
 
+        // Composite zoom+feature-state expression: the polygons ride the SAME
+        // 14.4→16.4 fade band as the site-plan raster, so zooming out dissolves
+        // plan and plots together instead of leaving bare polygons floating.
+        const fillOpacityTarget = [
+          'interpolate', ['linear'], ['zoom'],
+          14.4, 0,
+          16.4, ['case', ['boolean', ['feature-state', 'hover'], false], 0.55, 0.3],
+        ] as unknown as number
+
         map.addLayer({
           id: 'plot-fill',
           type: 'fill',
@@ -251,18 +286,19 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
           paint: {
             'fill-color': [
               'match', ['get', 'status'],
-              'available', STATUS_COLOR.available,
-              'booked',    STATUS_COLOR.booked,
-              'sold',      STATUS_COLOR.sold,
+              'available',   STATUS_COLOR.available,
+              'booked',      STATUS_COLOR.booked,
+              'sold',        STATUS_COLOR.sold,
+              'negotiation', STATUS_COLOR.negotiation,
               STATUS_COLOR.blocked,
             ],
-            'fill-opacity': [
-              'case', ['boolean', ['feature-state', 'hover'], false], 0.55, 0.3,
-            ],
-            // Kill the default 300ms paint transition so hover feedback is instant
+            'fill-opacity': 0,
+            // Instant transitions for hover feedback — fadeInLayer temporarily
+            // lengthens this for the mount fade, then restores 0.
             'fill-opacity-transition': { duration: 0, delay: 0 },
           },
         }, beforeRoute())
+        fadeInLayer('plot-fill', 'fill-opacity', fillOpacityTarget, true)
 
         map.addLayer({
           id: 'plot-outline',
@@ -271,15 +307,17 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
           paint: {
             'line-color': [
               'match', ['get', 'status'],
-              'available', STATUS_COLOR.available,
-              'booked',    STATUS_COLOR.booked,
-              'sold',      STATUS_COLOR.sold,
+              'available',   STATUS_COLOR.available,
+              'booked',      STATUS_COLOR.booked,
+              'sold',        STATUS_COLOR.sold,
+              'negotiation', STATUS_COLOR.negotiation,
               STATUS_COLOR.blocked,
             ],
             'line-width': 1.5,
-            'line-opacity': 0.9,
+            'line-opacity': 0,
           },
         }, beforeRoute())
+        fadeInLayer('plot-outline', 'line-opacity', zoomFade(0.9))
       }
 
       // ── Hover ──────────────────────────────────────────────────────
@@ -392,10 +430,10 @@ export default function SitePlanLayer({ map, projectId, onPlotClick }: Props) {
 
   if (!ready) return null
 
-  const counts: StatusCounts = { available: 0, booked: 0, sold: 0, blocked: 0, total: 0 }
+  const counts: StatusCounts = { available: 0, booked: 0, sold: 0, blocked: 0, negotiation: 0, total: 0 }
   for (const f of allFeaturesRef.current) {
-    const s = (f.properties?.status as 'available' | 'booked' | 'sold' | 'blocked') ?? 'blocked'
-    if (s === 'available' || s === 'booked' || s === 'sold' || s === 'blocked') counts[s]++
+    const s = (f.properties?.status as keyof Omit<StatusCounts, 'total'>) ?? 'blocked'
+    if (s in counts) counts[s]++
     counts.total++
   }
   if (counts.total === 0) return null

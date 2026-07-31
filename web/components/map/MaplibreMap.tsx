@@ -266,14 +266,17 @@ export default function MaplibreMap({ projects, landmarks, initialSlug, logoDark
 
     // Glide in past the overlay's zoom-fade band (14.4 → 16.4, see
     // SitePlanLayer) so the site render dissolves IN as the camera arrives and
-    // lands fully opaque over the plots. Page-entry (?project=) gets a SLOW
-    // cinematic fly-in from the wide view; a pin click stays snappier.
+    // lands fully opaque over the plots. Page-entry (?project=) gets the
+    // slowest cinematic fly-in from the wide view; a pin click is a touch
+    // quicker but still unhurried — the overlay layers also fade in on mount
+    // (SitePlanLayer FADE_IN_MS), so plan + plots materialise with the camera
+    // instead of flashing open.
     if (mapRef.current && project.latitude != null && project.longitude != null) {
       mapRef.current.flyTo({
         center: [project.longitude, project.latitude],
         zoom: 16.6,
         padding: { right: PANEL_W, top: 0, bottom: 0, left: 0 },
-        duration: cinematic ? 3600 : 1400,
+        duration: cinematic ? 3600 : 2800,
         essential: true,
       })
     }
