@@ -7,7 +7,7 @@ import BulkEditModal from '@/components/admin/BulkEditModal'
 import type { Tables } from '@/types/database'
 
 type Plot = Tables<'plots'>
-type PlotStatus = 'available' | 'booked' | 'sold' | 'blocked'
+type PlotStatus = 'available' | 'booked' | 'sold' | 'blocked' | 'negotiation'
 
 interface PlotListProps {
   plots: Plot[]
@@ -21,6 +21,7 @@ const STATUS_COLORS: Record<PlotStatus, string> = {
   booked: '#ef4444',
   sold: '#7f1d1d',
   blocked: '#9ca3af',
+  negotiation: '#f59e0b',
 }
 
 const STATUS_LABELS: Record<PlotStatus, string> = {
@@ -28,6 +29,7 @@ const STATUS_LABELS: Record<PlotStatus, string> = {
   booked: 'Booked',
   sold: 'Sold',
   blocked: 'Blocked',
+  negotiation: 'Negotiation',
 }
 
 function formatCurrency(n: number | null) {
@@ -209,6 +211,7 @@ export default function PlotList({ plots: initialPlots, projectId, companyId }: 
             <option value="booked">Booked</option>
             <option value="sold">Sold</option>
             <option value="blocked">Blocked</option>
+            <option value="negotiation">Negotiation</option>
           </select>
           <select value={phaseFilter} onChange={(e) => setPhaseFilter(e.target.value)} className={selectCls}>
             <option value="all">All phases</option>
@@ -342,7 +345,7 @@ export default function PlotList({ plots: initialPlots, projectId, companyId }: 
                             onClick={() => setOpenDropdown(null)}
                           />
                           <div className="absolute left-0 top-full mt-1 z-20 bg-white rounded-lg border border-gray-200 shadow-lg overflow-hidden min-w-[130px]">
-                            {(['available', 'booked', 'sold', 'blocked'] as PlotStatus[]).map((s) => (
+                            {(['available', 'booked', 'sold', 'blocked', 'negotiation'] as PlotStatus[]).map((s) => (
                               <button
                                 key={s}
                                 onClick={() => handleStatusChange(plot.id, s)}

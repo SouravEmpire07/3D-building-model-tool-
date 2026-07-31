@@ -45,12 +45,13 @@ Hard Rules
 - Never expose `SUPABASE_SERVICE_ROLE_KEY` in client code.
 - Never store Supabase session access tokens in localStorage or sessionStorage.
 - Never block lead submission on CRM push failure. Save to DB first.
-- Plot status is exactly: `available`, `booked`, `sold`, `blocked`.
+- Plot status is exactly: `available`, `booked`, `sold`, `blocked`, `negotiation`.
 - Status colors are locked:
   - available: `#22c55e`
   - booked: `#ef4444`
   - sold: `#7f1d1d`
   - blocked: `#9ca3af`
+  - negotiation: `#f59e0b`
 - All `/admin/*` routes must stay protected by `web/proxy.ts` if present. Do not recreate deprecated `middleware.ts` patterns.
 - No Shadcn/Radix/MUI/component libraries.
 - No Three.js, WebGL, R3F, Framer Motion, or canvas animation.

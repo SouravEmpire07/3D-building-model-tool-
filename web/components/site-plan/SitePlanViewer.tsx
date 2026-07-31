@@ -279,7 +279,7 @@ export default function SitePlanViewer({
   const priceFilterActive = priceRange[0] > 0 || priceRange[1] < priceCeil
 
   const counts: StatusCounts = useMemo(() => {
-    const c = { available: 0, booked: 0, sold: 0, blocked: 0, total: 0 }
+    const c = { available: 0, booked: 0, sold: 0, blocked: 0, negotiation: 0, total: 0 }
     for (const p of plots) {
       const s = statusById[p.id] ?? p.status
       c[s]++

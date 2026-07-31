@@ -8,6 +8,7 @@ const STATUS = [
   { key: 'booked', label: 'Booked', color: '#ef4444' },
   { key: 'sold', label: 'Sold', color: '#7f1d1d' },
   { key: 'blocked', label: 'Blocked', color: '#9ca3af' },
+  { key: 'negotiation', label: 'Negotiation', color: '#f59e0b' },
 ] as const
 
 export type ProjectRow = {
@@ -16,7 +17,7 @@ export type ProjectRow = {
   slug: string
   is_published: boolean
   created_at: string | null
-  counts: { total: number; available: number; booked: number; sold: number; blocked: number }
+  counts: { total: number; available: number; booked: number; sold: number; blocked: number; negotiation: number }
 }
 
 export default function ProjectsTable({ projects }: { projects: ProjectRow[] }) {

@@ -40,12 +40,14 @@ const STATUS_COLOR: Record<string, string> = {
   booked: '#ef4444',
   sold: '#7f1d1d',
   blocked: '#9ca3af',
+  negotiation: '#f59e0b',
 }
 const STATUS_LABEL: Record<string, string> = {
   available: 'Available',
   booked: 'Booked',
   sold: 'Sold',
   blocked: 'Blocked',
+  negotiation: 'Negotiation',
 }
 
 export type Snap = 'mini' | 'peek' | 'full'

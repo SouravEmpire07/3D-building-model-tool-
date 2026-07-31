@@ -33,6 +33,7 @@ const STATUS_COLORS: Record<PlotStatus, string> = {
   booked: '#ef4444',
   sold: '#7f1d1d',
   blocked: '#9ca3af',
+  negotiation: '#f59e0b',
 }
 
 function polygonStyle(status: PlotStatus, highlighted = false): L.PathOptions {

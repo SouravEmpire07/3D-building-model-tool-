@@ -13,12 +13,14 @@ export const STATUS_COLOR: Record<string, string> = {
   booked: '#ef4444',
   sold: '#7f1d1d',
   blocked: '#9ca3af',
+  negotiation: '#f59e0b',
 }
 export const STATUS_LABEL: Record<string, string> = {
   available: 'Available',
   booked: 'Booked',
   sold: 'Sold',
   blocked: 'Blocked',
+  negotiation: 'Negotiation',
 }
 
 // Canonical compass order so the Facing dropdown is always sorted sensibly.
@@ -32,6 +34,7 @@ export type StatusCounts = {
   booked: number
   sold: number
   blocked: number
+  negotiation: number
   total: number
 }
 
@@ -162,7 +165,7 @@ function FilterBar({
 
   const statusOptions: DropdownOption[] = [
     { value: 'all', label: 'All' },
-    ...(['available', 'booked', 'sold', 'blocked'] as const).map((s) => ({
+    ...(['available', 'booked', 'sold', 'blocked', 'negotiation'] as const).map((s) => ({
       value: s, label: STATUS_LABEL[s], color: STATUS_COLOR[s],
     })),
   ]
@@ -301,7 +304,7 @@ function FilterBar({
             flexWrap: 'wrap',
           }}
         >
-          {(['available', 'booked', 'sold', 'blocked'] as const).map((s) => (
+          {(['available', 'booked', 'sold', 'blocked', 'negotiation'] as const).map((s) => (
             <span key={s} style={{ display: 'flex', alignItems: 'center', gap: 5, fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--n-600)' }}>
               <span style={{ width: 9, height: 9, borderRadius: '50%', background: STATUS_COLOR[s] }} />
               {STATUS_LABEL[s]}
