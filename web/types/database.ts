@@ -224,6 +224,38 @@ export type Database = {
           },
         ]
       }
+      landlords: {
+        Row: {
+          color: string
+          company_id: string
+          created_at: string
+          id: string
+          name: string
+        }
+        Insert: {
+          color?: string
+          company_id: string
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          color?: string
+          company_id?: string
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "landlords_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       landmarks: {
         Row: {
           company_id: string
@@ -407,6 +439,36 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "plot_images_plot_id_fkey"
+            columns: ["plot_id"]
+            isOneToOne: false
+            referencedRelation: "plots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      plot_landlords: {
+        Row: {
+          landlord_id: string
+          plot_id: string
+        }
+        Insert: {
+          landlord_id: string
+          plot_id: string
+        }
+        Update: {
+          landlord_id?: string
+          plot_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plot_landlords_landlord_id_fkey"
+            columns: ["landlord_id"]
+            isOneToOne: false
+            referencedRelation: "landlords"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "plot_landlords_plot_id_fkey"
             columns: ["plot_id"]
             isOneToOne: false
             referencedRelation: "plots"

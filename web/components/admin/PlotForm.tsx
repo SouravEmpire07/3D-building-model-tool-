@@ -1,9 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createBrowserClient } from '@/lib/supabase/client'
 import FileUpload from '@/components/admin/FileUpload'
+import { nextLandlordColor } from '@/lib/landlords'
 import type { Tables, Enums, Json } from '@/types/database'
 
 type Plot = Tables<'plots'>
@@ -11,6 +12,7 @@ type PlotImage = Tables<'plot_images'>
 type PlotDocument = Tables<'plot_documents'>
 type PlotCharge = Tables<'plot_charges'>
 type PlotFacing = Enums<'plot_facing'>
+type Landlord = Tables<'landlords'>
 
 interface SiteDimension {
   north_ft?: number
@@ -114,10 +116,67 @@ export default function PlotForm({
   const [addingDoc, setAddingDoc] = useState(false)
   const [docError, setDocError] = useState<string | null>(null)
 
+  // Ownership (internal): company landlords + this plot's assignments.
+  const [landlords, setLandlords] = useState<Landlord[]>([])
+  const [selectedLandlordIds, setSelectedLandlordIds] = useState<string[]>([])
+  const [newLandlordName, setNewLandlordName] = useState('')
+  const [addingLandlord, setAddingLandlord] = useState(false)
+  const [landlordError, setLandlordError] = useState<string | null>(null)
+
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
+
+  useEffect(() => {
+    const supabase = createBrowserClient()
+    let cancelled = false
+    async function load() {
+      const { data: lls } = await supabase
+        .from('landlords')
+        .select('*')
+        .eq('company_id', companyId)
+        .order('name')
+      if (!cancelled && lls) setLandlords(lls)
+
+      if (plot) {
+        const { data: assigned } = await supabase
+          .from('plot_landlords')
+          .select('landlord_id')
+          .eq('plot_id', plot.id)
+        if (!cancelled && assigned) setSelectedLandlordIds(assigned.map((a) => a.landlord_id))
+      }
+    }
+    load()
+    return () => { cancelled = true }
+  }, [companyId, plot])
+
+  function toggleLandlord(id: string) {
+    setSelectedLandlordIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    )
+  }
+
+  async function handleAddLandlord() {
+    const name = newLandlordName.trim()
+    if (!name) return
+    setAddingLandlord(true)
+    setLandlordError(null)
+    const supabase = createBrowserClient()
+    const { data, error: insertError } = await supabase
+      .from('landlords')
+      .insert({ company_id: companyId, name, color: nextLandlordColor(landlords) })
+      .select()
+      .single()
+    setAddingLandlord(false)
+    if (insertError || !data) {
+      setLandlordError(insertError?.message ?? 'Could not add landlord.')
+      return
+    }
+    setLandlords((prev) => [...prev, data].sort((a, b) => a.name.localeCompare(b.name)))
+    setSelectedLandlordIds((prev) => [...prev, data.id])
+    setNewLandlordName('')
+  }
 
   function showToast(msg: string) {
     setToast(msg)
@@ -206,6 +265,14 @@ export default function PlotForm({
     }
 
     if (plotId) {
+      // Ownership (delete + reinsert, same pattern as charges).
+      await supabase.from('plot_landlords').delete().eq('plot_id', plotId)
+      if (selectedLandlordIds.length > 0) {
+        await supabase
+          .from('plot_landlords')
+          .insert(selectedLandlordIds.map((landlord_id) => ({ plot_id: plotId!, landlord_id })))
+      }
+
       await supabase.from('plot_charges').delete().eq('plot_id', plotId)
 
       if (charges.length > 0) {
@@ -446,6 +513,69 @@ export default function PlotForm({
             </div>
           </div>
         </div>
+      </section>
+
+      {/* Ownership — internal metadata, never shown to clients */}
+      <section className="bg-white rounded-lg border border-gray-200 p-6 space-y-4">
+        <div>
+          <h2 className="text-sm font-semibold text-gray-900 uppercase tracking-wide">Ownership</h2>
+          <p className="mt-1 text-xs text-gray-400">
+            Landlord(s) who own this plot. Internal only — never shown on the public site.
+          </p>
+        </div>
+
+        {landlords.length === 0 ? (
+          <p className="text-sm text-gray-400">No landlords yet — add the first one below.</p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {landlords.map((ll) => {
+              const selected = selectedLandlordIds.includes(ll.id)
+              return (
+                <button
+                  key={ll.id}
+                  type="button"
+                  onClick={() => toggleLandlord(ll.id)}
+                  aria-pressed={selected}
+                  className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-sm transition-colors ${
+                    selected
+                      ? 'border-gray-900 bg-gray-900 text-white'
+                      : 'border-gray-300 bg-white text-gray-700 hover:border-gray-500'
+                  }`}
+                >
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ background: ll.color }}
+                  />
+                  {ll.name}
+                  {selected && <span className="text-xs">✓</span>}
+                </button>
+              )
+            })}
+          </div>
+        )}
+
+        <div className="flex gap-2 items-center border-t border-gray-100 pt-4">
+          <input
+            type="text"
+            placeholder="New landlord name"
+            value={newLandlordName}
+            onChange={(e) => setNewLandlordName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddLandlord() } }}
+            className="flex-1 px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+          />
+          <button
+            type="button"
+            onClick={handleAddLandlord}
+            disabled={!newLandlordName.trim() || addingLandlord}
+            className="px-4 py-2 text-sm font-medium text-gray-700 border border-gray-300 rounded-md hover:bg-gray-50 transition-colors disabled:opacity-50"
+          >
+            {addingLandlord ? 'Adding…' : '+ Add landlord'}
+          </button>
+        </div>
+        {landlordError && <p className="text-xs text-red-600">{landlordError}</p>}
+        <p className="text-xs text-gray-400">
+          Ownership is saved with the plot. Colours can be changed from the Site View page.
+        </p>
       </section>
 
       {/* Pricing */}

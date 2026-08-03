@@ -71,6 +71,9 @@ Security Invariants (read before touching auth, RLS, uploads, or public forms)
   is_active) select id, email, true from auth.users where email = '…'`.
 - Public signups must stay DISABLED in Supabase Auth; phone OTP was removed. The only
   authenticated users are admins.
+- Plot ownership (`landlords` / `plot_landlords`) is INTERNAL admin metadata: RLS has NO
+  anon SELECT policy — never add one, and never render ownership on public pages. Admin-only
+  surfaces: /admin/view (Site View) and the PlotForm Ownership section.
 - Public lead/booking writes go ONLY through the service-role API routes, which call
   `guardSubmission()` (`lib/abuse-guard.ts` → `check_submission_quota`): per-IP(HMAC)/
   device-fingerprint/phone limits + distinct-number spam check + Cloudflare Turnstile.

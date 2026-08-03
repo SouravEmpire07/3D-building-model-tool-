@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { createBrowserClient } from '@/lib/supabase/client'
 import FilterBar, { STATUS_COLOR, areaBucketKey, sortAreaBuckets, priceScale, type StatusCounts } from './FilterBar'
 import PlotPopup from './PlotPopup'
+import { normalizePolygon, roundedPolygonPath } from './geometry'
 import { dimensionKey, type PlotStatus, type SitePlanPlot, type SitePlanProject } from './types'
 
 interface Props {
@@ -36,34 +37,6 @@ const MAX_ZOOM_MULTIPLIER = 6
 // Corner radius (image-pixel space) for the aesthetic rounded plot polygons.
 const PLOT_CORNER_RADIUS = 13
 
-/**
- * Build an SVG path for a polygon with rounded corners. Each vertex is replaced
- * by a quadratic curve tucked in by `radius` along both adjacent edges (clamped
- * to half the shorter edge so small plots don't self-overlap).
- */
-function roundedPolygonPath(pts: [number, number][], radius: number): string {
-  const n = pts.length
-  if (n < 3) return ''
-  let d = ''
-  for (let i = 0; i < n; i++) {
-    const prev = pts[(i - 1 + n) % n]
-    const curr = pts[i]
-    const next = pts[(i + 1) % n]
-    const v1x = prev[0] - curr[0]
-    const v1y = prev[1] - curr[1]
-    const v2x = next[0] - curr[0]
-    const v2y = next[1] - curr[1]
-    const len1 = Math.hypot(v1x, v1y) || 1
-    const len2 = Math.hypot(v2x, v2y) || 1
-    const r = Math.min(radius, len1 / 2, len2 / 2)
-    const p1x = curr[0] + (v1x / len1) * r
-    const p1y = curr[1] + (v1y / len1) * r
-    const p2x = curr[0] + (v2x / len2) * r
-    const p2y = curr[1] + (v2y / len2) * r
-    d += `${i === 0 ? 'M' : 'L'} ${p1x.toFixed(2)} ${p1y.toFixed(2)} Q ${curr[0].toFixed(2)} ${curr[1].toFixed(2)} ${p2x.toFixed(2)} ${p2y.toFixed(2)} `
-  }
-  return d + 'Z'
-}
 // CSS perspective distance for the tilt. MUST match the viewport's `perspective`
 // style so our custom hit-test unprojects with the same camera the browser renders.
 const PERSPECTIVE = 1400
@@ -970,26 +943,6 @@ export default function SitePlanViewer({
       </div>
     </div>
   )
-}
-
-function normalizePolygon(coords: [number, number][] | null, imageW: number, imageH: number): [number, number][] | null {
-  if (!Array.isArray(coords) || coords.length < 3) return null
-
-  const normalized: [number, number][] = []
-  for (const coord of coords) {
-    if (!Array.isArray(coord) || coord.length < 2) return null
-    const x = Number(coord[0])
-    // DB stores lat from Leaflet CRS.Simple where lat=0 is image bottom and
-    // lat=imageH is image top. SVG y-axis runs top-to-bottom, so we flip.
-    const y = Number(coord[1])
-    if (!Number.isFinite(x) || !Number.isFinite(y)) return null
-    normalized.push([
-      Math.min(Math.max(x, 0), imageW),
-      Math.min(Math.max(imageH - y, 0), imageH),
-    ])
-  }
-
-  return normalized
 }
 
 // ── 4×4 matrix helpers (row-major, length-16 flat arrays) for hit-testing ──
