@@ -20,7 +20,7 @@ export interface AbuseResult {
 }
 
 // Client IP from Vercel/proxy headers (leftmost X-Forwarded-For entry).
-export function clientIp(request: NextRequest): string | null {
+function clientIp(request: NextRequest): string | null {
   const xff = request.headers.get('x-forwarded-for')
   if (xff) return xff.split(',')[0]?.trim() || null
   return request.headers.get('x-real-ip')

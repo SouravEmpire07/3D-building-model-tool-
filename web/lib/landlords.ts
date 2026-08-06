@@ -4,7 +4,7 @@
 // Default colours cycled for newly created landlords — deliberately distinct
 // from the locked plot-status palette so ownership fills never read as
 // availability (#22c55e / #ef4444 / #7f1d1d / #9ca3af / #f59e0b).
-export const LANDLORD_COLORS = [
+const LANDLORD_COLORS = [
   '#6366f1', '#0ea5e9', '#14b8a6', '#a855f7', '#ec4899',
   '#f97316', '#84cc16', '#06b6d4', '#8b5cf6', '#d946ef',
 ]

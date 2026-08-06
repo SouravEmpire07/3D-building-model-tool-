@@ -18,14 +18,14 @@ export const TENANT_ROOT_DOMAIN =
   process.env.NEXT_PUBLIC_TENANT_ROOT_DOMAIN ?? 'xploresft.com'
 
 /** Company served on hosts that aren't a tenant subdomain (current prod host, previews, localhost). */
-export const DEFAULT_COMPANY_SLUG =
+const DEFAULT_COMPANY_SLUG =
   process.env.NEXT_PUBLIC_DEFAULT_COMPANY_SLUG ?? 'nava'
 
 /**
  * Subdomains that can never be companies. Mirrors the DB CHECK constraint
  * (companies_slug_reserved) — keep the two lists in sync.
  */
-export const RESERVED_COMPANY_SLUGS = [
+const RESERVED_COMPANY_SLUGS = [
   'admin', 'www', 'api', 'app', 'mail', 'ftp', 'smtp',
   'static', 'assets', 'cdn', 'booksft', 'xploresft', 'vercel',
 ] as const
@@ -41,19 +41,12 @@ export const RESERVED_PROJECT_SLUGS = [
 ] as const
 
 /** Valid DNS label: lowercase alphanumeric + inner hyphens, max 63 chars. */
-export const COMPANY_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
+const COMPANY_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
 
 export function isValidCompanySlug(slug: string): boolean {
   return (
     COMPANY_SLUG_PATTERN.test(slug) &&
     !(RESERVED_COMPANY_SLUGS as readonly string[]).includes(slug)
-  )
-}
-
-export function isValidProjectSlug(slug: string): boolean {
-  return (
-    /^[a-z0-9][a-z0-9-]*$/.test(slug) &&
-    !(RESERVED_PROJECT_SLUGS as readonly string[]).includes(slug)
   )
 }
 

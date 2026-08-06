@@ -7,10 +7,6 @@
 
 const VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
 
-export function turnstileConfigured(): boolean {
-  return !!process.env.TURNSTILE_SECRET_KEY
-}
-
 export async function verifyTurnstile(
   token: string | undefined | null,
   ip?: string | null,

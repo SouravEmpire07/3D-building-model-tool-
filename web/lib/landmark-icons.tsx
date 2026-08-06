@@ -24,7 +24,7 @@ interface IconDef {
   paths: string
 }
 
-export const LANDMARK_ICONS: Record<LandmarkIconSlug, IconDef> = {
+const LANDMARK_ICONS: Record<LandmarkIconSlug, IconDef> = {
   hospital: {
     label: 'Hospital',
     paths:
@@ -88,11 +88,11 @@ export const LANDMARK_ICONS: Record<LandmarkIconSlug, IconDef> = {
 
 export const LANDMARK_ICON_SLUGS = Object.keys(LANDMARK_ICONS) as LandmarkIconSlug[]
 
-export function isLandmarkIcon(value: string | null | undefined): value is LandmarkIconSlug {
+function isLandmarkIcon(value: string | null | undefined): value is LandmarkIconSlug {
   return !!value && value in LANDMARK_ICONS
 }
 
-export function normalizeIcon(value: string | null | undefined): LandmarkIconSlug {
+function normalizeIcon(value: string | null | undefined): LandmarkIconSlug {
   return isLandmarkIcon(value) ? value : 'poi'
 }
 

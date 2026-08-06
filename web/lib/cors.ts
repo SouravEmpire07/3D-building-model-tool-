@@ -39,7 +39,7 @@ function resolveAllowOrigin(request: NextRequest): string | null {
   return allowedOrigins().includes(origin) ? origin : null
 }
 
-export function corsHeaders(request: NextRequest): Headers {
+function corsHeaders(request: NextRequest): Headers {
   const headers = new Headers()
   const allow = resolveAllowOrigin(request)
   if (allow) {

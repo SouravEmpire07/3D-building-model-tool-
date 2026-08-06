@@ -24,7 +24,7 @@ export const STATUS_LABEL: Record<string, string> = {
 }
 
 // Canonical compass order so the Facing dropdown is always sorted sensibly.
-export const FACING_ORDER = [
+const FACING_ORDER = [
   'North', 'North-East', 'East', 'South-East',
   'South', 'South-West', 'West', 'North-West',
 ]
@@ -38,7 +38,7 @@ export type StatusCounts = {
   total: number
 }
 
-export function formatDimensionLabel(key: string): string {
+function formatDimensionLabel(key: string): string {
   return `${key.replace('x', ' x ')} ft`
 }
 
@@ -46,7 +46,7 @@ export function formatDimensionLabel(key: string): string {
 // stay stable and aligned (0–250, 251–500, 501–750, …) regardless of which plots
 // exist; only bands that actually contain plots are shown in the dropdown. A
 // band's "key" is its 0-based index as a string ('0','1',…); 'all' = no filter.
-export const AREA_STEP = 250
+const AREA_STEP = 250
 
 export function areaBucketKey(area: number | null | undefined): string | null {
   const n = Number(area)
@@ -54,7 +54,7 @@ export function areaBucketKey(area: number | null | undefined): string | null {
   return String(Math.ceil(n / AREA_STEP) - 1)
 }
 
-export function formatAreaBucketLabel(key: string): string {
+function formatAreaBucketLabel(key: string): string {
   const b = Number(key)
   const lower = b <= 0 ? 0 : b * AREA_STEP + 1
   const upper = (b + 1) * AREA_STEP
@@ -82,7 +82,7 @@ export function priceScale(rawMax: number): { ceil: number; step: number } {
   return { ceil: Math.ceil(rawMax / step) * step, step }
 }
 
-export function formatPriceShort(n: number): string {
+function formatPriceShort(n: number): string {
   if (!Number.isFinite(n)) return '—'
   if (n >= 1e7) return `₹${trimZeros((n / 1e7).toFixed(2))} Cr`
   if (n >= 1e5) return `₹${trimZeros((n / 1e5).toFixed(2))} L`

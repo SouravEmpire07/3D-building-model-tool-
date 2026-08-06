@@ -26,13 +26,7 @@ function resolveSiteUrl(): string {
 
 export const SITE_URL = resolveSiteUrl()
 
-/** Build an absolute URL on the DEFAULT origin; pass already-absolute URLs through. */
-export function absoluteUrl(pathOrUrl: string = '/'): string {
-  if (/^https?:\/\//.test(pathOrUrl)) return pathOrUrl
-  return `${SITE_URL}${pathOrUrl.startsWith('/') ? '' : '/'}${pathOrUrl}`
-}
-
-// --- Default-tenant brand (NAVA) — fallbacks only; live values come from the
+// --- Default-tenant brand (NAVA) — fallback only; live values come from the
 // --- companies table via tenantSeoFor(). ---------------------------------
 export const BRAND = {
   name: 'NAVA',
@@ -41,38 +35,9 @@ export const BRAND = {
   tagline: 'Premium plotted developments in North Bengaluru',
 } as const
 
-export const LOCATION = {
-  locality: 'Chikkaballapur',
-  area: 'North Bengaluru',
-  region: 'Karnataka',
-  regionCode: 'KA',
-  postalCode: '562101',
-  country: 'India',
-  countryCode: 'IN',
-} as const
-
-export const KEYWORDS = [
-  'NAVA Manchanbale',
-  'NAVA Manchanballe',
-  'Nava Manchanballe plots',
-  'Nava Manchanballe North Bangalore',
-  'Manchanbale plots',
-  'Manchanbale North Bengaluru',
-  'Manchanbele plots',
-  'NAVA by Xsquared',
-  'Xsquared plots',
-  'plots in Chikkaballapur',
-  'sites for sale Chikkaballapur',
-  'plots in North Bengaluru',
-  'plotted development North Bangalore',
-  'gated plots North Bangalore',
-  'residential plots near Bengaluru airport corridor',
-  'investment plots Bengaluru',
-] as const
-
 // --- Per-tenant SEO context ------------------------------------------------
 
-export interface TenantBrand {
+interface TenantBrand {
   name: string
   legalName: string
   tagline: string

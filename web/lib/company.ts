@@ -13,7 +13,7 @@ export interface CompanyLogos {
   xsquared: string | null
 }
 
-export const FALLBACK_LOGOS: CompanyLogos = {
+const FALLBACK_LOGOS: CompanyLogos = {
   logoDark: '/company-fallback.png',
   logoWhite: '/logo-white.png',
   xsquared: null,

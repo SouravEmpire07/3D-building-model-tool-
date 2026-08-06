@@ -215,7 +215,7 @@ Multi-Tenant (READ before touching routing, proxy, RLS, or SEO)
   currently `rahul@dev`). Company admins get their own company only.
 - Per-tenant SEO: `tenantSeoFor(company)` in `lib/seo/site.ts` derives brand,
   location, keywords, canonical origin from the company row (the old NAVA
-  `BRAND`/`LOCATION`/`KEYWORDS` consts are fallbacks only). `buildMetadata(tenant, …)`.
+  `BRAND` const is a fallback only). `buildMetadata(tenant, …)`.
 - OG images are served by `app/api/og/route.tsx` (`/api/og?c=slug&p=project`), NOT
   the file-convention `opengraph-image.tsx` — the latter breaks under the proxy
   rewrite (Next builds its URL from the internal `/[company]` path → double-prefix).
@@ -335,3 +335,9 @@ Verification
 - Prefer `pnpm.cmd build` on Windows if PowerShell blocks `pnpm.ps1`.
 - If build fails on Google Fonts/network, run `.\node_modules\.bin\tsc.CMD --noEmit` for TypeScript verification.
 - When starting dev server on Windows, check existing listeners first. Do not kill running servers unless the user asks.
+
+Monthly Activity Tracker (cross-project log)
+- `C:\Users\XploreSFT\Projects\monthly_activity_tracker.md` logs one line per completed activity across all projects.
+- Update it ONLY after a full activity/feature is completed and verified — not every chat, never mid-task.
+- Read the current month section first, then merge: append `[Xplore-PDIM] short title` to today's day line under the right week (create month/week/day headings if missing — format is shown in the file). Update or replace an existing entry rather than duplicating it.
+- Titles only — a few words, no explanations.

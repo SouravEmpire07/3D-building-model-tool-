@@ -16,7 +16,7 @@ export interface Spec {
   wide?: boolean
 }
 
-export function SpecCard({ label, value, wide }: Spec) {
+function SpecCard({ label, value, wide }: Spec) {
   return (
     <div
       style={{
