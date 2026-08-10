@@ -18,6 +18,10 @@ interface FileUploadProps {
   /** Small helper line under the upload button (e.g. recommended resolution). */
   hint?: string
   onUpload: (urlOrPath: string) => void
+  /** When set, an uploaded file shows a Remove button. Clearing only updates
+   *  the caller's form state — the storage object stays (fixed paths are
+   *  overwritten on re-upload); the caller persists the null on save. */
+  onRemove?: () => void
 }
 
 export default function FileUpload({
@@ -30,6 +34,7 @@ export default function FileUpload({
   isPrivate = false,
   hint,
   onUpload,
+  onRemove,
 }: FileUploadProps) {
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -104,6 +109,19 @@ export default function FileUpload({
             >
               View
             </a>
+          )}
+          {onRemove && (
+            <button
+              type="button"
+              onClick={() => {
+                setUploadedValue(null)
+                onRemove()
+              }}
+              disabled={uploading}
+              className="text-xs font-medium text-red-600 hover:underline shrink-0 disabled:opacity-50"
+            >
+              Remove
+            </button>
           )}
         </div>
       )}

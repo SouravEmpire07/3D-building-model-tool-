@@ -108,6 +108,11 @@ export default function ProjectForm({ project, companies }: ProjectFormProps) {
       hero_image_url: heroImageUrl,
       floating_plane_image_url: floatingPlaneUrl,
       tile_images: tileImages.filter((u): u is string => !!u),
+      // The map overlay cutout + geo pin are derived from the site-plan image;
+      // with no plan they'd keep a stale artwork on the public map. Only write
+      // them when clearing — while a plan exists, the Pin to Map modal is the
+      // sole writer of these columns.
+      ...(sitePlanUrl ? {} : { map_overlay_image_url: null, geo_bounds: null }),
     }
 
     try {
@@ -301,6 +306,11 @@ export default function ProjectForm({ project, companies }: ProjectFormProps) {
               setSitePlanHeight(img.naturalHeight)
             }
             img.src = busted
+          }}
+          onRemove={() => {
+            setSitePlanUrl(null)
+            setSitePlanWidth(null)
+            setSitePlanHeight(null)
           }}
         />
         {sitePlanWidth && sitePlanHeight && (
