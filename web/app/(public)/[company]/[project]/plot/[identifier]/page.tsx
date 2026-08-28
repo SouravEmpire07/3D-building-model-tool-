@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { createServerClient, createStaticClient } from '@/lib/supabase/server'
+import { createStaticClient } from '@/lib/supabase/server'
 import { notFound } from 'next/navigation'
 import PlotDetailView from '@/components/plot/PlotDetailView'
 import type { PlotStatus, SiteDimension } from '@/components/site-plan/types'
@@ -8,6 +8,16 @@ import { JsonLd } from '@/components/seo/JsonLd'
 import { jsonLdGraph, plotJsonLd, placeJsonLd, breadcrumbJsonLd } from '@/lib/seo/jsonld'
 import { buildMetadata } from '@/lib/seo/metadata'
 import { tenantSeoFor, locationLabel, formatINR } from '@/lib/seo/site'
+
+// ISR: plot facts (price, dims, docs) change rarely; status can be ~30s stale
+// here, same freshness as the plan/map pages. All data is anon-readable, so the
+// cookie-free static client keeps this route cacheable. Empty
+// generateStaticParams is required or `revalidate` is ignored (dynamic per hit).
+export const revalidate = 30
+
+export function generateStaticParams() {
+  return []
+}
 
 interface Params {
   company: string
@@ -61,7 +71,7 @@ export default async function PlotDetailPage({ params }: { params: Promise<Param
   if (!company) notFound()
 
   const tenant = tenantSeoFor(company)
-  const supabase = await createServerClient()
+  const supabase = createStaticClient()
 
   // Single round-trip: inner join on projects filters by company + slug + published.
   const { data: plot } = await supabase

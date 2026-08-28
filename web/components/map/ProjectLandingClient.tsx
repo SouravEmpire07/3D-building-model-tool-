@@ -13,7 +13,7 @@ interface Props {
   heroImageUrl?: string
   floatingPlaneImageUrl?: string
   photos: string[]
-  logoDark?: string
+  logoDark?: string | null
   xsquaredLogo?: string | null
 }
 

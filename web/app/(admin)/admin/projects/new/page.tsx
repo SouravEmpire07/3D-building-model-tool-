@@ -1,9 +1,11 @@
 import Link from 'next/link'
 import { createServerClient } from '@/lib/supabase/server'
+import { getAdminScope } from '@/lib/admin-scope'
 import ProjectForm from '@/components/admin/ProjectForm'
 
 export default async function NewProjectPage() {
   const supabase = await createServerClient()
+  const scope = await getAdminScope()
   const {
     data: { user },
   } = await supabase.auth.getUser()
@@ -21,6 +23,9 @@ export default async function NewProjectPage() {
     .select('id, name, slug')
     .order('created_at', { ascending: true })
   if (self?.company_id) query = query.eq('id', self.company_id)
+  // Tenant admin host: a super creates for the host company only. A single-item
+  // list hides ProjectForm's company picker and locks companyId to it.
+  else if (scope.type === 'tenant' && scope.company) query = query.eq('id', scope.company.id)
   const { data: companies } = await query
 
   return (

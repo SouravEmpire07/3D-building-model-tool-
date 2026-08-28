@@ -15,7 +15,7 @@ interface Props {
   floatingPlaneImageUrl?: string
   heroImageUrl?: string
   photos?: string[]
-  logoDark?: string
+  logoDark?: string | null
   xsquaredLogo?: string | null
 }
 
@@ -51,18 +51,7 @@ function CtaSpinner() {
   )
 }
 
-const PLACEHOLDER_PHOTOS = [
-  '/images/surrounding-image-1.jpg',
-  '/images/surrounding-image-2.jpg',
-  '/images/surrounding-image-3.jpg',
-  '/images/surrounding-image-4.jpg',
-  '/images/surrounding-image-5.jpg',
-  '/images/surrounding-image-6.jpg',
-]
-
-const HERO_PHOTO = '/images/center-image.jpg'
-
-export default function BrochureSection({ projectName = 'MANCHANBALE', projectSlug, floatingPlaneImageUrl, heroImageUrl, photos, logoDark = '/logo-ink.png', xsquaredLogo = null }: Props) {
+export default function BrochureSection({ projectName = 'MANCHANBALE', projectSlug, floatingPlaneImageUrl, heroImageUrl, photos, logoDark = null, xsquaredLogo = null }: Props) {
   const router = useRouter()
   // Navigating to the (heavy) site-plan route. Wrapping router.push in a transition
   // flips isNavigating immediately so the CTA shows it registered the click (no more
@@ -91,11 +80,11 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', projectSl
   const lastProgressRef = useRef(0)
   const mouseRef = useRef({ x: 0, y: 0 })
 
-  const tilePhotos = photos && photos.length > 0 ? photos : PLACEHOLDER_PHOTOS
+  const tilePhotos = photos ?? []
 
   // Mobile fan deck: the hero plus every surrounding photo the desktop shows,
   // deduped so a hero that's also a tile doesn't appear twice.
-  const fanPhotos = Array.from(new Set([heroImageUrl ?? HERO_PHOTO, ...tilePhotos]))
+  const fanPhotos = Array.from(new Set([...(heroImageUrl ? [heroImageUrl] : []), ...tilePhotos]))
 
   // router.push() doesn't prefetch — warm the site-plan route for the CTA.
   useEffect(() => {
@@ -244,7 +233,9 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', projectSl
           padding: '16px 20px',
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-            <Image src={logoDark} alt="Company logo" height={22} width={60} style={{ height: 22, width: 'auto' }} unoptimized />
+            {logoDark && (
+              <Image src={logoDark} alt="Company logo" height={22} width={60} style={{ height: 22, width: 'auto' }} unoptimized />
+            )}
           </div>
           <button
             onClick={() => router.push(projectSlug ? `/map?project=${projectSlug}` : '/map')}
@@ -280,15 +271,17 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', projectSl
             }}>
               {projectName}
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 12 }}>
-              <span style={{
-                fontFamily: 'var(--font-body)', fontWeight: 300, letterSpacing: '0.18em',
-                fontSize: 12, color: 'var(--n-500)', textTransform: 'lowercase',
-              }}>
-                by
-              </span>
-              <Image src={logoDark} alt="Company logo" height={20} width={50} style={{ height: 20, width: 'auto', opacity: 0.75 }} unoptimized />
-            </div>
+            {logoDark && (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 12 }}>
+                <span style={{
+                  fontFamily: 'var(--font-body)', fontWeight: 300, letterSpacing: '0.18em',
+                  fontSize: 12, color: 'var(--n-500)', textTransform: 'lowercase',
+                }}>
+                  by
+                </span>
+                <Image src={logoDark} alt="Company logo" height={20} width={50} style={{ height: 20, width: 'auto', opacity: 0.75 }} unoptimized />
+              </div>
+            )}
           </div>
         </div>
 
@@ -337,7 +330,9 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', projectSl
         padding: '20px 34px',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
-          <Image src={logoDark} alt="Company logo" height={28} width={70} style={{ height: 28, width: 'auto' }} unoptimized />
+          {logoDark && (
+            <Image src={logoDark} alt="Company logo" height={28} width={70} style={{ height: 28, width: 'auto' }} unoptimized />
+          )}
           {xsquaredLogo && (
             <Image src={xsquaredLogo} alt="" height={20} width={70} style={{ height: 20, width: 'auto', paddingLeft: 10, borderLeft: '1px solid var(--n-300)' }} unoptimized />
           )}
@@ -408,11 +403,13 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', projectSl
                 ...cfg.style,
               }}>
                 {tilePhotos[i] ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <Image
                     src={tilePhotos[i]}
                     alt=""
-                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                    fill
+                    sizes="(max-width: 768px) 50vw, 28vw"
+                    quality={70}
+                    style={{ objectFit: 'cover' }}
                   />
                 ) : (
                   <div style={{ width: '100%', height: '100%', background: 'var(--n-100)' }} />
@@ -472,13 +469,17 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', projectSl
               />
 
               {/* Aerial photo face */}
-              <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={heroImageUrl ?? HERO_PHOTO}
-                  alt="Aerial landscape"
-                  style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                />
+              <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: 'var(--n-100)' }}>
+                {heroImageUrl && (
+                  <Image
+                    src={heroImageUrl}
+                    alt="Aerial landscape"
+                    fill
+                    sizes="100vw"
+                    quality={70}
+                    style={{ objectFit: 'cover' }}
+                  />
+                )}
               </div>
 
               {/* Site plan face (crossfades in) */}
@@ -492,12 +493,16 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', projectSl
                   background: '#EFEAE0',
                 }}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={floatingPlaneImageUrl ?? '/plot-view.png'}
-                  alt="Plot view"
-                  style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                />
+                {floatingPlaneImageUrl && (
+                  <Image
+                    src={floatingPlaneImageUrl}
+                    alt="Plot view"
+                    fill
+                    sizes="100vw"
+                    quality={75}
+                    style={{ objectFit: 'cover' }}
+                  />
+                )}
               </div>
 
               {/* Glass frame border */}
@@ -542,19 +547,21 @@ export default function BrochureSection({ projectName = 'MANCHANBALE', projectSl
               }}>
                 {projectName}
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: 9, marginTop: 14, marginLeft: '2.0em' }}>
-                <span style={{
-                  fontFamily: 'var(--font-body)',
-                  fontWeight: 300,
-                  letterSpacing: '0.18em',
-                  fontSize: 'clamp(11px, 1.2vw, 15px)',
-                  color: 'var(--n-500)',
-                  textTransform: 'lowercase',
-                }}>
-                  by
-                </span>
-                <Image src={logoDark} alt="Company logo" height={22} width={56} style={{ height: 'clamp(17px, 2vw, 26px)', width: 'auto', opacity: 0.75 }} unoptimized />
-              </div>
+              {logoDark && (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: 9, marginTop: 14, marginLeft: '2.0em' }}>
+                  <span style={{
+                    fontFamily: 'var(--font-body)',
+                    fontWeight: 300,
+                    letterSpacing: '0.18em',
+                    fontSize: 'clamp(11px, 1.2vw, 15px)',
+                    color: 'var(--n-500)',
+                    textTransform: 'lowercase',
+                  }}>
+                    by
+                  </span>
+                  <Image src={logoDark} alt="Company logo" height={22} width={56} style={{ height: 'clamp(17px, 2vw, 26px)', width: 'auto', opacity: 0.75 }} unoptimized />
+                </div>
+              )}
             </div>
 
             {/* XPLORE CTA */}

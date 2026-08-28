@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, memo } from 'react'
+import Image from 'next/image'
 
 interface GalleryImage {
   id: string
@@ -34,19 +35,6 @@ function Gallery({ images }: Props) {
   }, [prev, next])
 
   // Preload adjacent images
-  useEffect(() => {
-    const indices = [
-      (activeIndex + 1) % images.length,
-      (activeIndex - 1 + images.length) % images.length,
-    ]
-    indices.forEach((i) => {
-      if (images[i]) {
-        const img = new Image()
-        img.src = images[i].image_url
-      }
-    })
-  }, [activeIndex, images])
-
   if (images.length === 0) {
     return (
       <div className="aspect-video bg-neutral-100 flex items-center justify-center rounded-lg">
@@ -61,12 +49,14 @@ function Gallery({ images }: Props) {
     <div className="space-y-3">
       {/* Main image */}
       <div className="relative aspect-video bg-neutral-100 rounded-lg overflow-hidden group">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
+        <Image
           key={current.id}
           src={current.image_url}
           alt={`Plot image ${activeIndex + 1}`}
-          className="w-full h-full object-contain"
+          fill
+          sizes="(max-width: 768px) 100vw, 50vw"
+          quality={75}
+          className="object-contain"
         />
 
         {images.length > 1 && (
@@ -109,8 +99,7 @@ function Gallery({ images }: Props) {
                 i === activeIndex ? 'ring-2 ring-neutral-900 opacity-100' : 'opacity-60 hover:opacity-90'
               }`}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={img.image_url} alt={`Thumbnail ${i + 1}`} className="w-full h-full object-contain" />
+              <Image src={img.image_url} alt={`Thumbnail ${i + 1}`} fill sizes="64px" className="object-contain" />
             </button>
           ))}
         </div>

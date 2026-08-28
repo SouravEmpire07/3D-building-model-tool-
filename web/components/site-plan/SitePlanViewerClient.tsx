@@ -9,8 +9,8 @@ const SitePlanViewer = dynamic(() => import('./SitePlanViewer'), { ssr: false })
 interface Props {
   project: SitePlanProject
   plots: SitePlanPlot[]
-  logoDark?: string
-  logoWhite?: string
+  logoDark?: string | null
+  logoWhite?: string | null
   xsquaredLogo?: string | null
 }
 

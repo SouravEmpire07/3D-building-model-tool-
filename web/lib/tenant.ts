@@ -6,7 +6,8 @@
  * URL model:
  *   {companySlug}.{TENANT_ROOT_DOMAIN}/...   → public site of that company
  *   {companySlug}.localhost:3000/...          → same, in local dev
- *   booksft.xploresft.com, localhost, *.vercel.app → DEFAULT_COMPANY_SLUG
+ *   booksft.{TENANT_ROOT_DOMAIN}              → the BookSFT marketing site
+ *   localhost, *.vercel.app, unknown hosts    → DEFAULT_COMPANY_SLUG
  *
  * The company NEVER appears in the visible path — proxy.ts rewrites every
  * public request to the internal /[company]/... route tree based on the host.
@@ -43,6 +44,48 @@ export const RESERVED_PROJECT_SLUGS = [
 /** Valid DNS label: lowercase alphanumeric + inner hyphens, max 63 chars. */
 const COMPANY_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
 
+/**
+ * The BookSFT product marketing site lives on the `booksft` subdomain (the
+ * historical production host). proxy.ts rewrites this host into the internal
+ * /booksft route tree instead of a tenant. `booksft.localhost` works in dev.
+ */
+export function isMarketingHost(hostHeader: string | null | undefined): boolean {
+  const host = (hostHeader ?? '').split(':')[0].toLowerCase()
+  return host === `booksft.${TENANT_ROOT_DOMAIN}` || host === 'booksft.localhost'
+}
+
+/**
+ * Admin host model:
+ *   admin.booksft.{root}   → PLATFORM super-admin dashboard (the owners')
+ *   {slug}.admin.{root}    → that company's admin (needs the one-time wildcard
+ *                            *.admin.{root} in Vercel — single-level, so it
+ *                            covers every tenant with zero per-tenant infra)
+ *   admin.{slug}.{root}    → also accepted, but ONLY works for slugs given an
+ *                            explicit Vercel domain (a TLS wildcard cannot
+ *                            cover two levels) — use the {slug}.admin form.
+ * Dev twins on .localhost all work without DNS; bare localhost + /admin acts
+ * as the platform host.
+ */
+export type AdminScope = { type: 'platform' } | { type: 'tenant'; slug: string }
+
+export function adminScopeFromHost(hostHeader: string | null | undefined): AdminScope | null {
+  const host = (hostHeader ?? '').split(':')[0].toLowerCase()
+  if (host === 'localhost' || host === '127.0.0.1') return { type: 'platform' }
+  for (const root of [TENANT_ROOT_DOMAIN, 'localhost']) {
+    if (host === `admin.booksft.${root}`) return { type: 'platform' }
+    const dotAdmin = `.admin.${root}`
+    if (host.endsWith(dotAdmin)) {
+      const label = host.slice(0, -dotAdmin.length)
+      if (!label.includes('.') && isValidCompanySlug(label)) return { type: 'tenant', slug: label }
+    }
+    if (host.startsWith('admin.') && host.endsWith(`.${root}`)) {
+      const label = host.slice('admin.'.length, -(root.length + 1))
+      if (label && !label.includes('.') && isValidCompanySlug(label)) return { type: 'tenant', slug: label }
+    }
+  }
+  return null
+}
+
 export function isValidCompanySlug(slug: string): boolean {
   return (
     COMPANY_SLUG_PATTERN.test(slug) &&
@@ -75,11 +118,10 @@ export function companySlugFromHost(hostHeader: string | null | undefined): stri
 }
 
 /**
- * Canonical public origin for a company. The default company keeps the
- * historical production host (its URLs are already indexed); every other
- * company lives on its subdomain.
+ * Canonical public origin for a company: its own subdomain. (The default
+ * company's historical booksft.* host now serves the BookSFT marketing site,
+ * so nava canonicalises to nava.* like every other tenant.)
  */
-export function companyOrigin(slug: string, defaultOrigin: string): string {
-  if (slug === DEFAULT_COMPANY_SLUG) return defaultOrigin
+export function companyOrigin(slug: string): string {
   return `https://${slug}.${TENANT_ROOT_DOMAIN}`
 }

@@ -60,12 +60,28 @@ const nextConfig: NextConfig = {
         pathname: "/storage/v1/object/public/**",
       },
     ],
+    // AVIF first (30-50% smaller than JPEG), WebP fallback. Long optimizer TTL
+    // is safe: fixed-path uploads are cache-busted with ?v= (see CLAUDE.md), so
+    // a replaced image is a NEW optimizer key — stale entries are never served.
+    formats: ["image/avif", "image/webp"],
+    qualities: [70, 75],
+    minimumCacheTTL: 2678400, // 31 days
   },
   async headers() {
     return [
       {
         source: "/:path*",
         headers: securityHeaders,
+      },
+      // robots/manifest resolve the tenant from the Host header, so they render
+      // per-request — but their output changes ~never. Cache at the CDN per
+      // host so browsers fetching the manifest on every page view don't invoke
+      // a serverless function each time (Hobby cold starts).
+      {
+        source: "/(robots.txt|manifest.webmanifest)",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400" },
+        ],
       },
     ];
   },

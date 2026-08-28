@@ -14,7 +14,7 @@
 import type { Company } from '@/lib/company'
 import { companyOrigin } from '@/lib/tenant'
 
-const PRODUCTION_URL = 'https://booksft.xploresft.com'
+const PRODUCTION_URL = 'https://nava.xploresft.com'
 
 function resolveSiteUrl(): string {
   const raw =
@@ -25,6 +25,9 @@ function resolveSiteUrl(): string {
 }
 
 export const SITE_URL = resolveSiteUrl()
+
+/** Canonical origin of the BookSFT product marketing site. */
+export const MARKETING_ORIGIN = 'https://booksft.xploresft.com'
 
 // --- Default-tenant brand (NAVA) — fallback only; live values come from the
 // --- companies table via tenantSeoFor(). ---------------------------------
@@ -73,7 +76,7 @@ export function locationLabel(location: TenantLocation): string {
 }
 
 export function tenantSeoFor(company: Company): TenantSeo {
-  const origin = companyOrigin(company.slug, SITE_URL)
+  const origin = companyOrigin(company.slug)
   const name = company.name
   const brand: TenantBrand = {
     name,

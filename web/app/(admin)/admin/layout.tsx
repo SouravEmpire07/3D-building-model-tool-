@@ -1,15 +1,15 @@
 import { createServerClient } from '@/lib/supabase/server'
+import { getAdminScope } from '@/lib/admin-scope'
 import AdminSidebar from '@/components/admin/AdminSidebar'
+import SuspendedLock from '@/components/admin/SuspendedLock'
 
 function billingNotice(
   status: string | undefined,
   periodEnd: string | null | undefined,
 ): { tone: 'error' | 'warn'; text: string } | null {
-  if (status === 'suspended' || status === 'canceled') {
-    return { tone: 'error', text: 'Your subscription is inactive — your public site is paused. Contact us to reactivate.' }
-  }
+  // suspended/canceled never reach here — the layout renders <SuspendedLock /> instead.
   if (status === 'past_due') {
-    return { tone: 'warn', text: 'A payment is overdue. Please clear it to keep your site live.' }
+    return { tone: 'error', text: 'A payment is overdue — your site stays live for a few more days, then it will be paused automatically. Please clear it now.' }
   }
   if (status === 'trialing' && periodEnd) {
     const d = new Date(periodEnd).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -43,6 +43,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
 
   // Company admins see a billing notice when their subscription needs attention.
+  // A suspended/canceled subscription LOCKS the dashboard entirely (checked on
+  // every request — stronger than a one-time logout; renewing unlocks it).
   // Super-admins (company_id null) manage status per-company on the Companies page.
   let notice: { tone: 'error' | 'warn'; text: string } | null = null
   if (admin.company_id) {
@@ -51,12 +53,22 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       .select('status, current_period_end')
       .eq('company_id', admin.company_id)
       .maybeSingle()
+    if (sub?.status === 'suspended' || sub?.status === 'canceled') {
+      const { data: company } = await supabase
+        .from('companies')
+        .select('name')
+        .eq('id', admin.company_id)
+        .maybeSingle()
+      return <SuspendedLock companyName={company?.name ?? 'your company'} />
+    }
     notice = billingNotice(sub?.status, sub?.current_period_end)
   }
 
+  const scope = await getAdminScope()
+
   return (
     <div className="flex h-screen bg-gray-50 overflow-hidden">
-      <AdminSidebar userEmail={user.email ?? ''} />
+      <AdminSidebar userEmail={user.email ?? ''} mode={scope.type} />
       <main className="flex-1 overflow-y-auto">
         {notice && (
           <div

@@ -3,6 +3,15 @@ import BookPageClient from '@/components/book/BookPageClient'
 import { getCompanyBySlug, companyLogos, isCompanyActive } from '@/lib/company'
 import PausedSite from '@/components/PausedSite'
 
+// ISR: this shell only needs the company name + logo; the ?project= param and
+// all form state are client-side. Empty generateStaticParams is required or
+// `revalidate` is ignored and the route renders dynamically per request.
+export const revalidate = 300
+
+export function generateStaticParams() {
+  return []
+}
+
 interface Params {
   company: string
 }

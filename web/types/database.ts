@@ -179,12 +179,16 @@ export type Database = {
           billing_email: string | null
           company_id: string
           current_period_end: string | null
+          deletion_due_at: string | null
+          extra_projects: number
           gstin: string | null
+          included_projects: number
           notes: string | null
           plan: string
           razorpay_customer_id: string | null
           razorpay_subscription_id: string | null
           status: string
+          suspended_at: string | null
           trial_ends_at: string | null
           updated_at: string
         }
@@ -192,12 +196,16 @@ export type Database = {
           billing_email?: string | null
           company_id: string
           current_period_end?: string | null
+          deletion_due_at?: string | null
+          extra_projects?: number
           gstin?: string | null
+          included_projects?: number
           notes?: string | null
           plan?: string
           razorpay_customer_id?: string | null
           razorpay_subscription_id?: string | null
           status?: string
+          suspended_at?: string | null
           trial_ends_at?: string | null
           updated_at?: string
         }
@@ -205,12 +213,16 @@ export type Database = {
           billing_email?: string | null
           company_id?: string
           current_period_end?: string | null
+          deletion_due_at?: string | null
+          extra_projects?: number
           gstin?: string | null
+          included_projects?: number
           notes?: string | null
           plan?: string
           razorpay_customer_id?: string | null
           razorpay_subscription_id?: string | null
           status?: string
+          suspended_at?: string | null
           trial_ends_at?: string | null
           updated_at?: string
         }
@@ -219,6 +231,62 @@ export type Database = {
             foreignKeyName: "company_subscriptions_company_id_fkey"
             columns: ["company_id"]
             isOneToOne: true
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      saas_leads: {
+        Row: {
+          city: string | null
+          company_name: string | null
+          created_at: string
+          id: string
+          name: string
+          phone: string
+          status: string
+        }
+        Insert: {
+          city?: string | null
+          company_name?: string | null
+          created_at?: string
+          id?: string
+          name: string
+          phone: string
+          status?: string
+        }
+        Update: {
+          city?: string | null
+          company_name?: string | null
+          created_at?: string
+          id?: string
+          name?: string
+          phone?: string
+          status?: string
+        }
+        Relationships: []
+      }
+      subscription_notices: {
+        Row: {
+          company_id: string
+          notice_key: string
+          sent_at: string
+        }
+        Insert: {
+          company_id: string
+          notice_key: string
+          sent_at?: string
+        }
+        Update: {
+          company_id?: string
+          notice_key?: string
+          sent_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscription_notices_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
             referencedRelation: "companies"
             referencedColumns: ["id"]
           },
@@ -771,6 +839,10 @@ export type Database = {
         Returns: Json
       }
       company_is_active: { Args: { target: string }; Returns: boolean }
+      run_subscription_lifecycle: {
+        Args: { grace_days?: number; buffer_days?: number }
+        Returns: { company_id: string; action: string }[]
+      }
     }
     Enums: {
       charge_type: "percentage" | "flat" | "per_sqft"

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef, useCallback } from 'react'
+import Image from 'next/image'
 import { gsap } from 'gsap'
 
 interface Props {
@@ -252,8 +253,7 @@ export default function MobilePhotoFan({ photos }: Props) {
       >
         {photos.map((src, i) => (
           <div key={i} className="mpf-card" data-index={i}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={src} loading={i < MAX_WINDOW ? 'eager' : 'lazy'} alt="" draggable={false} />
+            <Image src={src} alt="" fill sizes="170px" quality={70} loading={i < MAX_WINDOW ? 'eager' : 'lazy'} draggable={false} />
           </div>
         ))}
       </div>

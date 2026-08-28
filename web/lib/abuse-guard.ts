@@ -11,7 +11,7 @@ import { verifyTurnstile } from './turnstile'
 //      DIFFERENT numbers. State lives server-side keyed on IP+device+phone, so it
 //      cannot be reset by clearing cookies / incognito / refreshing.
 
-export type AbuseKind = 'booking' | 'callback'
+export type AbuseKind = 'booking' | 'callback' | 'saas'
 
 export interface AbuseResult {
   ok: boolean

@@ -10,8 +10,8 @@ const MaplibreMap = dynamic(() => import('./MaplibreMap'), { ssr: false })
 interface Props {
   projects: MapProject[]
   landmarks: Landmark[]
-  logoDark?: string
-  logoWhite?: string
+  logoDark?: string | null
+  logoWhite?: string | null
   xsquaredLogo?: string | null
 }
 

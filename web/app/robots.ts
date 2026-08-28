@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next'
 import { headers } from 'next/headers'
-import { SITE_URL } from '@/lib/seo/site'
-import { companySlugFromHost, companyOrigin } from '@/lib/tenant'
+import { companySlugFromHost, companyOrigin, isMarketingHost } from '@/lib/tenant'
+import { MARKETING_ORIGIN } from '@/lib/seo/site'
 
 // robots.txt is served on every tenant host (it bypasses the tenant proxy).
 // Point each host's sitemap + canonical host at that same tenant origin so a
@@ -9,7 +9,7 @@ import { companySlugFromHost, companyOrigin } from '@/lib/tenant'
 // default host's.
 export default async function robots(): Promise<MetadataRoute.Robots> {
   const host = (await headers()).get('host')
-  const origin = companyOrigin(companySlugFromHost(host), SITE_URL)
+  const origin = isMarketingHost(host) ? MARKETING_ORIGIN : companyOrigin(companySlugFromHost(host))
 
   return {
     rules: [

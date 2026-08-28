@@ -1,14 +1,19 @@
 import { createServerClient } from '@/lib/supabase/server'
+import { getAdminScope } from '@/lib/admin-scope'
 import type { Tables } from '@/types/database'
 import CallbackLeadsTable from './CallbackLeadsTable'
 
 export default async function CallbackLeadsPage() {
   const supabase = await createServerClient()
+  const scope = await getAdminScope()
 
-  const { data: leads } = await supabase
+  // Tenant admin host: pin to the host company (a super's RLS sees every company).
+  let query = supabase
     .from('callback_leads')
     .select('*')
     .order('created_at', { ascending: false })
+  if (scope.type === 'tenant' && scope.company) query = query.eq('company_id', scope.company.id)
+  const { data: leads } = await query
 
   return (
     <div>

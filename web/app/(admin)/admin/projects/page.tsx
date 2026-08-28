@@ -1,14 +1,19 @@
 import Link from 'next/link'
 import { createServerClient } from '@/lib/supabase/server'
+import { getAdminScope } from '@/lib/admin-scope'
 import ProjectsTable, { type ProjectRow } from './ProjectsTable'
 
 export default async function ProjectsPage() {
   const supabase = await createServerClient()
+  const scope = await getAdminScope()
 
-  const { data: projects } = await supabase
+  // Tenant admin host: pin to the host company (a super's RLS sees every company).
+  let query = supabase
     .from('projects')
     .select('id, name, slug, is_published, created_at, plots(status)')
     .order('created_at', { ascending: false })
+  if (scope.type === 'tenant' && scope.company) query = query.eq('company_id', scope.company.id)
+  const { data: projects } = await query
 
   const rows: ProjectRow[] = (projects ?? []).map((project) => {
     const plots = Array.isArray(project.plots) ? project.plots : []

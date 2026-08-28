@@ -9,8 +9,14 @@ import { jsonLdGraph, itemListJsonLd } from '@/lib/seo/jsonld'
 import { buildMetadata } from '@/lib/seo/metadata'
 import { tenantSeoFor, locationLabel, srOnly } from '@/lib/seo/site'
 
-// ISR: serve from the static cache, refresh in the background at most once a minute
+// ISR: serve from the static cache, refresh in the background at most once a minute.
+// The empty generateStaticParams is REQUIRED, not decorative: without it a
+// param'd route ignores `revalidate` and renders dynamically on every request.
 export const revalidate = 60
+
+export function generateStaticParams() {
+  return []
+}
 
 interface Params {
   company: string

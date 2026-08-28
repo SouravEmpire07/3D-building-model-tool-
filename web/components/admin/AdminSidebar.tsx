@@ -38,6 +38,26 @@ const navItems = [
   },
 ]
 
+// The platform host (admin.booksft.*) is the owners' dashboard — tenants,
+// subscriptions and the BookSFT sales pipeline. Tenant hosts get navItems.
+const platformNavItems = [
+  {
+    label: 'Overview',
+    href: '/admin/platform',
+    icon: 'M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25a2.25 2.25 0 01-2.25-2.25v-2.25z',
+  },
+  {
+    label: 'Companies',
+    href: '/admin/company',
+    icon: 'M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 6.75h1.5m-1.5 3h1.5m-1.5 3h1.5m3-6H15m-1.5 3H15m-1.5 3H15M9 21v-3.375c0-.621.504-1.125 1.125-1.125h3.75c.621 0 1.125.504 1.125 1.125V21',
+  },
+  {
+    label: 'BookSFT Leads',
+    href: '/admin/leads/booksft',
+    icon: 'M2.25 13.5h3.86a2.25 2.25 0 012.012 1.244l.256.512a2.25 2.25 0 002.013 1.244h3.218a2.25 2.25 0 002.013-1.244l.256-.512a2.25 2.25 0 012.013-1.244h3.859m-19.5.338V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18v-4.162c0-.224-.034-.447-.1-.661L19.24 5.338a2.25 2.25 0 00-2.15-1.588H6.911a2.25 2.25 0 00-2.15 1.588L2.35 13.177a2.25 2.25 0 00-.1.661z',
+  },
+]
+
 const STORAGE_KEY = 'admin-sidebar-collapsed'
 
 function NavIcon({ path }: { path: string }) {
@@ -48,7 +68,7 @@ function NavIcon({ path }: { path: string }) {
   )
 }
 
-export default function AdminSidebar({ userEmail }: { userEmail: string }) {
+export default function AdminSidebar({ userEmail, mode = 'tenant' }: { userEmail: string; mode?: 'platform' | 'tenant' }) {
   const pathname = usePathname()
   const router = useRouter()
   const [collapsed, setCollapsed] = useState(false)
@@ -96,7 +116,7 @@ export default function AdminSidebar({ userEmail }: { userEmail: string }) {
       </div>
 
       <nav className="flex-1 p-3 space-y-0.5">
-        {navItems.map((item) => {
+        {(mode === 'platform' ? platformNavItems : navItems).map((item) => {
           const isActive = pathname.startsWith(item.href)
           return (
             <Link

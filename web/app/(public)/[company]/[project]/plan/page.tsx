@@ -109,6 +109,12 @@ export default async function SitePlanPage({ params }: { params: Promise<Params>
 
   return (
     <>
+      {/* The viewer is a client-only dynamic import, so without this hint the
+          multi-MB site plan only starts downloading AFTER the JS bundle loads.
+          Preloading from the server HTML runs both in parallel. */}
+      {project.site_plan_image_url && (
+        <link rel="preload" as="image" href={project.site_plan_image_url} fetchPriority="high" />
+      )}
       {/* Crawlable index of every mapped plot — the viewer itself is a canvas
           with no per-plot links, so this is search engines' path to all plot
           detail pages, with descriptive anchor text. */}

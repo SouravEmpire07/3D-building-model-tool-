@@ -12,7 +12,13 @@ import { tenantSeoFor, locationLabel, formatINR, srOnly } from '@/lib/seo/site'
 // ISR: topbar counts refresh every 30s; live data (panel, plots) is fetched
 // client-side on interaction, so it is always fresh regardless of this cache.
 // The ?project= param is read client-side (useSearchParams) to keep this cacheable.
+// Empty generateStaticParams is required — without it `revalidate` is ignored
+// and the route renders dynamically per request.
 export const revalidate = 30
+
+export function generateStaticParams() {
+  return []
+}
 
 interface Params {
   company: string

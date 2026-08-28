@@ -5,18 +5,12 @@ import type { Tables } from '@/types/database'
 export type Company = Tables<'companies'>
 
 export interface CompanyLogos {
-  /** Primary logo for light backgrounds (headers). */
-  logoDark: string
-  /** White / mono logo for dark backgrounds + the map pin. */
-  logoWhite: string
-  /** Sublogo lockup (e.g. XSquared). Null → fall back to text. */
+  /** Primary logo for light backgrounds (headers). Null → render nothing. */
+  logoDark: string | null
+  /** White / mono logo for dark backgrounds + the map pin. Null → render nothing. */
+  logoWhite: string | null
+  /** Sublogo lockup (e.g. XSquared). Null → render nothing. */
   xsquared: string | null
-}
-
-const FALLBACK_LOGOS: CompanyLogos = {
-  logoDark: '/company-fallback.png',
-  logoWhite: '/logo-white.png',
-  xsquared: null,
 }
 
 /**
@@ -54,11 +48,11 @@ export const isCompanyActive = cache(async (companyId: string): Promise<boolean>
   }
 })
 
-/** Branding marks for a company, with the bundled fallbacks where unset. */
+/** Branding marks for a company. Unset marks are null — consumers render nothing. */
 export function companyLogos(company: Company | null): CompanyLogos {
   return {
-    logoDark: company?.logo_url ?? FALLBACK_LOGOS.logoDark,
-    logoWhite: company?.logo_white_url ?? FALLBACK_LOGOS.logoWhite,
-    xsquared: company?.sublogo_url ?? FALLBACK_LOGOS.xsquared,
+    logoDark: company?.logo_url ?? null,
+    logoWhite: company?.logo_white_url ?? null,
+    xsquared: company?.sublogo_url ?? null,
   }
 }

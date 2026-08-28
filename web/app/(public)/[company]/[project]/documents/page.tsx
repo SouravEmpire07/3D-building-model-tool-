@@ -114,7 +114,9 @@ export default async function ProjectDocumentsPage({ params }: { params: Promise
         }}
       >
         <Link href={`/${slug}/plan`} style={{ display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none' }}>
-          <Image src={logos.logoDark} alt="Logo" height={20} width={50} style={{ height: 20, width: 'auto' }} unoptimized />
+          {logos.logoDark && (
+            <Image src={logos.logoDark} alt="Logo" height={20} width={50} style={{ height: 20, width: 'auto' }} unoptimized />
+          )}
         </Link>
         <Link
           href={`/${slug}/plan`}

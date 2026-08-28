@@ -778,7 +778,7 @@ function ConfirmationScreen({ result, onReset }: { result: BookingResult; onRese
 
 // ─── Page shell ───────────────────────────────────────────────────────────────
 
-function BookPageInner({ brandName, logoUrl }: { brandName: string; logoUrl: string }) {
+function BookPageInner({ brandName, logoUrl }: { brandName: string; logoUrl: string | null }) {
   const searchParams = useSearchParams();
   const projectSlug = searchParams.get("project") ?? undefined;
   const plotIdentifier = searchParams.get("plot") ?? undefined;
@@ -831,17 +831,19 @@ function BookPageInner({ brandName, logoUrl }: { brandName: string; logoUrl: str
           }}
         >
           {/* Logo */}
-          <a href="/" style={{ display: "block" }}>
-            <Image
-              src={logoUrl}
-              alt={brandName}
-              width={120}
-              height={54}
-              style={{ height: "54px", width: "auto", objectFit: "contain", mixBlendMode: "multiply" }}
-              priority
-              unoptimized
-            />
-          </a>
+          {logoUrl && (
+            <a href="/" style={{ display: "block" }}>
+              <Image
+                src={logoUrl}
+                alt={brandName}
+                width={120}
+                height={54}
+                style={{ height: "54px", width: "auto", objectFit: "contain", mixBlendMode: "multiply" }}
+                priority
+                unoptimized
+              />
+            </a>
+          )}
 
           {/* Middle: heading + description */}
           <div style={{ margin: "auto 0", display: "flex", flexDirection: "column", gap: "clamp(12px, 2.2vh, 21px)", padding: "clamp(16px, 3vh, 40px) 0" }}>
@@ -913,7 +915,7 @@ function BookPageInner({ brandName, logoUrl }: { brandName: string; logoUrl: str
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-export default function BookPageClient({ brandName, logoUrl }: { brandName: string; logoUrl: string }) {
+export default function BookPageClient({ brandName, logoUrl }: { brandName: string; logoUrl: string | null }) {
   return (
     <Suspense fallback={null}>
       <BookPageInner brandName={brandName} logoUrl={logoUrl} />

@@ -102,13 +102,21 @@ Security Invariants (read before touching auth, RLS, uploads, or public forms)
     NOT enforced at RLS/AAL like TOTP was — anyone with a valid password could in principle call the
     auth API directly and skip the OTP. Acceptable for this trusted-admin tool; revisit (TOTP/AAL2)
     if a stronger guarantee is ever needed.
-- `/api/map/esri-tiles` is host-allowlisted (`ibasemaps-api.arcgis.com` only). Do not relax
+c- `/api/map/esri-tiles` is host-allowlisted (`ibasemaps-api.arcgis.com` only). Do not relax
   to arbitrary hosts — that reintroduces SSRF + ESRI key leakage.
 - Security headers / CSP live in `next.config.ts` (prod only). New external origins must be
   added to the CSP connect/img/script/frame lists or they will be blocked.
 
 Performance Rules
 - Do not add `export const dynamic = 'force-dynamic'` to public pages unless the page truly must be dynamic.
+- On param'd routes (`[company]/...`), `export const revalidate` alone is SILENTLY IGNORED —
+  without a `generateStaticParams()` (empty `return []` is enough) the route renders dynamically
+  on every request. Every public page must have BOTH. Verify with `pnpm build`: public routes
+  must show `●`, never `ƒ`.
+- Public photos (heroes, galleries, tiles) go through `next/image` (fill + sizes + quality≤75) so
+  Vercel serves resized AVIF/WebP. Exceptions: SitePlanViewer's plan image (coordinate-sensitive,
+  loaded raw + preloaded via `<link rel=preload>` in plan/page.tsx) and imperative MapLibre marker
+  DOM (ProjectPin).
 - Public cacheable Server Components should use `createStaticClient()` from `web/lib/supabase/server.ts`.
 - Avoid reading `searchParams` in public Server Components; use client-side `useSearchParams()` inside Suspense.
 - Keep heavy client libraries dynamically imported with `ssr: false` where already established.
@@ -204,7 +212,15 @@ Multi-Tenant (READ before touching routing, proxy, RLS, or SEO)
   the internal `app/(public)/[company]/...` tree (e.g. `nava.xploresft.com/foo/plan`
   → `/nava/foo/plan`). All in-app links are host-relative and unprefixed.
 - Unknown/apex/preview/localhost hosts fall back to `DEFAULT_COMPANY_SLUG` (nava).
-  `{slug}.localhost:3000` works in dev without DNS. Admin stays on `admin.*`.
+  `{slug}.localhost:3000` works in dev without DNS.
+- ADMIN HOSTS (`adminScopeFromHost` in lib/tenant.ts): `admin.booksft.*` = PLATFORM
+  super-admin dashboard (Overview/Companies/BookSFT Leads); `{slug}.admin.*` = that
+  company's admin (covered by the one-time Vercel wildcard `*.admin.xploresft.com` —
+  the `admin.{slug}.*` form is parsed too but needs an explicit per-slug Vercel
+  domain, so don't rely on it). proxy.ts guardAdmin redirects a company admin on
+  the wrong host to their own host; on a tenant host every admin list query must
+  ALSO filter by the host company (`getAdminScope()` in lib/admin-scope.ts) because
+  a super's RLS sees all companies. Bare `localhost:3000/admin` = platform scope.
 - Wildcard DNS `*.xploresft.com` → this Vercel project makes new subdomains work
   with ZERO infra per company: creating a `companies` row = the site is live.
   Env: `NEXT_PUBLIC_TENANT_ROOT_DOMAIN`, `NEXT_PUBLIC_DEFAULT_COMPANY_SLUG`.

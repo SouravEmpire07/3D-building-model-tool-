@@ -13,8 +13,8 @@ import { dimensionKey, type PlotStatus, type SitePlanPlot, type SitePlanProject 
 interface Props {
   project: SitePlanProject
   plots: SitePlanPlot[]
-  logoDark?: string
-  logoWhite?: string
+  logoDark?: string | null
+  logoWhite?: string | null
   xsquaredLogo?: string | null
 }
 
@@ -44,7 +44,7 @@ const PERSPECTIVE = 1400
 export default function SitePlanViewer({
   project,
   plots,
-  logoDark = '/logo-ink.png',
+  logoDark = null,
   xsquaredLogo = null,
 }: Props) {
   const viewportRef = useRef<HTMLDivElement>(null)
@@ -691,7 +691,9 @@ export default function SitePlanViewer({
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 8 : 16, minWidth: 0, flex: 1 }}>
           <Link href={`/${project.slug}`} style={{ display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none', flexShrink: 0 }}>
-            <Image src={logoDark} alt="Logo" height={isMobile ? 20 : 28} width={isMobile ? 50 : 70} style={{ height: isMobile ? 20 : 28, width: 'auto' }} unoptimized />
+            {logoDark && (
+              <Image src={logoDark} alt="Logo" height={isMobile ? 20 : 28} width={isMobile ? 50 : 70} style={{ height: isMobile ? 20 : 28, width: 'auto' }} unoptimized />
+            )}
             {xsquaredLogo && !isMobile && (
               <Image src={xsquaredLogo} alt="" height={20} width={70} style={{ height: 20, width: 'auto', borderLeft: '1px solid var(--n-300)', paddingLeft: 8 }} unoptimized />
             )}

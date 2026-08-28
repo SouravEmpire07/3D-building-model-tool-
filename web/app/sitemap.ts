@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next'
 import { createStaticClient } from '@/lib/supabase/server'
 import { isCompanyActive } from '@/lib/company'
-import { SITE_URL } from '@/lib/seo/site'
+import { SITE_URL, MARKETING_ORIGIN } from '@/lib/seo/site'
 import { companyOrigin } from '@/lib/tenant'
 
 // Regenerate the sitemap hourly so newly published projects/plots and status
@@ -16,7 +16,10 @@ export const revalidate = 3600
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date()
-  const routes: MetadataRoute.Sitemap = []
+  const routes: MetadataRoute.Sitemap = [
+    // The BookSFT marketing site (crawlers on other hosts ignore foreign origins).
+    { url: `${MARKETING_ORIGIN}/`, lastModified: now, changeFrequency: 'weekly', priority: 1 },
+  ]
 
   try {
     const supabase = createStaticClient()
@@ -25,7 +28,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     for (const company of companies ?? []) {
       // Suspended/canceled tenants: keep their URLs out of every sitemap.
       if (!(await isCompanyActive(company.id))) continue
-      const origin = companyOrigin(company.slug, SITE_URL)
+      const origin = companyOrigin(company.slug)
       const abs = (path: string) => `${origin}${path}`
 
       routes.push(

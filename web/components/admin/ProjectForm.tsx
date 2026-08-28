@@ -135,7 +135,9 @@ export default function ProjectForm({ project, companies }: ProjectFormProps) {
         router.push(`/admin/projects/${formId}`)
       }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Something went wrong')
+      const msg = err instanceof Error ? err.message : 'Something went wrong'
+      // The publish-allowance DB trigger raises 'PUBLISH_LIMIT: <human text>'.
+      setError(msg.includes('PUBLISH_LIMIT:') ? msg.split('PUBLISH_LIMIT:')[1].trim() : msg)
       setSaving(false)
     }
   }

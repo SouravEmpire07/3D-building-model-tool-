@@ -1,8 +1,10 @@
 import { createServerClient } from '@/lib/supabase/server'
+import { getAdminScope } from '@/lib/admin-scope'
 import LandmarkManager, { type LandmarkProjectRef } from '@/components/admin/LandmarkManager'
 
 export default async function LandmarksPage() {
   const supabase = await createServerClient()
+  const scope = await getAdminScope()
   const {
     data: { user },
   } = await supabase.auth.getUser()
@@ -16,18 +18,29 @@ export default async function LandmarksPage() {
     .maybeSingle()
   const isSuper = !!self && self.company_id === null
 
+  // Tenant admin host: pin everything to the host company (a super's RLS sees
+  // every company, so the explicit filter is what scopes them here).
+  const hostCompanyId = scope.type === 'tenant' && scope.company ? scope.company.id : null
+
   let companiesQuery = supabase
     .from('companies')
     .select('id, name')
     .order('created_at', { ascending: true })
   if (!isSuper) {
     companiesQuery = companiesQuery.eq('id', self?.company_id ?? '00000000-0000-0000-0000-000000000000')
+  } else if (hostCompanyId) {
+    companiesQuery = companiesQuery.eq('id', hostCompanyId)
   }
+
+  let landmarksQuery = supabase.from('landmarks').select('*').order('created_at', { ascending: true })
+  if (hostCompanyId) landmarksQuery = landmarksQuery.eq('company_id', hostCompanyId)
+  let projectsQuery = supabase.from('projects').select('id, name, latitude, longitude, company_id')
+  if (hostCompanyId) projectsQuery = projectsQuery.eq('company_id', hostCompanyId)
 
   const [{ data: companies }, { data: landmarks }, { data: projects }] = await Promise.all([
     companiesQuery,
-    supabase.from('landmarks').select('*').order('created_at', { ascending: true }),
-    supabase.from('projects').select('id, name, latitude, longitude, company_id'),
+    landmarksQuery,
+    projectsQuery,
   ])
 
   return (

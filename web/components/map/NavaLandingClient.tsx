@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import Image from 'next/image'
 import { gsap } from 'gsap'
 
 const SLIDE_DURATION = 6 // seconds per slide
@@ -27,11 +28,11 @@ interface Project {
 
 interface NavaLandingProps {
   projects: Project[]
-  logoWhite?: string
+  logoWhite?: string | null
   xsquaredLogo?: string | null
 }
 
-export default function NavaLandingClient({ projects, logoWhite = '/logo-white.png', xsquaredLogo = null }: NavaLandingProps) {
+export default function NavaLandingClient({ projects, logoWhite = null, xsquaredLogo = null }: NavaLandingProps) {
   const router = useRouter()
   const [activeIdx, setActiveIdx] = useState(0)
   const isMobile = useIsMobile()
@@ -182,13 +183,16 @@ export default function NavaLandingClient({ projects, logoWhite = '/logo-white.p
           style={{ position: 'absolute', inset: 0 }}
         >
           {project.hero_image_url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            // next/image: Vercel serves a viewport-sized AVIF/WebP instead of
+            // the multi-MB original — this image is the landing page's LCP.
+            <Image
               src={project.hero_image_url}
               alt={`${project.name} — plotted development in North Bengaluru`}
-              fetchPriority={i === 0 ? 'high' : 'low'}
-              decoding="async"
-              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+              fill
+              priority={i === 0}
+              sizes="100vw"
+              quality={70}
+              style={{ objectFit: 'cover' }}
             />
           ) : (
             <div style={{ width: '100%', height: '100%', background: '#1a1712' }} />
@@ -207,11 +211,13 @@ export default function NavaLandingClient({ projects, logoWhite = '/logo-white.p
         padding: isMobile ? '16px 16px' : '20px 34px', pointerEvents: 'none',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 8 : 11 }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={logoWhite} alt="Company logo"
-            style={{ height: isMobile ? 20 : 26, width: 'auto' }}
-          />
+          {logoWhite && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={logoWhite} alt="Company logo"
+              style={{ height: isMobile ? 20 : 26, width: 'auto' }}
+            />
+          )}
           {xsquaredLogo && !isMobile && (
             // eslint-disable-next-line @next/next/no-img-element
             <img

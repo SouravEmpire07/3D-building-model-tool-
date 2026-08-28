@@ -57,8 +57,8 @@ interface Props {
   /** Company-wide landmarks — shown for every project. */
   landmarks: Landmark[]
   initialSlug?: string
-  logoDark?: string
-  logoWhite?: string
+  logoDark?: string | null
+  logoWhite?: string | null
   xsquaredLogo?: string | null
 }
 
@@ -75,7 +75,7 @@ const PANEL_W = 312
 const MINI_SHEET_DVH = 9
 const PEEK_SHEET_DVH = 38
 
-export default function MaplibreMap({ projects, landmarks, initialSlug, logoDark = '/logo-ink.png', logoWhite = '/logo-white.png', xsquaredLogo = null }: Props) {
+export default function MaplibreMap({ projects, landmarks, initialSlug, logoDark = null, logoWhite = null, xsquaredLogo = null }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const markersRef = useRef<Array<{ marker: maplibregl.Marker; el: HTMLElement }>>([])
   const landmarkMarkersRef = useRef<maplibregl.Marker[]>([])
@@ -428,7 +428,9 @@ export default function MaplibreMap({ projects, landmarks, initialSlug, logoDark
       >
         {/* Left: logo (links back to brochure) */}
         <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none', flexShrink: 0, minWidth: 0 }}>
-          <Image src={logoDark} alt="Company logo" height={30} width={75} style={{ height: isMobile ? 24 : 30, width: 'auto' }} unoptimized />
+          {logoDark && (
+            <Image src={logoDark} alt="Company logo" height={30} width={75} style={{ height: isMobile ? 24 : 30, width: 'auto' }} unoptimized />
+          )}
           {xsquaredLogo && !isMobile && (
             <Image src={xsquaredLogo} alt="" height={22} width={75} style={{ height: 22, width: 'auto', borderLeft: '1px solid var(--n-300)', paddingLeft: 10 }} unoptimized />
           )}
