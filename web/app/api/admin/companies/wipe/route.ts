@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { createServerClient as createSessionClient } from '@/lib/supabase/server'
 import type { Database } from '@/types/database'
+import { V1_SCHEMA } from '@/lib/supabase/schema'
 
 /**
  * Permanently wipe a lapsed tenant. Platform-super-admin only, and ONLY for a
@@ -79,7 +80,7 @@ export async function POST(request: NextRequest) {
   const db = createClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { autoRefreshToken: false, persistSession: false } },
+    { db: { schema: V1_SCHEMA }, auth: { autoRefreshToken: false, persistSession: false } },
   )
 
   const { data: company } = await db

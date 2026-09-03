@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database'
 import { companySlugFromHost } from '@/lib/tenant'
+import { V1_SCHEMA } from '@/lib/supabase/schema'
 
 /**
  * Resolve the tenant a public API request belongs to from its Host header
@@ -14,7 +15,7 @@ export async function companyIdFromRequestHost(request: Request): Promise<string
     const supabase = createClient<Database>(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.SUPABASE_SERVICE_ROLE_KEY!,
-      { auth: { autoRefreshToken: false, persistSession: false } },
+      { db: { schema: V1_SCHEMA }, auth: { autoRefreshToken: false, persistSession: false } },
     )
     const { data } = await supabase
       .from('companies')

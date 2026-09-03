@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { createServerClient as createSessionClient } from '@/lib/supabase/server'
 import type { Database } from '@/types/database'
+import { V1_SCHEMA } from '@/lib/supabase/schema'
 
 const ALLOWED_BUCKETS = [
   'site-plans',
@@ -103,6 +104,7 @@ export async function POST(request: NextRequest) {
   const serviceClient = createClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    { db: { schema: V1_SCHEMA }, }
   )
 
   const { data, error } = await serviceClient.storage

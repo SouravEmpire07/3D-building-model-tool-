@@ -2,6 +2,7 @@ import { createHmac } from 'crypto'
 import { createClient } from '@supabase/supabase-js'
 import type { NextRequest } from 'next/server'
 import { verifyTurnstile } from './turnstile'
+import { V1_SCHEMA } from '@/lib/supabase/schema'
 
 // Refresh-proof, cookie-independent abuse protection for the public client-write
 // forms (booking + callback). Combines:
@@ -54,7 +55,7 @@ export async function guardSubmission(opts: {
   const admin = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { autoRefreshToken: false, persistSession: false } },
+    { db: { schema: V1_SCHEMA }, auth: { autoRefreshToken: false, persistSession: false } },
   )
 
   const { data, error } = await admin.rpc('check_submission_quota', {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database'
+import { V1_SCHEMA } from '@/lib/supabase/schema'
 
 // Public read endpoint for a single plot document.
 //
@@ -24,7 +25,7 @@ export async function GET(
   const service = createClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { persistSession: false } },
+    { db: { schema: V1_SCHEMA }, auth: { persistSession: false } },
   )
 
   // Service role bypasses RLS, so is_published is the visibility gate.
