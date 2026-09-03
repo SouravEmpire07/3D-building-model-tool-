@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { createServerClient as createSessionClient } from '@/lib/supabase/server'
 import type { Database } from '@/types/database'
 import { isValidCompanySlug } from '@/lib/tenant'
+import { V1_SCHEMA } from '@/lib/supabase/schema'
 
 // Platform-owner-only: create a tenant (company + subscription) and optionally
 // provision its first admin account. The new admin sets their own password via
@@ -56,7 +57,7 @@ export async function POST(request: NextRequest) {
   const admin = createClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { autoRefreshToken: false, persistSession: false } },
+    { db: { schema: V1_SCHEMA }, auth: { autoRefreshToken: false, persistSession: false } },
   )
 
   // 3) Create the company (slug uniqueness / reserved handled by DB constraints).

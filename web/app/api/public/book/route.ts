@@ -4,6 +4,7 @@ import type { Database } from "@/types/database";
 import { withCors, handleCorsPreflight } from "@/lib/cors";
 import { guardSubmission } from "@/lib/abuse-guard";
 import { companyIdFromRequestHost } from "@/lib/tenant-server";
+import { V1_SCHEMA } from '@/lib/supabase/schema'
 
 // Fri / Sat / Sun only
 const OPEN_DAYS = new Set([0, 5, 6]); // Sun, Fri, Sat
@@ -91,7 +92,7 @@ async function handlePOST(request: NextRequest) {
   const pdim = createClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { autoRefreshToken: false, persistSession: false } }
+    { db: { schema: V1_SCHEMA }, auth: { autoRefreshToken: false, persistSession: false } }
   );
 
   // Which company's site this booking came from (tenant = request host).

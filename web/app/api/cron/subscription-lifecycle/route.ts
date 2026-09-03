@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database'
 import { sendBillingEmail } from '@/lib/billing-email'
+import { V1_SCHEMA } from '@/lib/supabase/schema'
 
 /**
  * Daily subscription lifecycle (Vercel Cron — see vercel.json):
@@ -23,7 +24,7 @@ function serviceClient() {
   return createClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { autoRefreshToken: false, persistSession: false } },
+    { db: { schema: V1_SCHEMA }, auth: { autoRefreshToken: false, persistSession: false } },
   )
 }
 

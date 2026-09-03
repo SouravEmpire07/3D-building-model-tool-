@@ -4,6 +4,7 @@ import type { Database } from '@/types/database'
 import { withCors, handleCorsPreflight } from '@/lib/cors'
 import { guardSubmission } from '@/lib/abuse-guard'
 import { companyIdFromRequestHost } from '@/lib/tenant-server'
+import { V1_SCHEMA } from '@/lib/supabase/schema'
 
 const TIME_SLOTS = ['morning', 'afternoon', 'evening'] as const
 type TimeSlot = (typeof TIME_SLOTS)[number]
@@ -12,7 +13,7 @@ function createServiceClient() {
   return createClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { autoRefreshToken: false, persistSession: false } },
+    { db: { schema: V1_SCHEMA }, auth: { autoRefreshToken: false, persistSession: false } },
   )
 }
 
