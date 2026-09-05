@@ -302,7 +302,14 @@ export default function ProjectMap({ project, buildings, units, shapes, maptiler
 
   return (
     <div className="relative h-full w-full">
-      <div ref={holder} className="absolute inset-0" />
+      {/*
+        Fills the parent by HEIGHT, not by absolute inset. MapLibre adds its own
+        `.maplibregl-map { position: relative }` to this node, which has the same
+        specificity as Tailwind's `absolute` and lands later in the cascade — so
+        `absolute inset-0` silently loses, the element gets no height, and the
+        map renders blank. Same trap as the marker classes noted in CLAUDE.md.
+      */}
+      <div ref={holder} className="h-full w-full" />
 
       {/* breadcrumb */}
       <nav className="panel absolute left-3.5 top-3.5 flex items-center gap-0.5 px-2.5 py-2 text-[12.5px]">
@@ -359,8 +366,12 @@ export default function ProjectMap({ project, buildings, units, shapes, maptiler
       {/* floor selector */}
       {selectedBuilding && selectedBuilding.floors.length > 1 && (
         <aside
-          className="panel absolute right-3.5 flex flex-col gap-1.5 p-2.5"
-          style={{ top: 214, maxHeight: 'calc(100dvh - 480px)' }}
+          /* Left rail, under the breadcrumb. It used to sit on the right and
+             collided with the project card, whose height varies with the
+             description. Anchored top AND bottom so its height is derived
+             rather than guessed at. */
+          className="panel absolute left-3.5 flex flex-col gap-1.5 p-2.5"
+          style={{ top: 62, bottom: 132 }}
         >
           <div className="hd text-center">Floor</div>
           <div className="flex flex-col-reverse gap-0.5 overflow-y-auto pr-0.5">
@@ -442,14 +453,14 @@ export default function ProjectMap({ project, buildings, units, shapes, maptiler
         </div>
         <p className="text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
           {selectedBuilding
-            ? 'Pick a floor on the right. Its units render as a slab at the true altitude — click one.'
+            ? 'Pick a floor on the left. Its units render as a slab at the true altitude — click one.'
             : 'Click the pin to fly in, then click a building. Drag to orbit, right-drag to tilt.'}
         </p>
       </div>
 
       {/* legend */}
       {selectedBuilding && (
-        <div className="panel absolute bottom-3.5 left-1/2 hidden -translate-x-1/2 gap-3 whitespace-nowrap px-3 py-2 text-[11px] text-[color:var(--color-muted)] md:flex">
+        <div className="panel absolute bottom-3.5 left-1/2 hidden -translate-x-1/2 gap-3 whitespace-nowrap px-3 py-2 text-[11px] text-[color:var(--color-muted)] xl:flex">
           {(['available', 'negotiation', 'booked', 'sold', 'blocked'] as const).map((s) => (
             <span key={s} className="inline-flex items-center gap-1.5">
               <i className="block h-[7px] w-[7px] rounded-full" style={{ background: STATUS_COLOR[s] }} />
