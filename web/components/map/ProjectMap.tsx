@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import maplibregl, { type Map as MlMap } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -431,6 +432,12 @@ export default function ProjectMap({ project, buildings, units, shapes, maptiler
               Duplex — spans two floors
             </p>
           )}
+          <Link
+            href={`/${project.slug}/${encodeURIComponent(selectedUnit.identifier)}`}
+            className="btn mt-3 w-full"
+          >
+            View details
+          </Link>
         </aside>
       )}
 

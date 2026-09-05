@@ -6,6 +6,7 @@ import { createBrowserClient } from '@/lib/supabase/client';
 import { STATUS_COLOR } from '@/types/db';
 import type { BuildingKind, Database, Floor, Polygon, Project, Unit } from '@/types/db';
 import type { BuildingWithFloors } from '@/lib/queries';
+import UnitRows from './UnitRows';
 
 interface Props {
   project: Project;
@@ -21,6 +22,7 @@ export default function StructureEditor({ project, buildings, units }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [openBuilding, setOpenBuilding] = useState<string | null>(buildings[0]?.id ?? null);
+  const [openFloor, setOpenFloor] = useState<string | null>(null);
 
   const unitsByFloor = useMemo(() => {
     const m = new Map<string, Unit[]>();
@@ -271,8 +273,8 @@ export default function StructureEditor({ project, buildings, units }: Props) {
                         const counts: Partial<Record<Unit['status'], number>> = {};
                         list.forEach((u) => { counts[u.status] = (counts[u.status] ?? 0) + 1; });
                         return (
-                          <li key={f.id}
-                              className="flex items-center gap-3 rounded-md px-2.5 py-1.5 hover:bg-[color:var(--color-paper-2)]">
+                          <li key={f.id} className="rounded-md">
+                            <div className="flex items-center gap-3 rounded-md px-2.5 py-1.5 hover:bg-[color:var(--color-paper-2)]">
                             <span className="mono w-10 text-right text-[12.5px] font-semibold">{f.label}</span>
                             <span className="flex h-[6px] w-24 overflow-hidden rounded-sm bg-[color:var(--color-line)]">
                               {(['available', 'negotiation', 'booked', 'sold', 'blocked'] as const).map((s) =>
@@ -293,11 +295,24 @@ export default function StructureEditor({ project, buildings, units }: Props) {
                                   {busy === `units-${f.id}` ? 'Generating…' : 'Generate units'}
                                 </button>
                               )}
+                              {list.length > 0 && (
+                                <button type="button"
+                                        onClick={() => setOpenFloor(openFloor === f.id ? null : f.id)}
+                                        className="rounded border border-[color:var(--color-line)] px-2 py-1 text-[11.5px] font-medium hover:bg-white">
+                                  {openFloor === f.id ? 'Hide units' : 'Units'}
+                                </button>
+                              )}
                               <button type="button" onClick={() => deleteFloor(f)}
                                       className="rounded border border-[color:var(--color-line)] px-2 py-1 text-[11.5px] font-medium text-[color:var(--color-muted)] hover:bg-white hover:text-[color:var(--color-booked)]">
                                 Delete
                               </button>
                             </div>
+                            </div>
+                            {openFloor === f.id && (
+                              <div className="px-2.5 pb-2.5 pt-1">
+                                <UnitRows units={list} />
+                              </div>
+                            )}
                           </li>
                         );
                       })}

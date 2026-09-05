@@ -1,0 +1,441 @@
+/* ── BookSFT marketing — design tokens ────────────────────────────────────
+   The page is a survey drawing: architectural paper, pine ink, the brand
+   emerald, and the product's locked status colours doing the only colour
+   work. One family (Rethink Sans) by brand law; IBM Plex Mono plays the
+   role of the surveyor's annotations. */
+
+.mk {
+  --pine-9: #06251E;
+  --pine-8: #08322A;
+  --pine-7: #0A4A3C;
+  --emerald: #0A8169;
+  --emerald-2: #0E9678;
+  --paper: #FBFAF7;
+  --paper-2: #F3F1EA;
+  --ink: #14211B;
+  --muted: #5C6B63;
+  --line: #E0E2DA;
+  --line-dark: rgba(251, 250, 247, 0.14);
+  --st-available: #22c55e;
+  --st-booked: #ef4444;
+  --st-sold: #7f1d1d;
+  --st-negotiation: #f59e0b;
+
+  --font-d: var(--font-rethink), 'Rethink Sans', system-ui, sans-serif;
+  --font-m: var(--font-plex-mono), 'IBM Plex Mono', ui-monospace, monospace;
+
+  font-family: var(--font-d);
+  color: var(--ink);
+  background: var(--paper);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+.mk *, .mk *::before, .mk *::after { box-sizing: border-box; }
+.mk :focus-visible { outline: 2px solid var(--emerald); outline-offset: 3px; border-radius: 2px; }
+.mk ::selection { background: rgba(10, 129, 105, 0.22); }
+
+/* ── shared primitives ──
+   Full-viewport composition: sections span edge to edge with a fluid gutter,
+   and each anchors its content differently (hero left, pain right, demo full,
+   run split, membership centred, contact split). */
+.mk-bleed { padding-inline: clamp(20px, 5vw, 84px); }
+
+.mk-eyebrow {
+  font-family: var(--font-m);
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-weight: 500;
+}
+
+.mk-btn {
+  display: inline-flex; align-items: center; gap: 10px;
+  font-family: var(--font-d); font-size: 15px; font-weight: 600;
+  padding: 15px 30px; border-radius: 2px; border: 1px solid transparent;
+  cursor: pointer; text-decoration: none;
+  transition: background-color .18s ease, color .18s ease, border-color .18s ease, transform .18s ease;
+}
+.mk-btn:hover { transform: translateY(-2px); }
+.mk-btn:active { transform: translateY(0); }
+.mk-btn--paper { background: var(--paper); color: var(--pine-9); }
+.mk-btn--paper:hover { background: #fff; }
+.mk-btn--ghost { background: transparent; color: var(--paper); border-color: rgba(251, 250, 247, 0.35); }
+.mk-btn--ghost:hover { border-color: var(--paper); }
+.mk-btn--pine { background: var(--pine-8); color: var(--paper); }
+.mk-btn--pine:hover { background: var(--pine-7); }
+
+/* scroll reveal — the hidden initial state only exists when scripting is
+   available, so the page never depends on JS to show its content */
+.mk-reveal { transition: opacity .75s cubic-bezier(.2, .65, .25, 1), transform .75s cubic-bezier(.2, .65, .25, 1); }
+@media (scripting: enabled) {
+  .mk-reveal:not(.is-in) { opacity: 0; transform: translateY(26px); }
+}
+
+/* anchor scrolling glides (guarded by reduced-motion) */
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.mk) { scroll-behavior: smooth; }
+}
+
+/* ── the two-tone wordmark: "book" paper, "sft" brand emerald ── */
+.mk-word { font-weight: 700; letter-spacing: -0.025em; line-height: 1; color: var(--paper); }
+.mk-word i { font-style: normal; color: var(--emerald-2); }
+
+/* ── nav — fixed; transparent over the hero, pine glass once scrolled ── */
+.mk-nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 40;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: clamp(18px, 3vw, 28px) clamp(20px, 4vw, 48px);
+  background: transparent; border-bottom: 1px solid transparent;
+  transition: background-color .3s ease, padding .3s ease, border-color .3s ease, backdrop-filter .3s ease;
+}
+.mk-nav.is-scrolled {
+  padding-top: 13px; padding-bottom: 13px;
+  background: rgba(6, 37, 30, 0.82);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border-bottom-color: rgba(251, 250, 247, 0.08);
+}
+.mk-logo { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; color: var(--paper); text-decoration: none; }
+.mk-logo .mk-word { font-size: 27px; }
+.mk-logo-by { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; opacity: 0.6; line-height: 1; }
+.mk-nav-links { display: flex; align-items: center; gap: clamp(14px, 2.5vw, 28px); }
+.mk-nav-links a { color: var(--paper); text-decoration: none; font-size: 14px; font-weight: 500; opacity: 0.85; }
+.mk-nav-links a:hover { opacity: 1; }
+.mk-nav-links .mk-btn { padding: 10px 20px; font-size: 13px; }
+
+/* ── hero ── */
+.mk-hero {
+  position: relative; min-height: 100vh; min-height: 100dvh;
+  background: linear-gradient(160deg, var(--pine-7) 0%, var(--pine-8) 55%, var(--pine-9) 100%);
+  color: var(--paper);
+  display: flex; flex-direction: column; justify-content: flex-end;
+  overflow: hidden;
+}
+.mk-hero-plan {
+  position: absolute; inset: 0; z-index: 0;
+  display: flex; align-items: flex-start; justify-content: flex-end;
+  padding-top: 2vh;
+}
+.mk-hero-plan svg { width: min(1500px, 128%); height: auto; opacity: 0.55; margin-right: -6%; }
+.mk-hero-fade {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background:
+    radial-gradient(120% 90% at 12% 88%, rgba(6, 37, 30, 0.9) 0%, rgba(6, 37, 30, 0.45) 42%, rgba(6, 37, 30, 0) 68%),
+    linear-gradient(to top, rgba(6, 37, 30, 0.95) 0%, rgba(6, 37, 30, 0.5) 34%, rgba(6, 37, 30, 0.08) 72%);
+}
+.mk-hero-inner { position: relative; z-index: 2; width: 100%; padding-bottom: clamp(48px, 9vh, 110px); }
+.mk-hero h1 {
+  font-size: clamp(52px, 9.5vw, 118px);
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  line-height: 0.98;
+  margin: 18px 0 22px;
+}
+.mk-hero-sub { font-size: clamp(17px, 2vw, 21px); font-weight: 400; opacity: 0.82; max-width: 34em; margin: 0 0 34px; }
+.mk-hero-cta { display: flex; gap: 14px; flex-wrap: wrap; }
+.mk-hero .mk-eyebrow { color: var(--emerald-2); }
+
+.mk-legend { display: flex; gap: 18px; margin-top: 40px; flex-wrap: wrap; }
+.mk-legend span { font-family: var(--font-m); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.75; display: inline-flex; align-items: center; gap: 7px; }
+.mk-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+/* ── pain — the drawing fragment holds the LEFT edge, the words hold the
+   RIGHT edge; the empty middle is the silence between question and answer ── */
+.mk-pain { background: var(--paper); padding: clamp(90px, 15vh, 170px) 0; }
+.mk-pain-quote {
+  font-size: clamp(38px, 6.5vw, 84px);
+  font-weight: 650; letter-spacing: -0.03em; line-height: 1.04;
+  margin: 0;
+}
+.mk-pain-quote em { font-style: normal; color: var(--emerald); }
+.mk-pain-sub { font-size: clamp(16px, 1.8vw, 19px); color: var(--muted); margin: 26px 0 0; }
+.mk-pain-grid { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: clamp(32px, 6vw, 90px); }
+.mk-pain-copy { justify-self: end; text-align: right; }
+.mk-pain-42 { flex-shrink: 0; }
+
+/* ── demo / reveal ── */
+.mk-demo { background: var(--paper-2); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: clamp(80px, 12vh, 140px) 0; }
+.mk-demo-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-bottom: 36px; }
+.mk-demo h2 { font-size: clamp(30px, 4.4vw, 52px); font-weight: 650; letter-spacing: -0.03em; margin: 10px 0 0; }
+.mk-demo-legend { font-family: var(--font-m); font-size: 12px; letter-spacing: 0.06em; color: var(--muted); display: flex; gap: 16px; flex-wrap: wrap; }
+.mk-demo-legend i { font-style: normal; display: inline-flex; align-items: center; gap: 7px; }
+.mk-demo-frame {
+  background: var(--paper); border: 1px solid var(--line); border-radius: 3px;
+  padding: clamp(10px, 2vw, 26px);
+  box-shadow: 0 30px 80px -30px rgba(20, 33, 27, 0.25);
+  max-width: 1680px; margin-inline: auto; /* full width; the wide-format sheet keeps it short */
+}
+.mk-demo-frame svg { width: 100%; height: auto; display: block; }
+.mk-demo-cta { margin-top: 30px; }
+.mk-demo-cta a { color: var(--pine-8); font-weight: 600; font-size: 16px; text-decoration: none; border-bottom: 1px solid var(--emerald); padding-bottom: 3px; }
+.mk-demo-cta a:hover { color: var(--emerald); }
+
+/* ── the plot cards: HTML overlays on the SVG sheet, flipping in 3D on
+   hover to show their facts, opening the detail card on click ── */
+.mk-board { position: relative; }
+.mk-board > svg { display: block; width: 100%; height: auto; }
+.mk-card {
+  position: absolute; padding: 0; border: 0; background: none; cursor: pointer;
+  perspective: 620px; font: inherit; z-index: 1;
+}
+.mk-card:hover, .mk-card:focus-visible { z-index: 6; }
+.mk-card-inner {
+  position: absolute; inset: 0; display: block;
+  transform-style: preserve-3d;
+  transition: transform .45s cubic-bezier(.3, .7, .25, 1);
+}
+.mk-card:hover .mk-card-inner, .mk-card:focus-visible .mk-card-inner { transform: rotateY(180deg); }
+.mk-card-front, .mk-card-back {
+  position: absolute; inset: 0; border-radius: 2px;
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  display: flex; align-items: center; justify-content: center;
+}
+.mk-card-front {
+  border: 1px solid var(--line);
+  font-family: var(--font-m); font-size: 12px; color: #8B968E;
+  transition: background-color .9s ease, border-color .9s ease;
+}
+.mk-card-back {
+  transform: rotateY(180deg);
+  background: var(--pine-9); color: var(--paper);
+  flex-direction: column; gap: 3px; padding: 4px;
+  font-family: var(--font-m); font-size: 10px; letter-spacing: 0.02em; text-align: center;
+  box-shadow: 0 16px 34px rgba(6, 37, 30, 0.35);
+}
+.mk-card-back b { font-size: 11px; font-weight: 500; color: var(--emerald-2); }
+.mk-card-back i { font-style: normal; text-transform: uppercase; font-size: 9px; letter-spacing: 0.1em; }
+.mk-card-ping {
+  position: absolute; inset: -3px; border: 2px solid; border-radius: 3px;
+  pointer-events: none; animation: mkCardPing 1.2s ease-out forwards;
+}
+@keyframes mkCardPing { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(1.28); } }
+
+/* ── the centred plot detail card ── */
+.mk-modal-backdrop {
+  position: fixed; inset: 0; z-index: 80;
+  background: rgba(6, 37, 30, 0.55);
+  -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+  animation: mkFade .2s ease;
+}
+.mk-modal {
+  background: var(--paper); color: var(--ink); border-radius: 4px; overflow: hidden;
+  width: min(420px, 100%);
+  box-shadow: 0 40px 100px rgba(6, 37, 30, 0.5);
+  animation: mkModalIn .3s cubic-bezier(.2, .65, .25, 1);
+}
+@keyframes mkModalIn { from { opacity: 0; transform: translateY(16px) scale(.97); } to { opacity: 1; transform: none; } }
+.mk-modal-head { display: flex; align-items: center; gap: 14px; background: var(--pine-9); color: var(--paper); padding: 18px 22px; }
+.mk-modal-n { font-family: var(--font-m); font-size: 15px; letter-spacing: 0.08em; }
+.mk-modal-status { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; font-family: var(--font-m); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; }
+.mk-modal-x { background: none; border: 0; color: var(--paper); font-size: 24px; line-height: 1; cursor: pointer; opacity: 0.7; padding: 0 0 0 6px; }
+.mk-modal-x:hover { opacity: 1; }
+.mk-modal-rows { margin: 0; padding: 10px 22px 4px; }
+.mk-modal-rows > div { display: flex; justify-content: space-between; gap: 16px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+.mk-modal-rows dt { font-family: var(--font-m); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); align-self: center; }
+.mk-modal-rows dd { margin: 0; font-size: 15px; font-weight: 500; }
+.mk-modal-price { border-bottom: none !important; }
+.mk-modal-price dd { font-size: 21px; font-weight: 650; color: var(--emerald); }
+.mk-modal-cta { margin: 8px 22px 22px; width: calc(100% - 44px); justify-content: center; }
+
+/* ── running it (dark) — split screen: words left, plot 44 living through
+   its sale on the right ── */
+.mk-run { background: var(--pine-9); color: var(--paper); padding: clamp(90px, 14vh, 160px) 0; }
+.mk-run-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: clamp(40px, 7vw, 120px); align-items: center; }
+.mk-run h2 { font-size: clamp(34px, 5vw, 60px); font-weight: 650; letter-spacing: -0.03em; margin: 0 0 40px; }
+.mk-run-lines { display: grid; gap: 0; max-width: 620px; }
+.mk-run-lines p {
+  font-size: clamp(17px, 2vw, 21px); margin: 0; padding: 20px 0;
+  border-top: 1px solid var(--line-dark);
+  opacity: 0.9;
+}
+.mk-run-lines p:last-child { border-bottom: 1px solid var(--line-dark); }
+
+.mk-run-visual { display: flex; justify-content: center; }
+.mk-run-parcel {
+  width: min(360px, 82%); aspect-ratio: 102 / 118;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px;
+  border: 1.5px solid rgba(34, 197, 94, 0.5); border-radius: 3px;
+  background: rgba(34, 197, 94, 0.09);
+  animation: mkRunFill 9s step-end infinite;
+}
+@keyframes mkRunFill {
+  0%, 30%   { background: rgba(34, 197, 94, 0.09);  border-color: rgba(34, 197, 94, 0.5); }
+  33%, 63%  { background: rgba(239, 68, 68, 0.10);  border-color: rgba(239, 68, 68, 0.55); }
+  66%, 97%  { background: rgba(127, 29, 29, 0.18);  border-color: rgba(127, 29, 29, 0.75); }
+  100%      { background: rgba(34, 197, 94, 0.09);  border-color: rgba(34, 197, 94, 0.5); }
+}
+.mk-run-num { font-family: var(--font-m); font-size: clamp(52px, 5.5vw, 84px); color: rgba(251, 250, 247, 0.55); line-height: 1; }
+
+/* the auto-cycling status stamp */
+.mk-stamp {
+  display: inline-flex; align-items: center; gap: 14px;
+  font-family: var(--font-m); font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase;
+  border: 1px solid var(--line-dark); border-radius: 2px; padding: 14px 18px;
+  background: var(--pine-9);
+}
+.mk-stamp .mk-dot { width: 9px; height: 9px; }
+
+/* ── membership — the page's one centred moment ── */
+.mk-member { background: var(--paper); padding: clamp(90px, 14vh, 160px) 0; text-align: center; }
+.mk-member h2 { font-size: clamp(34px, 5vw, 60px); font-weight: 650; letter-spacing: -0.03em; margin: 12px 0 18px; }
+.mk-member p { margin-inline: auto; }
+.mk-member-host {
+  font-family: var(--font-m); font-size: clamp(15px, 2.2vw, 20px); color: var(--pine-8);
+  background: var(--paper-2); border: 1px solid var(--line); border-radius: 2px;
+  display: inline-block; padding: 12px 18px; margin: 8px 0 26px;
+}
+.mk-member-host b { color: var(--emerald); font-weight: 500; }
+.mk-member p { font-size: clamp(16px, 1.9vw, 20px); color: var(--muted); max-width: 30em; margin: 0; }
+
+/* ── contact — heading holds the left, the form does the work on the right ── */
+.mk-contact { background: var(--pine-8); color: var(--paper); padding: clamp(90px, 14vh, 160px) 0; }
+.mk-contact-grid { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.25fr); gap: clamp(36px, 6vw, 110px); align-items: start; }
+.mk-contact h2 { font-size: clamp(34px, 5.2vw, 68px); font-weight: 650; letter-spacing: -0.03em; margin: 0; }
+.mk-form { max-width: 760px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.mk-field { display: grid; gap: 7px; }
+.mk-field label { font-family: var(--font-m); font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.65; }
+.mk-field input {
+  font-family: var(--font-d); font-size: 16px; color: var(--paper);
+  background: rgba(251, 250, 247, 0.06); border: 1px solid var(--line-dark); border-radius: 2px;
+  padding: 14px 16px; width: 100%;
+  transition: border-color .15s ease, background-color .15s ease;
+}
+.mk-field input::placeholder { color: rgba(251, 250, 247, 0.35); }
+.mk-field input:focus { outline: none; border-color: var(--emerald-2); background: rgba(251, 250, 247, 0.09); }
+.mk-form-foot { grid-column: 1 / -1; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; margin-top: 8px; }
+.mk-form-note { font-size: 13px; opacity: 0.6; }
+.mk-form-error { grid-column: 1 / -1; font-size: 14px; color: #FCA5A5; margin: 0; }
+.mk-form-done { max-width: 680px; border: 1px solid var(--line-dark); border-radius: 3px; padding: 34px; }
+.mk-form-done h3 { font-size: 24px; font-weight: 650; margin: 0 0 8px; }
+.mk-form-done p { margin: 0; opacity: 0.75; font-size: 16px; }
+
+/* ── footer ── */
+.mk-footer {
+  background: var(--pine-9); color: var(--paper);
+  padding: clamp(44px, 6vh, 64px) 0 34px;
+  border-top: 1px solid var(--line-dark);
+}
+.mk-footer-top { display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+.mk-footer-brand { text-decoration: none; }
+.mk-footer-brand .mk-word { font-size: 26px; }
+.mk-footer-links { display: flex; align-items: center; gap: clamp(18px, 3vw, 36px); flex-wrap: wrap; }
+.mk-footer-links a { color: var(--paper); opacity: 0.75; text-decoration: none; font-size: 14px; font-weight: 500; transition: opacity .15s ease; }
+.mk-footer-links a:hover { opacity: 1; }
+.mk-footer-rule { height: 1px; background: var(--line-dark); margin: 30px 0 20px; }
+.mk-footer-bottom { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 13px; opacity: 0.55; }
+.mk-footer-by { display: inline-flex; align-items: center; gap: 8px; }
+
+/* ── entrance choreography (hero, on load) ────────────────────────────────
+   The drawing drafts itself in — boundary line first, then parcels in
+   sequence — while the headline rises. One orchestrated moment, then calm. */
+@keyframes mkUp {
+  from { opacity: 0; transform: translateY(30px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes mkFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes mkDraw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes mkParcelIn { from { opacity: 0; } to { opacity: 1; } }
+
+.mk-hero h1 .mk-line { display: block; opacity: 0; animation: mkUp .85s cubic-bezier(.2, .65, .25, 1) forwards; }
+.mk-hero h1 .mk-line:nth-child(2) { animation-delay: .14s; }
+.mk-hero-sub { opacity: 0; animation: mkUp .85s cubic-bezier(.2, .65, .25, 1) .32s forwards; }
+.mk-hero-cta { opacity: 0; animation: mkUp .85s cubic-bezier(.2, .65, .25, 1) .46s forwards; }
+.mk-hero .mk-legend { opacity: 0; animation: mkFade .9s ease .8s forwards; }
+.mk-nav { opacity: 0; animation: mkFade .8s ease .55s forwards; }
+
+.mk-hero .mk-plan-frame { stroke-dasharray: 1; stroke-dashoffset: 1; animation: mkDraw 1.6s ease .15s forwards; }
+.mk-hero .mk-parcel { opacity: 0; animation: mkParcelIn .6s ease forwards; animation-delay: calc(.45s + var(--pi) * 28ms); }
+
+/* the demo drawing drafts itself in when scrolled into view */
+.mk-reveal.is-in .mk-demo-frame .mk-card { animation: mkParcelIn .5s ease both; animation-delay: calc(var(--pi) * 16ms); }
+.mk-reveal.is-in .mk-demo-frame .mk-plan-frame { stroke-dasharray: 1; stroke-dashoffset: 1; animation: mkDraw 1.3s ease forwards; }
+
+/* status-change ping on the hero plan */
+@keyframes mkPulse {
+  0%   { stroke-width: 2; stroke-opacity: .9; }
+  100% { stroke-width: 16; stroke-opacity: 0; }
+}
+.mk-pulse { animation: mkPulse 1.3s ease-out forwards; }
+
+/* scroll cue — a quiet plumb line at the hero's edge */
+@keyframes mkCue { 0% { transform: scaleY(0); transform-origin: top; } 45% { transform: scaleY(1); transform-origin: top; } 55% { transform: scaleY(1); transform-origin: bottom; } 100% { transform: scaleY(0); transform-origin: bottom; } }
+.mk-scroll-cue {
+  position: absolute; z-index: 2; right: clamp(24px, 4vw, 48px); bottom: 42px;
+  width: 1px; height: 52px; background: rgba(251, 250, 247, 0.5);
+  animation: mkCue 2.4s ease-in-out infinite;
+}
+@media (max-width: 720px) { .mk-scroll-cue { display: none; } }
+
+/* parcels breathe: colour changes glide; in the demo they also lift on hover */
+.mk-parcel rect {
+  transition: fill .9s ease, fill-opacity .45s ease, stroke .9s ease, stroke-width .2s ease, transform .24s cubic-bezier(.2, .65, .25, 1);
+}
+/* demo link arrow nudge */
+.mk-arr { display: inline-block; transition: transform .22s cubic-bezier(.2, .65, .25, 1); }
+.mk-demo-cta a:hover .mk-arr { transform: translateX(6px); }
+
+/* ── the plot-42 vignette (pain section) — CSS-only status flip ── */
+@keyframes mk42fill {
+  0%, 38%  { fill: var(--st-available); stroke: var(--st-available); }
+  46%, 88% { fill: var(--st-booked);    stroke: var(--st-booked); }
+  96%, 100% { fill: var(--st-available); stroke: var(--st-available); }
+}
+.mk-42-rect { fill-opacity: 0.2; animation: mk42fill 7s ease-in-out infinite; }
+
+/* ── the auto-cycling status stamp (running-it section) — CSS only ── */
+@keyframes mkStampDot {
+  0%, 30%   { background: var(--st-available); }
+  33%, 63%  { background: var(--st-booked); }
+  66%, 97%  { background: var(--st-sold); }
+  100%      { background: var(--st-available); }
+}
+.mk-stamp .mk-dot { animation: mkStampDot 9s step-end infinite; }
+.mk-stamp-words { position: relative; display: inline-block; min-width: 8.5em; height: 1.2em; }
+.mk-stamp-words span { position: absolute; left: 0; top: 0; opacity: 0; animation: mkStampWord 9s infinite; }
+.mk-stamp-words span:nth-child(2) { animation-delay: 3s; }
+.mk-stamp-words span:nth-child(3) { animation-delay: 6s; }
+@keyframes mkStampWord {
+  0%, 3%   { opacity: 0; }
+  5%, 31%  { opacity: 1; }
+  33%, 100% { opacity: 0; }
+}
+
+/* ── responsive ── */
+@media (max-width: 960px) {
+  /* split sections stack; alignment simplifies back to left for reading */
+  .mk-pain-grid { grid-template-columns: 1fr; gap: 40px; }
+  .mk-pain-copy { justify-self: start; text-align: left; order: -1; }
+  .mk-run-grid { grid-template-columns: 1fr; gap: 56px; }
+  .mk-run-visual { justify-content: flex-start; }
+  .mk-run-parcel { width: min(320px, 100%); }
+  .mk-contact-grid { grid-template-columns: 1fr; gap: 34px; }
+}
+
+@media (max-width: 720px) {
+  .mk-hero-plan svg { width: 210%; margin-right: -42%; }
+  .mk-hero h1 { font-size: clamp(56px, 15vw, 76px); }
+  .mk-form { grid-template-columns: 1fr; }
+  .mk-nav-links a[data-secondary] { display: none; }
+  .mk-logo .mk-word { font-size: 23px; }
+  .mk-pain, .mk-demo, .mk-run, .mk-member, .mk-contact { padding-top: 72px; padding-bottom: 72px; }
+  .mk-demo-head { margin-bottom: 22px; }
+  /* the drawing pans sideways like a real site plan — plots stay finger-sized
+     (tap opens the same centred detail card as desktop click) */
+  .mk-demo-frame { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .mk-demo-frame .mk-board { min-width: 680px; }
+  .mk-footer-top { flex-direction: column; align-items: flex-start; gap: 18px; }
+  .mk-footer-bottom { flex-direction: column; align-items: flex-start; gap: 10px; }
+}
+
+/* ── reduced motion — kill every animation AND restore the entrance
+   elements whose resting state is opacity:0 (they'd otherwise never appear) ── */
+@media (prefers-reduced-motion: reduce) {
+  .mk-reveal { opacity: 1; transform: none; transition: none; }
+  .mk *, .mk *::before, .mk *::after { animation: none !important; transition: none !important; }
+  .mk-hero h1 .mk-line, .mk-hero-sub, .mk-hero-cta, .mk-hero .mk-legend, .mk-nav,
+  .mk-hero .mk-parcel { opacity: 1 !important; }
+  .mk-hero .mk-plan-frame { stroke-dasharray: none; }
+  .mk-scroll-cue { display: none; }
+}

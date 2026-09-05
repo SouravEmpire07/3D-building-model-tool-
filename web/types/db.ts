@@ -203,6 +203,25 @@ export type ProjectDocument = {
   file_url: string; display_order: number; created_at: string;
 }
 
+/** Abuse-guard ledger. Service role only — RLS is on with no policies. */
+export type SubmissionEvent = {
+  id: string; kind: string; ip_hash: string | null;
+  device_id: string | null; phone: string | null; created_at: string;
+};
+
+export type ActivityLog = {
+  id: string; company_id: string | null; actor_id: string | null;
+  actor_email: string | null; is_staff: boolean;
+  entity_type: string; entity_id: string | null; action: string;
+  before: Json | null; after: Json | null; created_at: string;
+};
+
+/** Our own prospects from the marketing site — not a tenant's buyers. */
+export type SaasLead = {
+  id: string; name: string; company_name: string | null; phone: string;
+  city: string | null; status: string; notes: string | null; created_at: string;
+};
+
 type Tbl<R> = { Row: R; Insert: Partial<R>; Update: Partial<R>; Relationships: [] };
 
 export type Database = {
@@ -225,6 +244,9 @@ export type Database = {
       enquiries: Tbl<Enquiry>;
       landmarks: Tbl<Landmark>;
       project_documents: Tbl<ProjectDocument>;
+      submission_events: Tbl<SubmissionEvent>;
+      activity_log: Tbl<ActivityLog>;
+      saas_leads: Tbl<SaasLead>;
     };
     Views: { [_ in never]: never };
     Functions: { [_ in never]: never };
