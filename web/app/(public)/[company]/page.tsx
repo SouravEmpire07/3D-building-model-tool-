@@ -1,106 +1,108 @@
-import type { Metadata } from 'next'
-import { createStaticClient } from '@/lib/supabase/server'
-import { notFound } from 'next/navigation'
-import { AnimationsProvider } from '@/components/providers/AnimationsProvider'
-import NavaLandingClient from '@/components/map/NavaLandingClient'
-import { getCompanyBySlug, companyLogos } from '@/lib/company'
-import { JsonLd } from '@/components/seo/JsonLd'
-import { jsonLdGraph, itemListJsonLd } from '@/lib/seo/jsonld'
-import { buildMetadata } from '@/lib/seo/metadata'
-import { tenantSeoFor, locationLabel, srOnly } from '@/lib/seo/site'
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { createStaticClient } from '@/lib/supabase/server';
+import { getCompanyBySlug, listProjects, UNIT_COLUMNS } from '@/lib/queries';
+import { STATUS_COLOR } from '@/types/db';
+import type { Unit } from '@/types/db';
+import { inr } from '@/lib/format';
 
-// ISR: serve from the static cache, refresh in the background at most once a minute.
-// The empty generateStaticParams is REQUIRED, not decorative: without it a
-// param'd route ignores `revalidate` and renders dynamically on every request.
-export const revalidate = 60
-
+export const revalidate = 300;
 export function generateStaticParams() {
-  return []
+  return [];
 }
 
-interface Params {
-  company: string
-}
+const KIND_LABEL: Record<string, string> = {
+  plotted: 'Plotted development',
+  apartment: 'Apartments',
+  villa: 'Villas',
+  mixed: 'Mixed development',
+};
 
-export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
-  const { company: companySlug } = await params
-  const company = await getCompanyBySlug(companySlug)
-  if (!company) return { title: 'Not found', robots: { index: false, follow: false } }
+export default async function CompanyLanding({
+  params,
+}: {
+  params: Promise<{ company: string }>;
+}) {
+  const { company: slug } = await params;
+  const db = createStaticClient();
 
-  const tenant = tenantSeoFor(company)
-  const loc = locationLabel(tenant.location)
-  return buildMetadata(tenant, {
-    title: `${tenant.brand.legalName} — Premium Plots${tenant.location.area ? ` in ${tenant.location.area}` : ''}${tenant.location.locality ? ` (${tenant.location.locality})` : ''}`,
-    absoluteTitle: true,
-    description: `Discover ${tenant.brand.legalName} — ${tenant.brand.tagline}.${loc ? ` Premium, gated plotted developments in ${loc}.` : ''} Browse the live plot-availability map and book a free guided site visit.`,
-    path: '/',
-    keywords: tenant.keywords,
-  })
-}
+  const company = await getCompanyBySlug(db, slug);
+  if (!company) notFound();
 
-export default async function CompanyLandingPage({ params }: { params: Promise<Params> }) {
-  const { company: companySlug } = await params
-  const company = await getCompanyBySlug(companySlug)
-  if (!company) notFound()
+  const projects = (await listProjects(db, company.id)).filter((p) => p.is_published);
 
-  const tenant = tenantSeoFor(company)
-  const logos = companyLogos(company)
-  const supabase = createStaticClient()
-
-  const { data: projects } = await supabase
-    .from('projects')
-    .select('id, name, slug, description, hero_image_url')
+  const { data: unitRows } = await db
+    .from('units')
+    .select(UNIT_COLUMNS)
     .eq('company_id', company.id)
-    .eq('is_published', true)
-    .order('created_at', { ascending: true })
+    .limit(5000);
+  const units = (unitRows as Unit[] | null) ?? [];
 
-  const published = projects ?? []
-  const loc = locationLabel(tenant.location)
+  const byProject = new Map<string, Unit[]>();
+  units.forEach((u) => {
+    const list = byProject.get(u.project_id) ?? [];
+    list.push(u);
+    byProject.set(u.project_id, list);
+  });
 
   return (
-    <>
-      {/* Server-rendered, crawlable summary. The visual landing is a client-only
-          GSAP experience that ships no text in the initial HTML — this gives
-          search engines (and screen readers) a real <h1>, locality copy and an
-          internal link to every development. */}
-      <section style={srOnly as React.CSSProperties} aria-label={`${tenant.brand.name} developments overview`}>
-        <h1>{tenant.brand.legalName} — Premium Plotted Developments{tenant.location.area ? ` in ${tenant.location.area}` : ''}</h1>
-        <p>
-          {tenant.brand.legalName} offers gated, plotted residential developments
-          {loc ? ` in ${loc}` : ''} ({tenant.location.region}). Browse live plot availability,
-          site plans and pricing, and book a free guided site visit.
+    <main className="mx-auto max-w-5xl px-6 py-16">
+      <header className="border-b-2 border-[color:var(--color-ink)] pb-5">
+        <p className="mono text-[11px] font-medium uppercase tracking-[0.14em] text-[color:var(--color-accent)]">
+          {[company.locality, company.area].filter(Boolean).join(' · ') || 'Inventory'}
         </p>
-        <nav aria-label="Developments">
-          <ul>
-            {published.map((p) => (
+        <h1 className="mt-2.5 text-4xl font-bold leading-none tracking-tight">{company.name}</h1>
+        {company.tagline && (
+          <p className="mt-3 max-w-xl text-[17px] text-[color:var(--color-muted)]">{company.tagline}</p>
+        )}
+      </header>
+
+      {projects.length === 0 ? (
+        <p className="mt-12 text-[15px] text-[color:var(--color-muted)]">
+          No published projects yet.
+        </p>
+      ) : (
+        <ul className="mt-10 grid gap-4 sm:grid-cols-2">
+          {projects.map((p) => {
+            const list = byProject.get(p.id) ?? [];
+            const available = list.filter((u) => u.status === 'available').length;
+            const from = list.length ? Math.min(...list.map((u) => Number(u.total_price) || 0)) : 0;
+            return (
               <li key={p.id}>
-                <a href={`/${p.slug}`}>{p.name} — plotted development{tenant.location.area ? ` in ${tenant.location.area}` : ''}</a>
-                {' · '}
-                <a href={`/${p.slug}/plan`}>{p.name} site plan &amp; available plots</a>
-                {' · '}
-                <a href={`/${p.slug}/documents`}>{p.name} legal documents &amp; brochure</a>
+                <Link
+                  href={`/${p.slug}`}
+                  className="panel block h-full p-5 transition hover:shadow-lg"
+                >
+                  <p className="mono text-[10.5px] font-semibold uppercase tracking-[0.11em] text-[color:var(--color-muted)]">
+                    {KIND_LABEL[p.kind] ?? p.kind}
+                  </p>
+                  <h2 className="mt-1.5 text-[19px] font-semibold tracking-tight">{p.name}</h2>
+                  {p.description && (
+                    <p className="mt-1.5 line-clamp-2 text-[13.5px] text-[color:var(--color-muted)]">
+                      {p.description}
+                    </p>
+                  )}
+                  <div className="mt-4 flex items-center gap-4 border-t border-[color:var(--color-line-soft)] pt-3 text-[12.5px]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <i
+                        className="block h-[7px] w-[7px] rounded-full"
+                        style={{ background: STATUS_COLOR.available }}
+                      />
+                      <span className="mono font-medium">{available}</span>
+                      <span className="text-[color:var(--color-muted)]">available</span>
+                    </span>
+                    {from > 0 && (
+                      <span className="text-[color:var(--color-muted)]">
+                        from <span className="mono font-medium text-[color:var(--color-ink)]">{inr(from)}</span>
+                      </span>
+                    )}
+                  </div>
+                </Link>
               </li>
-            ))}
-            <li><a href="/map">Explore all {tenant.brand.name} projects on the map</a></li>
-            <li><a href="/book">Book a free site visit</a></li>
-          </ul>
-        </nav>
-      </section>
-
-      {published.length > 0 && (
-        <JsonLd
-          data={jsonLdGraph(
-            itemListJsonLd(tenant, {
-              name: `${tenant.brand.legalName} plotted developments`,
-              items: published.map((p) => ({ name: p.name, url: `/${p.slug}` })),
-            }),
-          )}
-        />
+            );
+          })}
+        </ul>
       )}
-
-      <AnimationsProvider>
-        <NavaLandingClient projects={published} logoWhite={logos.logoWhite} xsquaredLogo={logos.xsquared} />
-      </AnimationsProvider>
-    </>
-  )
+    </main>
+  );
 }

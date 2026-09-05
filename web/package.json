@@ -1,25 +1,21 @@
 {
-  "name": "xplore-pdim",
-  "version": "0.1.0",
+  "name": "booksft",
+  "version": "2.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@studio-freight/lenis": "^1.0.42",
     "@supabase/ssr": "^0.10.3",
     "@supabase/supabase-js": "^2.107.0",
-    "gsap": "^3.15.0",
     "leaflet": "^1.9.4",
     "maplibre-gl": "^5.24.0",
     "next": "16.2.7",
-    "pannellum": "^2.5.7",
-    "pdfjs-dist": "5.4.296",
     "react": "19.2.4",
-    "react-dom": "19.2.4",
-    "react-pdf": "^10.4.1"
+    "react-dom": "19.2.4"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
