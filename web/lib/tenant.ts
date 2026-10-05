@@ -41,6 +41,30 @@ export const RESERVED_PROJECT_SLUGS = [
   'sitemap.xml', 'robots.txt', 'manifest.webmanifest',
 ] as const
 
+/**
+ * Path segments that live directly under a PROJECT — `plan`, `map` and
+ * `documents` are static siblings of the `[identifier]` route
+ * (`/{project}/plan`, `/{project}/map`, `/{project}/documents`). Next.js
+ * always prefers a static route over a dynamic one at the same level, so a
+ * unit whose composed `identifier` ever equalled one of these would become
+ * permanently unreachable at `/{project}/{identifier}` — silently shadowed,
+ * not a 404. `units.identifier` is trigger-composed from
+ * `projects.identifier_pattern` + the free-text `units.number`, and the
+ * default pattern is bare `{number}`, so this is reachable from ordinary
+ * data entry, not just a theoretical case.
+ *
+ * Checked case-insensitively. Enforce this wherever a unit's `number` (or
+ * identifier_pattern) is written — there is no app-level place left to catch
+ * it once compose_identifier() has run, since the colliding request never
+ * reaches [identifier]/page.tsx at all.
+ */
+export const RESERVED_UNIT_SLUGS = ['plan', 'map', 'documents'] as const
+
+export function isValidUnitIdentifier(identifier: string): boolean {
+  const v = identifier.trim().toLowerCase()
+  return v.length > 0 && !(RESERVED_UNIT_SLUGS as readonly string[]).includes(v)
+}
+
 /** Valid DNS label: lowercase alphanumeric + inner hyphens, max 63 chars. */
 const COMPANY_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
 
@@ -86,6 +110,24 @@ export function adminScopeFromHost(hostHeader: string | null | undefined): Admin
   return null
 }
 
+/**
+ * Where the platform (super) admin lives, as an ABSOLUTE url, derived from the
+ * CURRENT request host the same way proxy.ts builds its redirects: any
+ * localhost host keeps the dev twin on the same port (bare localhost IS the
+ * platform host in dev), anything else is admin.booksft.{root}.
+ *
+ * Absolute because the one control that uses it — leaving a support session —
+ * has to work from a tenant ADMIN host too, and that is a different origin.
+ */
+export function platformAdminUrl(hostHeader: string | null | undefined): string {
+  const [hostname, port] = (hostHeader ?? '').toLowerCase().split(':')
+  const isLocal =
+    hostname === 'localhost' || hostname === '127.0.0.1' || hostname.endsWith('.localhost')
+  return isLocal
+    ? `http://localhost${port ? `:${port}` : ''}/admin/platform`
+    : `https://admin.booksft.${TENANT_ROOT_DOMAIN}/admin/platform`
+}
+
 export function isValidCompanySlug(slug: string): boolean {
   return (
     COMPANY_SLUG_PATTERN.test(slug) &&
@@ -117,11 +159,3 @@ export function companySlugFromHost(hostHeader: string | null | undefined): stri
   return DEFAULT_COMPANY_SLUG
 }
 
-/**
- * Canonical public origin for a company: its own subdomain. (The default
- * company's historical booksft.* host now serves the BookSFT marketing site,
- * so nava canonicalises to nava.* like every other tenant.)
- */
-export function companyOrigin(slug: string): string {
-  return `https://${slug}.${TENANT_ROOT_DOMAIN}`
-}

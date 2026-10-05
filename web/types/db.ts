@@ -22,6 +22,27 @@ export type Facing =
   | 'North-East' | 'North-West' | 'South-East' | 'South-West';
 
 export const UNIT_STATUSES: UnitStatus[] = ['available', 'negotiation', 'booked', 'sold', 'blocked'];
+
+export const BUILDING_KINDS: BuildingKind[] = ['tower', 'villa', 'clubhouse', 'amenity'];
+
+export const BUILDING_KIND_LABEL: Record<BuildingKind, string> = {
+  tower: 'Tower', villa: 'Villa', clubhouse: 'Clubhouse', amenity: 'Amenity',
+};
+
+export const FLOOR_KINDS: FloorKind[] = ['residential', 'amenity', 'parking', 'refuge'];
+
+/**
+ * What a floor is FOR. Basement and ground are LEVELS, not kinds — level 0 is
+ * labelled G and a negative level is a basement — so a basement car park is
+ * level -1, kind `parking`.
+ */
+export const FLOOR_KIND_LABEL: Record<FloorKind, string> = {
+  residential: 'Residential',
+  amenity: 'Amenity',
+  parking: 'Parking',
+  refuge: 'Refuge',
+};
+
 export const FACINGS: Facing[] = [
   'North', 'South', 'East', 'West', 'North-East', 'North-West', 'South-East', 'South-West',
 ];
@@ -78,15 +99,42 @@ export type Project = {
   created_at: string; updated_at: string;
 }
 
+/**
+ * A physical group of towers — "North Block". Not a phase.
+ *
+ * Blocks and phases are different facts and a unit carries both: a flat can be
+ * in Phase 2, North Block. A block is where a building STANDS; a phase is when
+ * it is SOLD.
+ */
 export type Block = {
   id: string; project_id: string; company_id: string;
   name: string; display_order: number;
   created_at: string; updated_at: string;
 }
 
+/**
+ * A launch / sales window — "Phase 2". See Block for why both exist.
+ *
+ * Both foreign keys into it (`units.phase_id`, `buildings.phase_id`) are
+ * ON DELETE SET NULL: deleting a phase never deletes inventory, it only
+ * un-assigns it.
+ */
+export type Phase = {
+  id: string; project_id: string; company_id: string;
+  name: string; display_order: number;
+  created_at: string; updated_at: string;
+}
+
 export type Building = {
-  id: string; project_id: string; company_id: string; block_id: string | null;
+  id: string; project_id: string; company_id: string;
+  block_id: string | null; phase_id: string | null;
   name: string; kind: BuildingKind;
+  /**
+   * Handover, stored as the FIRST of the month: possession is quoted and sold
+   * by the month ("Dec 2027"), never by the day, and towers in one project
+   * hand over at different times. Null until the developer commits to one.
+   */
+  possession_date: string | null;
   /**
    * Outline in SITE-PLAN pixels. Together with floor_height_m and the floor
    * count this is the entire input to the generated massing — a customer never
@@ -111,6 +159,8 @@ export type Floor = {
 export type Unit = {
   id: string; project_id: string; company_id: string;
   building_id: string | null; floor_id: string | null;
+  /** Launch window. Null = not assigned yet. ON DELETE SET NULL. */
+  phase_id: string | null;
   number: string;
   /** Composed by a trigger from the project's identifier_pattern. Never typed in. */
   identifier: string;
@@ -160,7 +210,13 @@ export type ChargeOverride = {
 
 export type Member = {
   id: string; company_id: string | null; email: string; full_name: string | null;
-  is_owner: boolean; is_active: boolean; otp_bypass: boolean;
+  is_owner: boolean; is_active: boolean;
+  /**
+   * The super admin issued a temporary password. The admin shell blocks every
+   * page until it is replaced. This is the ONLY login-time flag — there is no
+   * OTP step and no email is sent by the app.
+   */
+  must_change_password: boolean;
   created_at: string; updated_at: string;
 }
 
@@ -169,17 +225,52 @@ export type ProjectMember = {
   granted_by: string | null; created_at: string;
 }
 
-export type Plan = {
-  code: string; label: string; max_projects: number | null;
-  features: Json; display_order: number; created_at: string;
-}
+/**
+ * active → (past expires_at) → suspended → (past suspend_grace_days) →
+ * deleted (soft) → (30 days) → purged by /api/cron/lifecycle.
+ * Suspended and deleted both dark the public site.
+ */
+export type SubscriptionStatus = 'active' | 'suspended' | 'deleted';
+export type ProjectLimitMode   = 'total' | 'per_type';
+export type ContractPeriod     = 'monthly' | 'annual' | 'one_time';
 
+export const SUBSCRIPTION_STATUSES: SubscriptionStatus[] = ['active', 'suspended', 'deleted'];
+export const CONTRACT_PERIODS: ContractPeriod[] = ['monthly', 'annual', 'one_time'];
+
+/**
+ * One row per company, and the whole commercial relationship. There is no plan
+ * catalogue: every limit and every amount is negotiated per company.
+ *
+ * Own-company READABLE (the terms are not secret from whoever pays them) and
+ * staff-WRITABLE only, so a company can never raise its own cap or un-suspend
+ * itself. Limits are enforced in database triggers, not just in the UI.
+ */
 export type CompanySubscription = {
-  company_id: string; plan_code: string; status: string;
-  trial_ends_at: string | null; current_period_end: string | null;
+  company_id: string;
+  status: SubscriptionStatus;
+  /** 'total' reads max_projects; 'per_type' reads max_projects_by_kind. */
+  project_limit_mode: ProjectLimitMode;
+  /** null = unlimited. Only consulted when project_limit_mode = 'total'. */
+  max_projects: number | null;
+  /** Only consulted when mode = 'per_type'. A MISSING kind means zero allowed. */
+  max_projects_by_kind: Partial<Record<ProjectKind, number>>;
+  /** null = unlimited. Counts ACTIVE members. */
+  max_members: number | null;
+  /** Contract end. The cron suspends the company once this passes. */
+  expires_at: string | null;
+  /** Days a suspended company waits before the cron soft-deletes it. */
+  suspend_grace_days: number;
+  suspended_at: string | null;
+  /** Soft delete. Recoverable until the purge, 30 days later. */
+  deleted_at: string | null;
+  contract_amount: number | null;
+  contract_period: ContractPeriod | null;
+  per_project_amount: number | null;
+  currency: string;
+  notes: string | null;
+  /** Invoicing data, kept deliberately: a GSTIN is required on a compliant
+   *  B2B tax invoice in India. Not managed by the super-admin screens. */
   billing_email: string | null; gstin: string | null;
-  feature_overrides: Json; notes: string | null;
-  suspended_at: string | null; deletion_due_at: string | null;
   updated_at: string;
 }
 
@@ -195,6 +286,16 @@ export type Landmark = {
   latitude: number; longitude: number;
   icon: string | null; custom_icon_url: string | null; image_url: string | null;
   created_at: string;
+}
+
+export type UnitImage = {
+  id: string; unit_id: string; company_id: string;
+  image_url: string; display_order: number; created_at: string;
+}
+
+export type UnitDocument = {
+  id: string; unit_id: string; company_id: string;
+  display_name: string; file_url: string; created_at: string;
 }
 
 export type ProjectDocument = {
@@ -216,10 +317,21 @@ export type ActivityLog = {
   before: Json | null; after: Json | null; created_at: string;
 };
 
+export type SaasLeadStatus = 'new' | 'contacted' | 'won' | 'lost' | 'converted';
+export const SAAS_LEAD_STATUSES: SaasLeadStatus[] =
+  ['new', 'contacted', 'won', 'lost', 'converted'];
+
 /** Our own prospects from the marketing site — not a tenant's buyers. */
 export type SaasLead = {
-  id: string; name: string; company_name: string | null; phone: string;
-  city: string | null; status: string; notes: string | null; created_at: string;
+  id: string; name: string; company_name: string | null;
+  /** Optional on the marketing form, but required to provision an owner when
+   *  the lead converts to a company — so Convert can prefill it. */
+  email: string | null;
+  phone: string;
+  city: string | null; status: SaasLeadStatus; notes: string | null;
+  /** Set when the lead became a tenant. Converted leads are kept, never deleted. */
+  converted_company_id: string | null;
+  created_at: string;
 };
 
 type Tbl<R> = { Row: R; Insert: Partial<R>; Update: Partial<R>; Relationships: [] };
@@ -229,11 +341,11 @@ export type Database = {
   public: {
     Tables: {
       companies: Tbl<Company>;
-      plans: Tbl<Plan>;
       company_subscriptions: Tbl<CompanySubscription>;
       members: Tbl<Member>;
       projects: Tbl<Project>;
       blocks: Tbl<Block>;
+      phases: Tbl<Phase>;
       buildings: Tbl<Building>;
       floors: Tbl<Floor>;
       units: Tbl<Unit>;
@@ -244,6 +356,8 @@ export type Database = {
       enquiries: Tbl<Enquiry>;
       landmarks: Tbl<Landmark>;
       project_documents: Tbl<ProjectDocument>;
+      unit_images: Tbl<UnitImage>;
+      unit_documents: Tbl<UnitDocument>;
       submission_events: Tbl<SubmissionEvent>;
       activity_log: Tbl<ActivityLog>;
       saas_leads: Tbl<SaasLead>;

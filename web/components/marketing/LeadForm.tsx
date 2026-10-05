@@ -10,6 +10,7 @@ export default function LeadForm() {
   const [state, setState] = useState<State>('FORM')
   const [name, setName] = useState('')
   const [company, setCompany] = useState('')
+  const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
   const [city, setCity] = useState('')
   const [captchaToken, setCaptchaToken] = useState<string | null>(null)
@@ -33,6 +34,7 @@ export default function LeadForm() {
         body: JSON.stringify({
           name: name.trim(),
           company_name: company.trim() || undefined,
+          email: email.trim() || undefined,
           phone: digits,
           city: city.trim() || undefined,
           device_id: deviceIdRef.current,
@@ -76,6 +78,11 @@ export default function LeadForm() {
         <input id="mk-company" type="text" autoComplete="organization" value={company} onChange={(e) => setCompany(e.target.value)} />
       </div>
       <div className="mk-field">
+        <label htmlFor="mk-email">Email</label>
+        <input id="mk-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+      </div>
+
+      <div>
         <label htmlFor="mk-phone">Phone</label>
         <input id="mk-phone" type="tel" inputMode="numeric" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
       </div>

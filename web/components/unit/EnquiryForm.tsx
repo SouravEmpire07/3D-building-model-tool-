@@ -2,6 +2,9 @@
 
 import { useState } from 'react';
 
+/** Kept in sync with app/api/enquiries/route.ts. */
+const PHONE = /^[\d+][\d\s-]{7,17}$/;
+
 interface Props {
   companyId: string;
   projectId?: string | null;
@@ -19,13 +22,26 @@ export default function EnquiryForm({ companyId, projectId, unitId, unitIdentifi
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+
+    // Mirrors the server's own checks in app/api/enquiries/route.ts. Typing
+    // "123" used to cost a round trip and a 400 before the buyer was told.
+    // The server still validates — this only saves the trip.
+    if (name.trim().length < 2 || name.trim().length > 80) {
+      setError('Please enter your name.');
+      return;
+    }
+    if (!PHONE.test(phone.trim())) {
+      setError('Please enter a valid phone number, with the country code if you have one.');
+      return;
+    }
+
     setState('sending');
     const res = await fetch('/api/enquiries', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         companyId, projectId, unitId, note,
-        name, phone,
+        name: name.trim(), phone: phone.trim(),
         kind: unitId ? 'unit_enquiry' : 'callback',
       }),
     });
@@ -55,11 +71,12 @@ export default function EnquiryForm({ companyId, projectId, unitId, unitIdentifi
       <div className="grid gap-3.5 sm:grid-cols-2">
         <label className="flex flex-col gap-1.5">
           <span className="hd">Your name</span>
-          <input className="field" required value={name} onChange={(e) => setName(e.target.value)} />
+          <input className="field" required autoComplete="name" value={name}
+                 onChange={(e) => setName(e.target.value)} />
         </label>
         <label className="flex flex-col gap-1.5">
           <span className="hd">Phone</span>
-          <input className="field mono" required inputMode="tel" value={phone}
+          <input className="field mono" required inputMode="tel" autoComplete="tel" value={phone}
                  onChange={(e) => setPhone(e.target.value)} placeholder="+91 98765 43210" />
         </label>
       </div>

@@ -1,0 +1,123 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   STRUCTURE LAYER — phases, blocks, buildings, floors
+   ═══════════════════════════════════════════════════════════════════════════
+   THIS FILE DEFINES NO TOKENS. Every colour below reads the `--pj-*` tokens
+   that `.pj-page` (components/admin/project/project.css) already declares, with
+   the shared `--color-*` name as the fallback so the same markup still renders
+   sanely if it is ever mounted inside `.ca-shell` instead. There is no third
+   palette here and there must never be one.
+
+   Only the handful of things the shared vocabulary has no class for live here:
+   a selectable chip, a hairline list row, a selection bar and a small tag.
+   Everything else uses `pj-btn`, `pj-field`, `pj-label`, `pj-well` and friends.
+
+   ONE TRAP, and it is the same one project.css documents. globals.css carries,
+   OUTSIDE every layer:
+       input, select, textarea, button { font: inherit; color: inherit; }
+   An unlayered declaration beats every layered one whatever its specificity, so
+   a layered `.st-chip { color }` silently loses on a <button>. The colour,
+   size and weight of the control classes are therefore re-asserted unlayered at
+   the bottom; everything else stays in the layer, where Tailwind utilities
+   still win.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+@layer components {
+
+  /* ── a selectable unit ──────────────────────────────────────────────────
+     Hundreds of these on a plotted project, so the chip is the smallest thing
+     that can still carry an identifier, a status and a selected state. */
+  .st-chip {
+    display: flex; align-items: center; gap: 5px;
+    width: 100%;
+    padding: 4px 7px;
+    border: 1px solid var(--pj-line, var(--color-line));
+    border-radius: 5px;
+    background: var(--pj-ground, var(--color-card));
+    text-align: left;
+    cursor: pointer;
+    transition: background-color .12s ease, border-color .12s ease, color .12s ease;
+  }
+  .st-chip:hover  { border-color: var(--pj-ink, var(--color-ink)); }
+  .st-chip:active { background: var(--pj-sunk, var(--color-paper-2)); }
+  .st-chip[aria-pressed='true'] {
+    background: var(--pj-ink, var(--color-ink));
+    border-color: var(--pj-ink, var(--color-ink));
+  }
+  .st-chip[aria-pressed='true']:hover  { background: var(--pj-ink-2, var(--color-ink-2)); }
+  .st-chip[aria-pressed='true']:active { background: var(--pj-ink, var(--color-ink)); }
+  /* Selected AND saving is a real state: keep the fill, or a hundred chips
+     blink back to unselected for the length of the write. */
+  .st-chip:disabled { cursor: not-allowed; opacity: .55; }
+  .st-chip:disabled:not([aria-pressed='true']) {
+    border-color: var(--pj-line, var(--color-line));
+    background: var(--pj-ground, var(--color-card));
+  }
+
+  /* The status dot keeps its locked colour on both grounds, so it is ringed
+     rather than tinted — sold #7f1d1d on coal would otherwise vanish. */
+  .st-dot {
+    flex: none; width: 7px; height: 7px; border-radius: 50%;
+    box-shadow: 0 0 0 1px rgba(255, 250, 245, .35);
+  }
+
+  .st-name {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .st-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: 5px;
+  }
+
+  /* ── a list row ─────────────────────────────────────────────────────────
+     A book of rows, a hairline between them, no box around any of them —
+     the same shape as the layer index on the manage screen. */
+  .st-row {
+    display: flex; align-items: center; gap: 10px;
+    width: 100%;
+    padding: 7px 8px;
+    border-bottom: 1px solid var(--pj-line-soft, var(--color-line-soft));
+    transition: background-color .12s ease;
+  }
+  .st-row:hover { background: var(--pj-sunk, var(--color-paper-2)); }
+  .st-row:last-child { border-bottom: 0; }
+  /* The stack goes down through the ground line into the basements. */
+  .st-row[data-below='true'] { border-top: 1px solid var(--pj-line, var(--color-line)); }
+
+  /* ── what a floor is for ────────────────────────────────────────────────
+     Shown only when it is NOT residential: printing 'residential' thirty times
+     down a tower is noise, and the exception is the whole signal. */
+  .st-tag {
+    flex: none;
+    padding: 1px 6px;
+    border: 1px solid var(--pj-line, var(--color-line));
+    border-radius: 4px;
+    color: var(--pj-muted, var(--color-muted));
+    white-space: nowrap;
+  }
+
+  /* ── the selection bar ──────────────────────────────────────────────────
+     Follows the list down the page, because the things it acts on can be a
+     thousand rows away from where the selection started. */
+  .st-bar {
+    position: sticky; top: 0; z-index: 5;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 8px;
+    border-radius: 6px;
+    background: var(--pj-sunk, var(--color-paper-2));
+    box-shadow: 0 0 0 1px var(--pj-line, var(--color-line));
+  }
+
+  .st-check { width: 15px; height: 15px; flex: none; cursor: pointer; }
+  .st-check:disabled { cursor: not-allowed; opacity: .5; }
+}
+
+/* ═════════════════════════════════════════════════════════════════════════
+   UNLAYERED — and it has to be. See the trap at the top of this file.
+   ═════════════════════════════════════════════════════════════════════════ */
+
+.st-chip { color: var(--pj-ink, var(--color-ink)); font-size: 12px; font-weight: 500; }
+.st-chip[aria-pressed='true'] { color: var(--pj-ground, var(--color-card)); }
+.st-tag  { font-size: 11px; font-weight: 500; }

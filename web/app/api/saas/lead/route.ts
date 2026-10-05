@@ -12,10 +12,17 @@ export async function POST(req: NextRequest) {
   const companyName = String(body.company_name ?? body.companyName ?? '').trim();
   const phone = String(body.phone ?? '').trim();
   const city = body.city ? String(body.city).trim() : null;
+  // Optional, but it is what lets a lead be converted into a company without a
+  // second conversation: provisioning an owner account needs an email address.
+  const emailRaw = body.email ? String(body.email).trim().toLowerCase() : '';
+  const email = emailRaw || null;
 
   if (name.length < 2) return NextResponse.json({ error: 'Please enter your name.' }, { status: 400 });
   if (!/^[\d+][\d\s-]{7,17}$/.test(phone)) {
     return NextResponse.json({ error: 'Please enter a valid phone number.' }, { status: 400 });
+  }
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    return NextResponse.json({ error: 'Please enter a valid email address.' }, { status: 400 });
   }
 
   const db = createClient<Database>(
@@ -37,7 +44,7 @@ export async function POST(req: NextRequest) {
   }
 
   const { error } = await db.from('saas_leads').insert({
-    name, company_name: companyName || null, phone, city, status: 'new',
+    name, company_name: companyName || null, email, phone, city, status: 'new',
   });
   if (error) return NextResponse.json({ error: 'Could not save that.' }, { status: 500 });
 

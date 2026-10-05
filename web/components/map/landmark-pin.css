@@ -1,0 +1,134 @@
+/*
+ * Landmark markers on the public project map.
+ *
+ * TWO RULES THAT HAVE BURNED THIS PROJECT BEFORE — do not break them:
+ *  1. `.landmark-pin` (the element handed to `new maplibregl.Marker`) NEVER gets
+ *     a `transform`. MapLibre writes the geo positioning into that element's own
+ *     transform on every frame; anything of ours would shift the anchor off the
+ *     coordinate. Hover motion lives on `.landmark-pin__inner` instead.
+ *  2. `.landmark-pin` NEVER gets a `position`. It has the same specificity as
+ *     maplibre's `.maplibregl-marker { position: absolute }`, so bundle order
+ *     would decide the winner and every pin could drop into layout flow. The
+ *     root is already a containing block for the absolutely placed label.
+ */
+
+.landmark-pin {
+  display: block;
+  cursor: pointer;
+  /* opacity is anchor-safe; transform is not. */
+  transition: opacity 0.15s ease;
+}
+
+.landmark-pin:hover { z-index: 40; }
+.landmark-pin.is-active { z-index: 41; }
+/* Something else is the subject right now — recede, don't disappear. */
+.landmark-pin.is-dim { opacity: 0.42; }
+.landmark-pin.is-dim:hover { opacity: 1; }
+
+/* A 26px head needs ~32px of height so the rotated corner lands on the bottom
+   edge — that tip is what sits on the coordinate (anchor: 'bottom'). */
+.landmark-pin__inner {
+  position: relative;
+  width: 26px;
+  height: 32px;
+  transform-origin: 50% 100%;
+  transition: transform 0.15s ease;
+}
+
+.landmark-pin:hover .landmark-pin__inner,
+.landmark-pin.is-active .landmark-pin__inner {
+  transform: scale(1.14);
+}
+
+/* Teardrop: the bottom-left corner (4px radius) rotated -45deg becomes the tip. */
+.landmark-pin__head {
+  width: 26px;
+  height: 26px;
+  border-radius: 50% 50% 50% 4px;
+  transform: rotate(-45deg);
+  background: #ffffff;
+  border: 1.5px solid rgba(20, 26, 34, 0.5);
+  box-shadow: 0 1px 4px rgba(20, 26, 34, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.landmark-pin.is-active .landmark-pin__head {
+  background: var(--color-accent, #0f7b8a);
+  border-color: #ffffff;
+}
+
+.landmark-pin__icon {
+  /* Counter-rotates the head so the glyph reads upright. */
+  transform: rotate(45deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-ink-2, #2b3542);
+}
+
+.landmark-pin.is-active .landmark-pin__icon { color: #ffffff; }
+
+.landmark-pin__custom {
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  object-fit: cover;
+  display: block;
+}
+
+/* Absolute against the marker root (maplibre already made it a containing
+   block), so the label adds no width and cannot pull the tip off centre. */
+.landmark-pin__label {
+  position: absolute;
+  left: 30px;
+  top: 3px;
+  max-width: 132px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(20, 26, 34, 0.08);
+  color: var(--color-ink-2, #2b3542);
+  font-size: 10.5px;
+  font-weight: 550;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.landmark-pin.is-active .landmark-pin__label {
+  background: var(--color-accent, #0f7b8a);
+  border-color: transparent;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* Small screens: the glyph carries the meaning, the list carries the names. */
+@media (max-width: 639px) {
+  .landmark-pin__label { display: none; }
+  .landmark-pin.is-active .landmark-pin__label { display: block; }
+}
+
+/* Midpoint badge on the drawn route — a plain marker element, same rules. */
+.landmark-route-badge {
+  display: block;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--color-accent, #0f7b8a);
+  color: #ffffff;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 1px 5px rgba(20, 26, 34, 0.35);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}

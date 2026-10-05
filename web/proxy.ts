@@ -22,6 +22,18 @@ function hostnameOf(request: NextRequest): string {
 }
 
 /**
+ * The support-access cookie, read here rather than imported from
+ * lib/acting-company.ts: that module reads next/headers and so is server-only,
+ * while everything the proxy imports has to stay pure (see lib/tenant.ts). The
+ * name and the shape are duplicated deliberately — keep the two in step.
+ */
+const ACTING_COOKIE = 'bsft_acting_company';
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const isPlatformPath = (pathname: string) =>
+  pathname === '/admin/platform' || pathname.startsWith('/admin/platform/');
+
+/**
  * Auth + authorization gate for /admin/*.
  *
  * SECURITY: authenticated is NOT authorised. Supabase can mint an
@@ -30,6 +42,12 @@ function hostnameOf(request: NextRequest): string {
  * thing at the data layer; this is the matching app-layer gate.
  *
  * A member with company_id NULL is platform staff.
+ *
+ * It is also where the forced password change is enforced. That gate lives
+ * here rather than in a layout because this function runs before EVERY
+ * /admin/* request — page, layout or route handler, cached or not — so a
+ * member holding a password somebody else has read cannot reach an admin page
+ * by typing its URL, following a stale link or having one prefetched.
  */
 async function guardAdmin(request: NextRequest, scope: AdminScope): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
@@ -55,39 +73,51 @@ async function guardAdmin(request: NextRequest, scope: AdminScope): Promise<Next
 
   const { data: { user } } = await supabase.auth.getUser();
 
+  // /admin/login is the only page reachable without a session. There is no
+  // /admin/forgot-password: the app sends no email, so a self-service reset
+  // could only fail silently. A locked-out member asks a super admin, who
+  // resets it through /api/admin/companies/[id]/owner-password.
   const isLoginPage = pathname === '/admin/login';
-  const isForgotPage = pathname === '/admin/forgot-password';
-  const isPublicAuthPage = isLoginPage || isForgotPage;
-
-  if (pathname === '/admin') {
-    return NextResponse.redirect(
-      new URL(scope.type === 'platform' ? '/admin/platform' : '/admin/projects', request.url),
-    );
-  }
+  const isChangePage = pathname === '/admin/change-password';
 
   if (!user) {
-    if (isPublicAuthPage) return response;
+    if (isLoginPage) return response;
     return NextResponse.redirect(new URL('/admin/login', request.url));
   }
 
   const { data: member } = await supabase
     .from('members')
-    .select('id, company_id')
+    .select('id, company_id, must_change_password')
     .eq('id', user.id)
     .eq('is_active', true)
     .maybeSingle();
 
   if (!member) {
-    // Signed in but not a member: only the auth pages. RLS already denies data.
-    if (isPublicAuthPage) return response;
+    // Signed in but not a member: only the login page. RLS already denies data.
+    if (isLoginPage) return response;
     return NextResponse.redirect(new URL('/admin/login', request.url));
   }
+
+  // ── Forced password change ─────────────────────────────────────────────
+  // A member whose password was set by somebody else (provisioning, or a
+  // super-admin reset) may reach exactly one page until they replace it.
+  // Checked before the host match and before every other redirect below, so
+  // there is no ordering in which an admin page renders first.
+  if (member.must_change_password) {
+    if (isChangePage) return response;
+    return NextResponse.redirect(new URL('/admin/change-password', request.url));
+  }
+
+  // Not forced: the same page still serves a member who chooses to change
+  // their password, so let it through. It is only the forced case that has to
+  // be inescapable, and it already is.
+  if (isChangePage) return response;
 
   // ── Host ↔ member match ────────────────────────────────────────────────
   // Platform staff (company_id null) may browse any admin host. A company
   // member on the wrong host is redirected to their own, not shown an error —
   // the usual cause is a bookmarked URL.
-  if (!isPublicAuthPage && member.company_id !== null) {
+  if (!isLoginPage && member.company_id !== null) {
     const { data: own } = await supabase
       .from('companies')
       .select('slug')
@@ -111,10 +141,35 @@ async function guardAdmin(request: NextRequest, scope: AdminScope): Promise<Next
     if (onWrongHost) return NextResponse.redirect(new URL('/admin/login', request.url));
   }
 
-  if (isLoginPage) {
-    return NextResponse.redirect(
-      new URL(scope.type === 'platform' ? '/admin/platform' : '/admin/projects', request.url),
-    );
+  // ── The two buildings ──────────────────────────────────────────────────
+  // /admin/platform/** is the super admin's own surface and is served only to
+  // platform staff, on a platform host, NOT inside a company. The last clause
+  // is the one that matters: while the acting cookie is set the session IS that
+  // company's admin, and a platform page must not render even half-authorised —
+  // so the request is turned around at the door and lands back in the company
+  // admin, exactly where the operator already was.
+  //
+  // Enforced here rather than only in the nav because the nav is not a gate: a
+  // typed URL, a bookmark or a prefetched link all reach this function first.
+  // The way out needs no exception — it is a POST to /api/admin/act-as, and
+  // /api/* is outside this matcher — so blocking every platform PAGE is free.
+  const isStaff = member.company_id === null;
+  const actingCookie = request.cookies.get(ACTING_COOKIE)?.value ?? '';
+  const acting = isStaff && UUID_RE.test(actingCookie);
+
+  if (isPlatformPath(pathname) && !(isStaff && scope.type === 'platform' && !acting)) {
+    return NextResponse.redirect(new URL('/admin/projects', request.url));
+  }
+
+  // Already signed in: /admin/login and the bare /admin both resolve to the
+  // landing page for this session — which for staff inside a company is the
+  // company admin, not the platform, or the redirect above would bounce them
+  // straight back out again. Both are decided AFTER the forced-change gate, so
+  // neither is a way around it.
+  if (isLoginPage || pathname === '/admin') {
+    const home =
+      scope.type === 'platform' && isStaff && !acting ? '/admin/platform' : '/admin/projects';
+    return NextResponse.redirect(new URL(home, request.url));
   }
 
   return response;

@@ -57,14 +57,14 @@ export default function UnitPricing({ ratePerSqft, areaSqft, charges, total }: P
 
   return (
     <div className="panel overflow-hidden">
+      {/* One line, not three: the rate and the area ARE the base-price sum, and
+          the area is already stated once in the unit's Specification block. */}
       <div className="flex flex-col gap-2.5 p-4">
-        <Row label="Rate" value={`₹${ratePerSqft.toLocaleString('en-IN')} / ft²`} muted />
-        <Row label="Super built-up" value={`${areaSqft.toLocaleString('en-IN')} ft²`} muted />
-        {sorted.length > 0 && (
-          <div className="border-t border-[color:var(--color-line-soft)] pt-2.5">
-            <Row label="Base price" value={inr(base)} />
-          </div>
-        )}
+        <Row
+          label="Base price"
+          hint={`₹${ratePerSqft.toLocaleString('en-IN')}/ft² × ${areaSqft.toLocaleString('en-IN')} ft²`}
+          value={inr(base)}
+        />
       </div>
 
       {sorted.length > 0 && (
@@ -116,11 +116,16 @@ export default function UnitPricing({ ratePerSqft, areaSqft, charges, total }: P
   );
 }
 
-function Row({ label, value, muted }: { label: string; value: string; muted?: boolean }) {
+function Row({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <span className={`text-[13px] ${muted ? 'text-[color:var(--color-muted)]' : 'font-semibold'}`}>
+      <span className="text-[13px] font-semibold">
         {label}
+        {hint && (
+          <span className="mono ml-1.5 text-[11px] font-normal text-[color:var(--color-muted)]">
+            {hint}
+          </span>
+        )}
       </span>
       <span className="mono text-[13px] font-medium">{value}</span>
     </div>

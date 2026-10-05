@@ -1,0 +1,76 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { createStaticClient } from '@/lib/supabase/server';
+import { getCompanyBySlug, getProjectBySlug, getProjectBundle } from '@/lib/queries';
+import { buildSurfaces, defaultSurface } from '@/components/site-plan/types';
+import PlanShell from '@/components/site-plan/PlanShell';
+
+import { cleanText, tenantSeoFor } from '@/lib/seo/site';
+import { buildMetadata, notFoundMetadata } from '@/lib/seo/metadata';
+
+export const revalidate = 300;
+
+// On a param'd route `revalidate` alone is silently ignored — without
+// generateStaticParams the route renders dynamically on every request.
+export function generateStaticParams() {
+  return [];
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ company: string; project: string }>;
+}): Promise<Metadata> {
+  const { company: companySlug, project: projectSlug } = await params;
+  const db = createStaticClient();
+  const company = await getCompanyBySlug(db, companySlug);
+  if (!company) return notFoundMetadata();
+  const project = await getProjectBySlug(db, company.id, projectSlug);
+  if (!project) return notFoundMetadata();
+
+  const tenant = tenantSeoFor(company);
+  return buildMetadata(tenant, {
+    title: 'Site view — ' + project.name,
+    description: cleanText(`Walk the site plan of ${project.name} and open any unit — see what is available, its size and its price.`),
+    path: `/${project.slug}/plan`,
+    ogProject: project.slug,
+  });
+}
+
+
+export default async function PlanPage({
+  params,
+}: {
+  params: Promise<{ company: string; project: string }>;
+}) {
+  const { company: companySlug, project: projectSlug } = await params;
+  const db = createStaticClient();
+
+  const company = await getCompanyBySlug(db, companySlug);
+  if (!company) notFound();
+
+  const project = await getProjectBySlug(db, company.id, projectSlug);
+  if (!project) notFound();
+
+  const bundle = await getProjectBundle(db, project);
+
+  // The plan image is coordinate-sensitive (polygons are authored against
+  // its pixel space) so it's loaded raw, not through next/image — preload it
+  // here so the first paint doesn't wait on the client bundle to request it.
+  const surfaces = buildSurfaces(bundle.project, bundle.buildings, bundle.shapes);
+  const initialImageUrl = defaultSurface(surfaces)?.imageUrl ?? null;
+
+  return (
+    <>
+      {initialImageUrl && <link rel="preload" as="image" href={initialImageUrl} />}
+      <main className="relative h-dvh w-full overflow-hidden" style={{ height: '100dvh' }}>
+        <PlanShell
+          project={bundle.project}
+          buildings={bundle.buildings}
+          units={bundle.units}
+          shapes={bundle.shapes}
+        />
+      </main>
+    </>
+  );
+}

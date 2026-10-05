@@ -24,3 +24,10 @@ web/next-env.d.ts
 # OS
 .DS_Store
 Thumbs.db
+
+# Local scratch / tool state / loose screenshots
+scratchpad/
+supabase/.temp/
+.impeccable/
+/*.jpeg
+/*.docx

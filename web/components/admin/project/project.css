@@ -1,0 +1,408 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   PROJECT SETUP — the create step and the manage screen
+   ═══════════════════════════════════════════════════════════════════════════
+   The brand, in the same register as the super-admin console: ivory #fffaf5 is
+   the ground, coal #242424 is the ink, emerald #098169 is the accent and it
+   covers well under a tenth of the screen. No blue, one restrained red.
+
+   TWO THINGS ARE LOAD-BEARING HERE — read before editing.
+
+   1. `.pj-page` REDECLARES the shared `--color-*` tokens.
+      This surface reuses editors it does not own (StructureEditor,
+      ProjectDocuments, FileUpload, UnitRows), and every one of them is written
+      against `--color-ink`, `--color-line`, `.panel`, `.btn`, `.field`.
+      Redeclaring the tokens on the page root re-skins all of them onto the
+      brand without touching a single line of their markup — the same mechanism
+      `.map-cinema` uses for the public map. The declarations are scoped to
+      `.pj-page`, so nothing here can reach the rest of the tenant admin, the
+      public site or the map. The five locked status colours are NOT touched.
+
+   2. The component classes live in `@layer components`, the control COLOUR /
+      SIZE / WEIGHT is re-asserted unlayered at the bottom.
+      globals.css carries, outside every layer:
+          input, select, textarea, button { font: inherit; color: inherit; }
+      An unlayered declaration beats every layered one whatever its specificity,
+      so a layered `.pj-btn { color }` silently loses on a <button> and the
+      emerald button renders with coal type on emerald. Only those three
+      properties are repeated below; everything else stays in the layer, where
+      Tailwind utilities still win.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+@layer components {
+
+  .pj-page {
+    color-scheme: light;
+
+    /* ── the brand, as this surface's own names ───────────────────────── */
+    --pj-ground: #fffaf5;
+    --pj-sunk: #f6efe4;
+    --pj-ink: #242424;
+    --pj-ink-2: #3d3d3d;
+    --pj-muted: #5c5c5c;
+    --pj-faint: #6f6f6f;
+    --pj-line-soft: #eee6da;
+    --pj-line: #ddd3c4;
+    --pj-line-strong: #888888;
+    --pj-act: #098169;
+    --pj-act-deep: #09604e;
+    --pj-act-press: #084f41;
+    --pj-alert: #9c2b16;
+    --pj-alert-deep: #7d2211;
+
+    --pj-font-serif: "Newsreader", ui-serif, Georgia, "Times New Roman", serif;
+
+    /* ── the same values, under the names the reused editors already read ──
+       This is the whole re-skin. Nothing below this block styles
+       StructureEditor, ProjectDocuments, FileUpload or UnitRows by name. */
+    --color-paper: #fffaf5;
+    --color-paper-2: #f6efe4;
+    --color-card: #fffdfa;
+    --color-ink: #242424;
+    --color-ink-2: #3d3d3d;
+    --color-muted: #5c5c5c;
+    --color-faint: #6f6f6f;
+    --color-line: #ddd3c4;
+    --color-line-soft: #eee6da;
+    --color-accent: #098169;
+    --color-accent-2: #09604e;
+    --color-accent-bg: #eaf3ef;
+
+    background: var(--pj-ground);
+    color: var(--pj-ink);
+    /* Rethink Sans arrives either from the branded shell (--ca-font-sans) or,
+       until that lands, from this surface's own next/font loader. The nested
+       fallback keeps the declaration VALID when neither is defined — a bare
+       `var(--x), sans-serif` with --x unset would invalidate the whole rule. */
+    font-family: var(--ca-font-sans, var(--pj-font-sans, ui-sans-serif)),
+                 ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+    font-size: 13.5px;
+    line-height: 1.55;
+    /* Checkbox and radio chrome would otherwise paint the SYSTEM accent, which
+       on Windows is the one hue this product does not own. */
+    accent-color: var(--pj-act);
+  }
+
+  .pj-page :focus-visible {
+    outline: 2px solid var(--pj-ink);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  .pj-page ::selection { background: #dcebe5; color: var(--pj-ink); }
+
+  /* ── type ───────────────────────────────────────────────────────────────
+     Serif headlines, sans body, mono for anything compared down a column.
+     Sentence case; no tracked-out uppercase eyebrows. */
+  .pj-title-lg, .pj-title, .pj-h2, .pj-h3 {
+    font-family: var(--pj-font-serif);
+    color: var(--pj-ink);
+  }
+  .pj-title-lg { font-size: 32px; font-weight: 400; letter-spacing: -0.014em; line-height: 1.1; }
+  .pj-title    { font-size: 26px; font-weight: 400; letter-spacing: -0.010em; line-height: 1.16; }
+  .pj-h2       { font-size: 18px; font-weight: 500; letter-spacing: -0.004em; line-height: 1.3; }
+  .pj-h3       { font-size: 15px; font-weight: 600; letter-spacing: -0.002em; line-height: 1.35; }
+
+  .pj-lead  { font-size: 13.5px; color: var(--pj-muted); line-height: 1.6; max-width: 62ch; }
+  .pj-meta  { font-size: 12.5px; color: var(--pj-muted); }
+  .pj-micro { font-size: 12px;   color: var(--pj-faint); }
+  .pj-num   { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+  .pj-act-t   { color: var(--pj-act); }
+  .pj-alert-t { color: var(--pj-alert); }
+
+  .pj-link {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--pj-line);
+    text-underline-offset: 3px;
+    transition: text-decoration-color .15s ease;
+  }
+  .pj-link:hover { text-decoration-color: var(--pj-ink); }
+
+  /* The one container: half a step down from ivory, no border of its own.
+     Used for a thing that is DEEPER than the page — a confirmation, a
+     read-only URL, a coordinate readout. Never as a card around a section. */
+  .pj-well { background: var(--pj-sunk); border-radius: 6px; }
+
+  /* ── buttons ────────────────────────────────────────────────────────────
+     Emerald with an ivory label is 4.65:1, barely over the floor, so hover
+     DEEPENS rather than lightens — brightening would drop it under AA. */
+  .pj-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    padding: 7px 14px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: var(--pj-act);
+    color: var(--pj-ground);
+    font-size: 13px; font-weight: 600; white-space: nowrap;
+    cursor: pointer;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+  }
+  .pj-btn:hover  { background: var(--pj-act-deep); }
+  .pj-btn:active { background: var(--pj-act-press); }
+  .pj-btn:disabled, .pj-btn[aria-disabled='true'] {
+    opacity: .4; cursor: not-allowed; background: var(--pj-act);
+  }
+
+  .pj-btn-ghost { background: transparent; color: var(--pj-ink); border-color: var(--pj-line-strong); }
+  .pj-btn-ghost:hover    { background: var(--pj-sunk); border-color: var(--pj-ink); }
+  .pj-btn-ghost:disabled { background: transparent; border-color: var(--pj-line-strong); }
+
+  .pj-btn-danger { background: var(--pj-alert); color: var(--pj-ground); }
+  .pj-btn-danger:hover { background: var(--pj-alert-deep); }
+
+  .pj-btn-quiet {
+    background: transparent; color: var(--pj-muted); border-color: transparent;
+    padding: 4px 6px; font-size: 12.5px; font-weight: 500;
+  }
+  .pj-btn-quiet:hover    { background: var(--pj-sunk); color: var(--pj-ink); }
+  .pj-btn-quiet:disabled { background: transparent; color: var(--pj-muted); }
+
+  .pj-btn-sm { padding: 4px 10px; font-size: 12.5px; }
+
+  /* A glyph on its own — reorder and remove on a charge row. Square and fixed
+     so three of them read as one control group rather than three words, and so
+     the row still fits beside a select and an amount at 390px. */
+  .pj-icon-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 26px; height: 26px; padding: 0;
+    border: 1px solid transparent; border-radius: 5px;
+    background: transparent; color: var(--pj-muted);
+    font-size: 14px; line-height: 1;
+    transition: background-color .15s ease, color .15s ease;
+  }
+  .pj-icon-btn:hover:not(:disabled) { background: var(--pj-sunk); color: var(--pj-ink); }
+  .pj-icon-btn:disabled { opacity: .3; cursor: not-allowed; }
+
+  .pj-busy::after {
+    content: ''; width: 5px; height: 5px; border-radius: 50%;
+    background: currentColor; animation: pj-pulse 1s ease-in-out infinite;
+  }
+  @keyframes pj-pulse { 0%, 100% { opacity: .25 } 50% { opacity: 1 } }
+  @media (prefers-reduced-motion: reduce) { .pj-busy::after { opacity: .6; animation: none; } }
+
+  /* ── form controls ──────────────────────────────────────────────────────
+     The field is the same ivory as the page, so the BORDER is the whole
+     control — which is why it is #888 (3.42:1), not a polite hairline. */
+  .pj-field {
+    width: 100%;
+    padding: 7px 10px;
+    background: var(--pj-ground);
+    color: var(--pj-ink);
+    border: 1px solid var(--pj-line-strong);
+    border-radius: 6px;
+    font-size: 13px;
+    transition: border-color .15s ease;
+  }
+  .pj-field::placeholder { color: var(--pj-faint); }
+  .pj-field:hover:not(:disabled):not([readonly]) { border-color: var(--pj-ink); }
+  .pj-field:disabled, .pj-field[readonly] { background: var(--pj-sunk); }
+  .pj-field:disabled { opacity: .6; cursor: not-allowed; }
+  .pj-field[aria-invalid='true'] { border-color: var(--pj-alert); }
+
+  .pj-label { display: block; font-size: 12px; font-weight: 600; color: var(--pj-ink-2); }
+  .pj-hint  { display: block; font-size: 12px; color: var(--pj-faint); line-height: 1.45; }
+
+  /* ── segmented control ──────────────────────────────────────────────────
+     Draft/Published and Map on/off. The chosen segment is coal for a neutral
+     choice and emerald only where the choice IS the live state. */
+  .pj-seg {
+    display: inline-flex; padding: 2px;
+    border: 1px solid var(--pj-line-strong); border-radius: 7px;
+    background: var(--pj-ground);
+  }
+  .pj-seg-item {
+    border: 0; border-radius: 5px; padding: 5px 13px;
+    background: transparent; color: var(--pj-muted);
+    font-size: 12.5px; font-weight: 600; white-space: nowrap;
+    transition: background-color .15s ease, color .15s ease;
+  }
+  .pj-seg-item:hover:not([aria-pressed='true']):not(:disabled) {
+    background: var(--pj-sunk); color: var(--pj-ink);
+  }
+  .pj-seg-item[aria-pressed='true'] { background: var(--pj-ink); color: var(--pj-ground); }
+  .pj-seg-item[aria-pressed='true'].pj-seg-act { background: var(--pj-act); color: var(--pj-ground); }
+  .pj-seg-item:disabled { opacity: .5; cursor: not-allowed; }
+
+  /* ── the type chooser ───────────────────────────────────────────────────
+     Three tiles, and one of them is deliberately dead. The unavailable tile
+     stays on screen — a client who came for shops has to see that we know
+     about them — but it is never a control that looks pressable. */
+  .pj-choice {
+    display: block; width: 100%; text-align: left;
+    padding: 13px 14px;
+    border: 1px solid var(--pj-line); border-radius: 8px;
+    background: var(--pj-ground); color: var(--pj-ink);
+    cursor: pointer;
+    transition: border-color .15s ease, background-color .15s ease;
+  }
+  .pj-choice:hover:not(:disabled) { border-color: var(--pj-ink); }
+  .pj-choice[aria-pressed='true'] {
+    border-color: var(--pj-act); background: var(--pj-sunk);
+    box-shadow: inset 2px 0 0 var(--pj-act);
+  }
+  .pj-choice:disabled { cursor: not-allowed; }
+  .pj-choice:disabled .pj-choice-name { color: var(--pj-faint); }
+  /* Two different refusals, and they must not look alike: a type we have not
+     BUILT is an empty dashed outline (there is nothing behind it yet), while a
+     type this account did not BUY is a filled, closed tile — it exists, it is
+     simply shut. */
+  .pj-choice[data-shape='soon']:disabled   { border-style: dashed; background: transparent; }
+  .pj-choice[data-shape='capped']:disabled { background: var(--pj-sunk); border-color: var(--pj-line); }
+  .pj-choice-name { display: block; font-size: 14px; font-weight: 600; }
+  .pj-choice-note { display: block; margin-top: 2px; font-size: 12px; color: var(--pj-muted); }
+
+  /* ── the layer rail ─────────────────────────────────────────────────────
+     Nine steps, in the order they usually happen — and every one of them is a
+     link, always. The order is a suggestion; the rail must never behave like a
+     wizard that locks a step until the one before it is finished. */
+  .pj-rail-item {
+    display: flex; align-items: baseline; gap: 8px;
+    padding: 6px 9px; border-radius: 6px;
+    color: var(--pj-muted); font-size: 13px; font-weight: 500;
+    transition: background-color .15s ease, color .15s ease;
+  }
+  .pj-rail-item:hover { background: var(--pj-sunk); color: var(--pj-ink); }
+  .pj-rail-item[aria-current='page'] { background: var(--pj-sunk); color: var(--pj-ink); font-weight: 600; }
+  .pj-rail-item[data-state='done'] { color: var(--pj-ink); }
+  .pj-rail-mark { margin-left: auto; font-size: 11px; line-height: 1; }
+
+  /* ── the index ──────────────────────────────────────────────────────────
+     A book of steps: a hairline between lines, no box around any of them. */
+  .pj-index-row {
+    display: flex; align-items: baseline; gap: 10px;
+    width: 100%;
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--pj-line-soft);
+    color: var(--pj-ink);
+    transition: background-color .15s ease;
+  }
+  .pj-index-row:hover { background: var(--pj-sunk); }
+  /* "You are here" is a live state, which is the one thing emerald is for. */
+  .pj-index-row[aria-current='page'] {
+    background: var(--pj-sunk);
+    box-shadow: inset 2px 0 0 var(--pj-act);
+  }
+  .pj-index-name   { display: block; font-size: 13.5px; font-weight: 600; }
+  .pj-index-detail {
+    display: block; margin-top: 1px;
+    font-size: 12px; color: var(--pj-muted); line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+  }
+  .pj-index-row[data-state='todo'] .pj-index-name,
+  .pj-index-row[data-state='blocked'] .pj-index-name { font-weight: 500; color: var(--pj-ink-2); }
+
+  /* Done / not done, said once. A tick in emerald is the only ambient colour
+     on the index; everything else is the grey ladder. */
+  .pj-tick { color: var(--pj-act); font-size: 12px; font-weight: 700; }
+  .pj-todo { color: var(--pj-faint); font-size: 12px; }
+
+  .pj-open { animation: pj-open .18s ease-out; }
+  @keyframes pj-open { from { opacity: 0; transform: translateY(-3px) } to { opacity: 1; transform: none } }
+  @media (prefers-reduced-motion: reduce) { .pj-open { animation: none; } }
+}
+
+@layer components {
+  .pj-page button:not(:disabled) { cursor: pointer; }
+  .pj-page .pj-seg-item[aria-pressed='true']:not(:disabled) { cursor: default; }
+}
+
+/* ═════════════════════════════════════════════════════════════════════════
+   UNLAYERED — and it has to be. See note 2 at the top of this file.
+   ═════════════════════════════════════════════════════════════════════════ */
+
+.pj-page .pj-btn        { color: var(--pj-ground); font-size: 13px; font-weight: 600; }
+.pj-page .pj-btn-sm     { font-size: 12.5px; }
+.pj-page .pj-btn-ghost  { color: var(--pj-ink); }
+.pj-page .pj-btn-danger { color: var(--pj-ground); }
+.pj-page .pj-btn-quiet          { color: var(--pj-muted); font-size: 12.5px; font-weight: 500; }
+.pj-page .pj-btn-quiet:hover    { color: var(--pj-ink); }
+.pj-page .pj-btn-quiet:disabled { color: var(--pj-muted); }
+
+.pj-page .pj-icon-btn                  { color: var(--pj-muted); font-size: 14px; font-weight: 400; }
+.pj-page .pj-icon-btn:hover:not(:disabled) { color: var(--pj-ink); }
+
+.pj-page .pj-seg-item { color: var(--pj-muted); font-size: 12.5px; font-weight: 600; }
+.pj-page .pj-seg-item:hover:not([aria-pressed='true']):not(:disabled) { color: var(--pj-ink); }
+.pj-page .pj-seg-item[aria-pressed='true'] { color: var(--pj-ground); }
+
+.pj-page .pj-field { color: var(--pj-ink); font-size: 13px; }
+
+.pj-page .pj-choice { color: var(--pj-ink); }
+.pj-page .pj-choice:disabled .pj-choice-name { color: var(--pj-faint); }
+
+/* ═════════════════════════════════════════════════════════════════════════
+   THE BORROWED EDITORS
+   ═════════════════════════════════════════════════════════════════════════
+   StructureEditor, ProjectDocuments, FileUpload and UnitRows are reused as
+   they are. Their colours already follow, because `.pj-page` redeclares the
+   tokens they read. What does NOT follow is the handful of shared classes in
+   globals.css whose values are hard-coded rather than tokenised — `.panel`'s
+   white glass and drop shadow, and `.btn`'s brighten-on-hover. Those four
+   rules are the whole difference between "reused" and "rewritten", so they
+   are corrected here and the components are left alone.
+
+   All four are UNLAYERED in globals.css, so these must be too; `.pj-page .x`
+   (0,2,0) simply out-specifies `.x` (0,1,0).
+   ═════════════════════════════════════════════════════════════════════════ */
+
+/* No glass, no drop shadow, no card-inside-a-card. A hairline and a fill half
+   a step off the ground is the whole container. */
+.pj-page .panel {
+  background: #fffdfa;
+  border: 1px solid var(--pj-line);
+  border-radius: 8px;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.pj-page .btn {
+  border-radius: 6px;
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--pj-ground);
+  background: var(--pj-act);
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+/* Emerald is already at the contrast floor with an ivory label — deepen. */
+.pj-page .btn:hover { filter: none; background: var(--pj-act-deep); }
+.pj-page .btn-ghost { background: transparent; color: var(--pj-ink); border-color: var(--pj-line-strong); }
+.pj-page .btn-ghost:hover { background: var(--pj-sunk); border-color: var(--pj-ink); }
+/* #ef4444 is a LOCKED inventory colour (booked) and must never double as UI
+   chrome — a destructive button in it reads as a status. One restrained red. */
+.pj-page .btn-danger { background: var(--pj-alert); color: var(--pj-ground); }
+.pj-page .btn-danger:hover { background: var(--pj-alert-deep); }
+
+.pj-page .field {
+  border-radius: 6px;
+  border-color: var(--pj-line-strong);
+  background: var(--pj-ground);
+  color: var(--pj-ink);
+  font-size: 13px;
+}
+.pj-page .field:focus {
+  outline: 2px solid var(--pj-ink);
+  outline-offset: 1px;
+  border-color: var(--pj-line-strong);
+}
+
+/* The borrowed editors reach for `bg-white` where they mean "the surface under
+   this control". Pure #fff is a cold hole punched in an ivory page, so the
+   utility is redirected to the paper white the `.panel` already uses. Unlayered
+   on purpose: `.bg-white` lives in Tailwind's utilities layer, which beats
+   anything written inside @layer components. */
+.pj-page .bg-white,
+.pj-page .hover\:bg-white:hover { background-color: #fffdfa; }
+
+/* The borrowed editors label every field with `.hd` — 9.5px tracked-out caps.
+   The brand does not use tracked-out uppercase eyebrows, so the class is
+   redefined rather than each call site edited. */
+.pj-page .hd {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--pj-ink-2);
+}

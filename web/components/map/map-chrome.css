@@ -1,0 +1,235 @@
+/*
+ * Cinematic chrome for the public project map.
+ *
+ * This is the ONE surface in the app that is a showroom rather than a document:
+ * the render fills the screen and the UI floats over it as dark glass. Every
+ * other public page keeps the editorial light register — that split is
+ * deliberate, so everything here is scoped to `.map-cinema`.
+ *
+ * HOW IT WORKS — read before changing a colour:
+ *   The shared design tokens are REDECLARED on the map root. Tailwind arbitrary
+ *   values (`text-[color:var(--color-muted)]`) resolve the variable at the
+ *   element, so every panel inside the map inherits the dark register without a
+ *   single class change — including panels this file does not own (NearbyPanel).
+ *
+ * TWO CARVE-OUTS, both load-bearing:
+ *   1. `.maplibregl-marker` RESETS the tokens to their light values. The
+ *      landmark pins are white chips with dark ink (`landmark-pin.css`), and
+ *      light-on-white would erase them. Anything drawn as a marker therefore
+ *      styles itself with literal colours, never tokens.
+ *   2. The map canvas is untouched; the basemap is graded in MapLibre paint
+ *      (zoom-driven, in ProjectMap) so labels stay legible while you are still
+ *      reading the neighbourhood and only dim once the render takes the stage.
+ */
+
+.map-cinema {
+  --color-ink: #f2f6fa;
+  --color-ink-2: #d7e0ea;
+  --color-muted: #97a3b4;
+  --color-faint: #6d7a8b;
+  --color-line: rgba(255, 255, 255, 0.18);
+  --color-line-soft: rgba(255, 255, 255, 0.1);
+  --color-paper: #0b0f15;
+  --color-paper-2: rgba(255, 255, 255, 0.08);
+  --color-card: rgba(11, 15, 21, 0.62);
+
+  /* The SELECTION accent. Azure on purpose: none of the five locked status
+     colours is blue, so "this one is selected" can never be misread as an
+     inventory state. Mirrored in ProjectMap as SELECT_COLOR — keep in step. */
+  --color-accent: #38b6ff;
+  --color-accent-2: #7fd2ff;
+  --color-accent-bg: rgba(56, 182, 255, 0.16);
+}
+
+.map-cinema .panel {
+  background: rgba(11, 15, 21, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--color-ink);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 46px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(18px) saturate(1.3);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+}
+
+/* Thin and wide-tracked: label type, not dashboard type. */
+.map-cinema .hd {
+  font-size: 9px;
+  font-weight: 550;
+  letter-spacing: 0.2em;
+  color: var(--color-faint);
+}
+
+.map-cinema .btn {
+  background: var(--color-accent);
+  color: #04121d;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.map-cinema .btn:hover { filter: brightness(1.1); }
+
+/* Marker DOM keeps the light design language it was authored in. */
+.map-cinema .maplibregl-marker {
+  --color-ink: #141a22;
+  --color-ink-2: #2b3542;
+  --color-muted: #66707f;
+  --color-faint: #8b95a3;
+  --color-line: #d5dce6;
+  --color-line-soft: #e6ebf1;
+  --color-paper: #f5f7fa;
+  --color-paper-2: #eaeef4;
+  --color-card: #ffffff;
+  --color-accent: #0f7b8a;
+  --color-accent-2: #14a0b2;
+  --color-accent-bg: #e4f2f4;
+}
+
+/* MapLibre's own attribution, dimmed into the chrome rather than hidden. */
+.map-cinema .maplibregl-ctrl-attrib {
+  background: rgba(11, 15, 21, 0.6);
+  color: #8c99a9;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.map-cinema .maplibregl-ctrl-attrib a { color: #a9b6c6; }
+.map-cinema .maplibregl-ctrl-attrib-button { filter: invert(1) opacity(0.6); }
+
+/*
+ * Edge darkening. Sits between the canvas and the panels in DOM order, with NO
+ * z-index — a positive z-index would paint it over the panels, an explicit 0
+ * would create a stacking context for nothing. The centre stays clear: this is
+ * the frame around the render, not a scrim over it.
+ */
+.map-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(125% 95% at 50% 42%, rgba(6, 9, 14, 0) 46%, rgba(6, 9, 14, 0.44) 100%),
+    linear-gradient(to bottom, rgba(6, 9, 14, 0.34), rgba(6, 9, 14, 0) 22%, rgba(6, 9, 14, 0) 74%, rgba(6, 9, 14, 0.36));
+}
+
+/* The developer's mark, first thing in the top-left corner. */
+.map-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 9px;
+  margin-right: 3px;
+  border-right: 1px solid rgba(255, 255, 255, 0.14);
+}
+.map-brand img {
+  display: block;
+  height: 19px;
+  width: auto;
+  max-width: 96px;
+  object-fit: contain;
+}
+.map-brand span {
+  font-size: 10px;
+  font-weight: 550;
+  letter-spacing: 0.19em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #eaf0f7;
+}
+
+/*
+ * The project pin. A marker, so the tokens are reset inside it — every colour
+ * here is literal. Never put a transform on the marker root; the inner element
+ * carries the hover, exactly as the landmark pins do.
+ */
+.map-projectpin {
+  display: block;
+  cursor: pointer;
+}
+.map-projectpin__inner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  padding: 7px 13px 7px 10px;
+  border-radius: 999px;
+  background: rgba(11, 15, 21, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), 0 12px 30px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(14px) saturate(1.3);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  color: #f2f6fa;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+  transform-origin: 50% 100%;
+}
+.map-projectpin:hover .map-projectpin__inner {
+  transform: scale(1.05);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+.map-projectpin__dot {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.22);
+}
+.map-projectpin__meta {
+  font-weight: 450;
+  font-size: 11.5px;
+  letter-spacing: 0.01em;
+  color: #9fadbe;
+}
+
+/*
+ * Facing badges — N/E/S/W at the cardinal edges of the selected unit, on the
+ * floor plan. Markers again, so literal colours. The direction(s) the unit
+ * actually faces light up; the rest stay as quiet reference points.
+ */
+.map-facing-badge {
+  display: block;
+  pointer-events: none;
+}
+.map-facing-badge__chip {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(11, 15, 21, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #cfdae7;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.map-facing-badge.is-on .map-facing-badge__chip {
+  background: #38b6ff;
+  border-color: #ffffff;
+  color: #04121d;
+  box-shadow: 0 0 0 4px rgba(56, 182, 255, 0.2), 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+/* Rail rows: a hairline list, no pills. */
+.map-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: 7px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+.map-row:hover { background: rgba(255, 255, 255, 0.07); }
+.map-row.is-on { background: rgba(56, 182, 255, 0.16); }
+
+@media (prefers-reduced-motion: reduce) {
+  .map-projectpin__inner,
+  .map-row { transition: none; }
+}

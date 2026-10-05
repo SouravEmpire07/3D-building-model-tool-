@@ -54,7 +54,9 @@ Hard Rules
   - negotiation: `#f59e0b`
 - All `/admin/*` routes must stay protected by `web/proxy.ts` if present. Do not recreate deprecated `middleware.ts` patterns.
 - No Shadcn/Radix/MUI/component libraries.
-- No Three.js, WebGL, R3F, Framer Motion, or canvas animation.
+- No Three.js, R3F, Framer Motion, or canvas animation. **WebGL exception (owner-authorised,
+  Sep 2026):** MapLibre `CustomLayerInterface` using the map's OWN GL context is permitted —
+  see `web/components/map/elevated-plan-layer.ts`. Still no 3D library and no new dependency.
 - Admin pages are utility tools: no GSAP, no Lenis, performance over aesthetics.
 - File uploads must use signed upload URLs and direct browser-to-Supabase upload.
 
@@ -63,14 +65,13 @@ Security Invariants (read before touching auth, RLS, uploads, or public forms)
   `private` schema). Admin-write policies are `<table>_admin_all FOR ALL TO authenticated
   USING (private.is_admin()) WITH CHECK (private.is_admin())`. NEVER write `USING (true)`
   for the `authenticated` role — Supabase can mint authenticated sessions for non-admins.
-- "authenticated" != "admin". Every admin gate (`proxy.ts` guardAdmin, admin layout, admin
-  API routes such as `upload-url`) must verify membership in `public.admins` (is_active),
-  not merely that a user exists.
-- Admin provisioning is MANUAL (the auto-admin `on_auth_user_created` trigger was removed).
-  To add an admin: create the auth user, then `insert into public.admins (id, email,
-  is_active) select id, email, true from auth.users where email = '…'`.
-- Public signups must stay DISABLED in Supabase Auth; phone OTP was removed. The only
-  authenticated users are admins.
+- "authenticated" != "admin". Every admin gate (`proxy.ts` guardAdmin, the admin layout, admin
+  API routes such as `upload-url`) must verify an ACTIVE row in `public.members`, not merely
+  that a user exists.
+- Admin provisioning is MANUAL and done BY a super admin: the auth user is created with a
+  password the super admin sets (`/api/admin/companies` provision, `/api/admin/invite`), which
+  is shown once for hand-over. There is no invite link and no acceptance page.
+- Public signups must stay DISABLED in Supabase Auth. The only authenticated users are members.
 - Plot ownership (`landlords` / `plot_landlords`) is INTERNAL admin metadata: RLS has NO
   anon SELECT policy — never add one, and never render ownership on public pages. Admin-only
   surfaces: /admin/view (Site View) and the PlotForm Ownership section.
@@ -78,31 +79,36 @@ Security Invariants (read before touching auth, RLS, uploads, or public forms)
   `guardSubmission()` (`lib/abuse-guard.ts` → `check_submission_quota`): per-IP(HMAC)/
   device-fingerprint/phone limits + distinct-number spam check + Cloudflare Turnstile.
   There is NO anon INSERT policy on `callback_leads` / `site_visit_bookings` — never re-add one.
-- Admin 2FA: email OTP enforced AT SIGN-IN (no TOTP/AAL2, no `/admin/security` or `/admin/mfa`
-  pages). `/admin/login` is two-step: step 1 validates the password on an EPHEMERAL
-  (`persistSession:false`) supabase-js client so NO auth cookie is written, then sends a 6-digit
-  code via `signInWithOtp({email, options:{shouldCreateUser:false}})`; step 2 calls
-  `verifyOtp({type:'email'})`, which is the ONLY thing that mints the real cookie session. So the
-  OTP is a genuine gate — do NOT call `signInWithPassword` on the cookie/browser client at login or
-  the second factor becomes cosmetic. Requires the Supabase "Magic Link" email template to include
-  `{{ .Token }}` (otherwise only a magic link, no typeable code, is delivered).
-  - Per-admin OTP bypass: `public.admins.otp_bypass boolean not null default false`. When true the
-    OTP screen is a PLACEHOLDER — any code (the field accepts anything) logs the admin in via a plain
-    `signInWithPassword`, no email is sent. Step 1 reads this flag from the admin's own row (RLS
-    `admins_self_select`, `auth.uid()=id`). Default false ⇒ every NEWLY created admin needs a real
-    email OTP. Currently only `rahul@dev` has it true (super-user). This is an INTENTIONAL, owner-
-    requested convenience — it reduces that one account to password-only; do not "fix" it.
-  - Forgot password: `/admin/forgot-password` (3 steps: email → recovery OTP → new password) via
-    `resetPasswordForEmail` + `verifyOtp({type:'recovery'})` + `updateUser`. OTP is required for ALL
-    admins INCLUDING `rahul@dev` — skipping it on a password RESET would let anyone with the email
-    take over the account (the login bypass is safe only because it still needs the password). Needs
-    the Supabase "Reset Password" email template to include `{{ .Token }}`. proxy.ts lists
-    forgot-password in `isPublicAuthPage` so it's reachable without a session.
-  - NOTE: email-OTP-as-2FA here is a UI-level gate. Supabase has no email MFA factor type, so it is
-    NOT enforced at RLS/AAL like TOTP was — anyone with a valid password could in principle call the
-    auth API directly and skip the OTP. Acceptable for this trusted-admin tool; revisit (TOTP/AAL2)
-    if a stronger guarantee is ever needed.
-c- `/api/map/esri-tiles` is host-allowlisted (`ibasemaps-api.arcgis.com` only). Do not relax
+- Admin sign-in is ONE step: email + password on the cookie browser client
+  (`signInWithPassword`), then `/admin`. **There is NO second factor, and the app sends NO
+  email at all** — no OTP, no magic link, no recovery mail, no SMTP configured and none
+  planned. This is an owner-approved simplification, not an oversight: an emailed code cannot
+  be delivered, so a code screen would only be theatre. `members.otp_bypass` and the whole
+  two-step/ephemeral-client dance from v1 are DELETED — do not reintroduce either.
+- Consequence: the password is the ONLY thing between a stranger and a company's whole
+  inventory and its buyers' contact details. The compensating controls below are therefore
+  load-bearing; weakening one is a real reduction in security, not a tidy-up.
+- There is NO `/admin/forgot-password` and no self-service reset — the route was deleted
+  because it mailed a recovery code. Recovery is: the super admin resets the password via
+  `POST /api/admin/companies/[id]/owner-password` (staff-only, authorised from the CALLER's
+  own member row: `is_active && company_id === null`) and reads the new one out. That route
+  generates the password with WebCrypto (`lib/password.ts`, ambiguous glyphs excluded so it
+  can be dictated), returns it ONCE in the response, and NEVER logs or stores it.
+- Forced password change: `members.must_change_password`. Every reset and every provisioned
+  account arms it, so a password a third party has seen is good for exactly one sign-in. The
+  gate is in `proxy.ts` guardAdmin — it runs before EVERY `/admin/*` request, so a member
+  holding such a password reaches `/admin/change-password` and nothing else; the (dash) layout
+  repeats it as a second belt. `/api/admin/change-password` sets the password AND clears the
+  flag in one server-side step (never two client calls), enforces `PASSWORD_MIN`, and requires
+  the CURRENT password — with no second factor and no email recovery, a stolen session cookie
+  must not be enough to take an account over permanently.
+- `/admin/login` and `/admin/change-password` live OUTSIDE the `(dash)` route group, so the
+  admin shell never renders for someone who has not cleared both gates. `/admin/login` is the
+  only path reachable without a session (`isLoginPage` in proxy.ts).
+- `/api/*` is OUTSIDE the proxy matcher, so NO API route is covered by any of the gates above.
+  Every admin API route must re-check the caller's own member row itself — active, right scope,
+  and (for privileged actions) `must_change_password` false. See `owner-password/route.ts`.
+- `/api/map/esri-tiles` is host-allowlisted (`ibasemaps-api.arcgis.com` only). Do not relax
   to arbitrary hosts — that reintroduces SSRF + ESRI key leakage.
 - Security headers / CSP live in `next.config.ts` (prod only). New external origins must be
   added to the CSP connect/img/script/frame lists or they will be blocked.
@@ -139,6 +145,34 @@ Polygon Coordinates (non-obvious — read carefully)
 - The public plan viewer must flip y in `normalizePolygon` — see `SitePlanViewer.tsx`.
 
 Known Gotchas
+- CSS layers: globals.css sets `input, select, textarea, button { font: inherit; color: inherit }`
+  UNLAYERED, and an unlayered declaration beats every layered one whatever its specificity — so
+  a `.pl-btn { color }` inside `@layer components` silently loses on a `<button>` (it cost a
+  round of invisible seg-item labels). Platform control colour/size/weight is therefore
+  re-asserted in an unlayered block at the END of globals.css; never put a `text-[…]` or colour
+  utility on a `.pl-field`/`.pl-btn`/`.pl-seg-item` — add a class there instead.
+- Sidebar collapse state is a SERVER-READ COOKIE (`bsft_rail` on the platform console,
+  `bsft_ca_rail` on the company admin — two tools, two preferences), never localStorage: both
+  layouts are force-dynamic, so the first HTML already carries `data-collapsed`, and there is no
+  frame where the rail is wrong. localStorage is unreadable until JS runs, which is exactly when
+  the flash happens.
+- In `.pl-table`, never pair a `width:1%` action column with a `width:100%` grow column — the
+  1% squeezes the action cell UNDER its content and stacks its buttons vertically, blowing up
+  every row height. The grow column already claims the slack.
+- Native checkbox/radio chrome paints the SYSTEM accent (blue on Windows) unless `accent-color`
+  is set. `.pl-shell` sets it to brand emerald; any new admin shell must do the same.
+- Two admin shells, two scoped token blocks: `.pl-shell` (super admin, `--pl-*`) and `.ca-shell`
+  (company admin, `--ca-*`). `.ca-shell` ALSO re-points the tenant `--color-*` tokens at brand
+  values locally (plus `body:has(.ca-shell)`, to reach the two modals that portal to body) — that
+  is why the company admin renders ivory although `@theme` is still cool grey, and why `.panel` /
+  `.btn` / `.field` come along without being edited. It never re-points the five locked status
+  colours or the massing greys. Repairs to those SHARED classes must be unlayered too (they are
+  themselves unlayered), and `.ca-shell .btn-ghost:hover` / `.btn-danger` must stay AFTER
+  `.ca-shell .btn:hover` — same specificity, source order decides.
+- The acting-as (support session) treatment is COAL, not a hue: coal band + coal viewport frame
+  with a 1px emerald hairline + coal rail head (`data-acting` on `.ca-head`). Do not reintroduce
+  the old violet `#5b3fd6`, and do not reach for a status colour — peripheral vision reads
+  luminance, and an inverted surface is the only one of its kind in the product.
 - Plan viewer 3D hit-test: the innermost rotate div in `SitePlanViewer.tsx` (the one with
   `rotateX(pitch)`) must stay FLAT — do NOT add `transformStyle: 'preserve-3d'` to it. The
   img + polygon SVG are coplanar; with preserve-3d Chrome keeps each polygon as a separate
@@ -203,6 +237,85 @@ Known Gotchas
 - `percentage` charges compute on base only (rate × area), NOT base + other charges. A stamp-
   duty/registration line levied on base+premium must therefore be stored as `flat` with the exact
   rupee amount and the rate named in the label — see Harihara P1A. Re-derive it if area/rate change.
+
+v2 Revamp (branch `v2` — apartments + plots; schema `public`, v1 moved to `archive`)
+- Inventory model: project → block? → building? → floor? → unit. Project and unit are
+  mandatory, every middle level optional — that is how plots, villas, clubhouses and towers
+  are one model. Types in `web/types/db.ts`; row types MUST be `type` aliases, never
+  `interface` (an interface has no implicit index signature, so supabase-js generics collapse
+  to `never`).
+- A polygon belongs to the (unit, SURFACE) pair, not the unit: `unit_shapes.floor_id` null =
+  drawn on the project site plan (plots), set = that floor's plan. One unit with two shapes is
+  a duplex.
+- ⚠️ v2 REVERSES v1's y-axis convention: `unit_shapes.polygon` is `[[x, y]]` in image pixels
+  with the origin TOP-LEFT, y DOWN — already the SVG convention, so the viewer, the map and
+  `lib/geo.ts` never flip. The ONLY flip is `lib/leaflet-coords.ts`, converting to/from
+  Leaflet CRS.Simple lat for the admin editor. (The v1 rule below still applies to
+  `archive.plots`.)
+- A surface image's NATURAL pixel size IS its polygon coordinate space, so every plan uploader
+  measures it in the browser (`lib/image-dims.ts`) instead of asking. Changing a floor's
+  plan size RESCALES its existing shapes (`StructureEditor.setPlanDims`) — without that,
+  replacing a plan silently moves every unit on it.
+- `units.identifier` is composed by a DB trigger from `projects.identifier_pattern`; never
+  write it from a client. `plan`, `map` and `documents` are static routes under `/{project}`,
+  so they must never be reachable as an identifier — `RESERVED_UNIT_SLUGS` in `lib/tenant.ts`
+  plus the `units_identifier_not_reserved` CHECK.
+- Roles: `members.company_id IS NULL` = platform staff. Staff may "act as" a company via the
+  httpOnly `bsft_acting_company` cookie (`lib/acting-company.ts`, written only by
+  `/api/admin/act-as`, honoured only for staff). Per-project rank mirrors
+  `private.project_rank` in `lib/admin.ts` `projectRank()`; write needs rank ≥ 2, and a VIEWER
+  may change unit status and nothing else.
+- v2's site view RESTS AT FIT and letterboxes deliberately — the opposite of v1's fill/cover
+  rule below. Cover is only defensible on a wide desktop: a ~2000x1400 plan on a 390px portrait
+  phone crops to about a THIRD of its width, which is why the whole layout was unreadable there.
+  The remainder is treated as a mount (vignette + hairline + drop shadow), not a gap. The single
+  knob for more fill is the rest scale in the intro / `snapToFit` / `zoomBy` floor.
+- Unit labels on the site view are screen-sized `<text>` inside the same FLAT svg plane as the
+  paths, `pointer-events: none` so they never shadow their own polygon in `elementFromPoint`,
+  counter-rotated against bearing, and dropped when the shape is too small on screen.
+- MapLibre CANNOT lift a raster off the ground plane (no altitude on raster layers; only a
+  custom WebGL layer could, which is banned here). So a floor plan cannot be composited at its
+  floor's real height — hence the map's two honest floor modes: **Plan** (floor laid flat on
+  its own footprint, north-up, plan image under the shapes) and **Section** (unit plates at
+  true altitude on a cut stump). Do not "fix" this by faking elevation.
+- `.map-cinema` REDECLARES the design tokens (`--color-ink`, `--color-muted`, …) to their dark
+  values so panels inherit the cinematic register without class changes. Any new marker DOM
+  inside the map must therefore style itself with literal colours, not tokens, or it inherits
+  the dark palette and disappears. `.maplibregl-marker` carries a carve-out resetting them.
+- Map selection colour is azure `#38b6ff`, deliberately outside the status palette: no status
+  colour is blue, so a highlight can never be misread as inventory state. Never select with a
+  status colour.
+- `floorToLngLat` stretches a floor plan to the building's footprint bbox, so a footprint
+  traced at a different aspect ratio than the plan image distorts it (shapes distort with it,
+  so they stay registered). `geo_bounds` carries no rotation — a site plan drawn off-north
+  must be corrected where it is authored, not on the map.
+- The floor plan IS drawn at its floor's real altitude, by a custom WebGL layer (the earlier
+  "MapLibre cannot lift a raster" limit was removed with owner permission). Two things in
+  `elevated-plan-layer.ts` are load-bearing and must not be "simplified":
+  (a) vertices are stored LOCAL to the quad centre and the centre's translation is folded into
+  the matrix in JS doubles before upload — `mainMatrix`'s scale terms are ~3e5 and a uniform is
+  float32, so absolute mercator coords lose ~14px; MapLibre hands the matrix over as a
+  Float64Array precisely so this works.
+  (b) the layer sets NO depth/blend state of its own: `renderingMode: '3d'` already gives it the
+  same depth mode `fill-extrusion` gets, which is what makes it interleave with the stump, the
+  plates and neighbouring towers. The quad writes depth deliberately (unlike a translucent shell,
+  everything it hides is meant to be hidden) and discards `a < 0.02` so a transparent plan margin
+  cannot stamp an invisible depth rectangle over the tower.
+- Vertical spacing in the floor view is deliberately TIGHT (`FLOOR_STACK` in `altitude.ts`):
+  under perspective two surfaces `d` apart misregister on screen by `d·tan(pitch)`, so the 5cm
+  plan→plate gap costs ~1.4px at 52° where a comfortable-looking 0.5m would cost 14px and slide
+  the plates off the drawing.
+- The floor camera cannot use `cameraForBounds` alone: it answers for the GROUND, and a floor 90m
+  up is both nearer and off-axis. `liftedCamera()` corrects zoom and centre; without it a tall
+  tower's floor simply frames off the top of a phone screen.
+- `next/dynamic` with `ssr: false` is ILLEGAL in a Server Component (build error at request
+  time, invisible to tsc). Put the dynamic import in a `'use client'` shell — see
+  `components/site-plan/PlanShell.tsx`.
+- supabase-js `signOut()` defaults to GLOBAL scope and revokes every refresh token the user
+  holds. The login page's password pre-check must pass `{ scope: 'local' }` or merely typing a
+  password signs the user out of their other sessions.
+- `members.otp_bypass = true` skips the code screen entirely (password only, no email sent).
+  It does NOT apply to `/admin/forgot-password`, which always demands a recovery code.
 
 Multi-Tenant (READ before touching routing, proxy, RLS, or SEO)
 - The app is MULTI-TENANT: one `companies` row per client, served at

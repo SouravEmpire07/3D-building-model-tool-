@@ -95,3 +95,828 @@ input, select, textarea, button { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
 }
+
+/* The whole platform layer lives in @layer components on purpose: an
+   UNLAYERED rule beats every Tailwind utility, so `.pl-field w-auto`,
+   `.pl-table td px-4` and every other override would silently do nothing.
+   Inside a layer, utilities win — which is the behaviour every call site
+   below assumes. */
+@layer components {
+
+  /* ═══════════════════════════════════════════════════════════════════════════
+     SUPER ADMIN — the XploreSFT brand
+     ═══════════════════════════════════════════════════════════════════════════
+     Ivory #fffaf5 is the GROUND, coal black #242424 is the INK, emerald
+     #098169 is the accent. That is the brand book's own pairing and its own
+     pages; there is no dark theme in this product and no second accent.
+
+     Blue is not here. It is on the brand's swatch sheet and the owner has
+     ruled it out — a state that needs emphasis takes it from weight, from a
+     rule, from position, or from the grey ladder. The only other hue on the
+     surface is one dark red, for destructive acts and for a site that has gone
+     dark, and it is deliberately rare.
+
+     Emerald's whole budget is the primary button and the live segment of the
+     status control: well under a tenth of any screen. It is close in hue to
+     the locked inventory colour available #22c55e, so it never appears on a
+     row of a list where it could be read as a unit's status.
+
+     ── measured contrast (sRGB, WCAG 2.1, against ivory unless stated) ───────
+     ink 14.96 · ink-2 10.47 · muted 6.45 · faint 4.84 · emerald text 4.65 ·
+     ivory on emerald 4.65 (hover 7.24) · red 7.31 · ivory on red 7.31 ·
+     control borders (#888) 3.42 on ivory and 3.10 on the sunk fill · focus
+     ring 14.96. Body ≥ 4.5, control boundaries ≥ 3.
+
+     Every token is scoped to .pl-shell, which only ever wraps
+     app/(admin)/admin/(platform). Nothing here redeclares a --color-* token,
+     so none of it can reach the tenant admin, the public site or the map even
+     if a shared component is rendered inside the shell.
+     ═══════════════════════════════════════════════════════════════════════════ */
+
+  .pl-shell {
+    color-scheme: light;
+
+    /* Rethink Sans is the brand's own face, self-hosted through next/font/local
+       in the (platform) layout — the generated class carrying --pl-font-sans is
+       on this same element. The var() fallback is load-bearing: if that class
+       is ever dropped, `font-family: var(--pl-font-sans), …` would be an
+       INVALID declaration and the shell would silently inherit IBM Plex. */
+    --pl-font-serif: "Newsreader", ui-serif, Georgia, "Times New Roman", serif;
+
+    /* ground */
+    --pl-ground: #fffaf5;
+    /* the only container fill on the surface: half a step down from ivory */
+    --pl-sunk:   #f6efe4;
+
+    /* ink */
+    --pl-ink:    #242424;
+    --pl-ink-2:  #3d3d3d;
+    --pl-muted:  #5c5c5c;
+    --pl-faint:  #6f6f6f;
+
+    /* rules. line-soft separates rows, line separates sections, line-strong is
+       the only one that has to clear 3:1 because it draws control boundaries. */
+    --pl-line-soft:   #eee6da;
+    --pl-line:        #ddd3c4;
+    --pl-line-strong: #888888;
+
+    --pl-act:       #098169;
+    --pl-act-deep:  #09604e;
+    --pl-act-press: #084f41;
+
+    --pl-alert:      #9c2b16;
+    --pl-alert-deep: #7d2211;
+
+    background: var(--pl-ground);
+    color: var(--pl-ink);
+    font-family: var(--pl-font-sans, ui-sans-serif), ui-sans-serif, system-ui, sans-serif;
+    font-size: 13.5px;
+    line-height: 1.55;
+  }
+
+  /* One focus treatment, on every focusable thing. Coal, offset outward, so it
+     reads on ivory, on an emerald button and on a red one alike. */
+  .pl-shell :focus-visible {
+    outline: 2px solid var(--pl-ink);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  .pl-shell ::selection { background: #dcebe5; color: var(--pl-ink); }
+
+  /* ── type ─────────────────────────────────────────────────────────────────
+     "Headlines with Serif, Sans for Hooks + Body | Logo with Sans."
+
+     Newsreader carries the headlines: a Scotch-Roman-descended text serif with
+     real stroke contrast and ball terminals — the classical register of the
+     guidelines book's own specimen — drawn for screens, with an optical-size
+     axis so a 34px page title and an 18px section head are not one drawing
+     scaled twice.
+
+     The ramp is doing the structural work that borders and chips used to do:
+     34 / 27 page title, 18 section head, 14.5 row name, 13.5 body, 12.5 meta,
+     12 micro. Data stays in the mono with tabular figures so it compares down
+     a column, and it is the same face the tenant admin uses for the same
+     numbers. Sentence case throughout; no tracked-out uppercase labels. */
+  .pl-title,
+  .pl-title-lg,
+  .pl-h2 {
+    font-family: var(--pl-font-serif);
+    color: var(--pl-ink);
+  }
+  .pl-title-lg { font-size: 34px; font-weight: 400; letter-spacing: -0.014em; line-height: 1.08; }
+  .pl-title    { font-size: 27px; font-weight: 400; letter-spacing: -0.010em; line-height: 1.14; }
+  /* One step heavier: a high-contrast serif thins out where it sits beside
+     13.5px sans, and a section head has to hold its own against it. */
+  .pl-h2       { font-size: 18px; font-weight: 500; letter-spacing: -0.004em; line-height: 1.3; }
+
+  .pl-lead  { font-size: 13.5px; color: var(--pl-muted); line-height: 1.6; max-width: 62ch; }
+  .pl-meta  { font-size: 12.5px; color: var(--pl-muted); }
+  .pl-micro { font-size: 12px;   color: var(--pl-faint); }
+  .pl-num   { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+  .pl-act-t   { color: var(--pl-act); }
+  .pl-alert-t { color: var(--pl-alert); }
+
+  /* Native checkbox, radio and range chrome would otherwise paint the SYSTEM
+     accent — a blue on Windows, which is the one hue this surface does not
+     own. One declaration on the shell settles every control at once. */
+  .pl-shell { accent-color: var(--pl-act); }
+
+  .pl-link {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--pl-line);
+    text-underline-offset: 3px;
+    transition: text-decoration-color .15s ease;
+  }
+  .pl-link:hover { text-decoration-color: var(--pl-ink); }
+
+  /* ── the one container ────────────────────────────────────────────────────
+     There are no cards on this surface. Sections sit on the ivory with a rule
+     above them; only a thing that is a step DEEPER than the page — a
+     confirmation you opened, a password to read out — takes a fill, and it is
+     half a step, with no border of its own. */
+  .pl-well { background: var(--pl-sunk); border-radius: 6px; }
+
+  /* ── buttons ──────────────────────────────────────────────────────────────
+     Primary is emerald with an ivory label, 4.65:1 — barely over the floor, so
+     the button DEEPENS on hover (#098169 → #09604e → #084f41, label contrast
+     rising to 7.24) rather than lightening, which would drop it under AA. */
+  .pl-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    padding: 7px 14px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: var(--pl-act);
+    color: var(--pl-ground);
+    font-size: 13px; font-weight: 600; white-space: nowrap;
+    cursor: pointer;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+  }
+  .pl-btn:hover  { background: var(--pl-act-deep); }
+  .pl-btn:active { background: var(--pl-act-press); }
+  .pl-btn:disabled, .pl-btn[aria-disabled='true'] {
+    opacity: .4; cursor: not-allowed; background: var(--pl-act);
+  }
+
+  .pl-btn-ghost { background: transparent; color: var(--pl-ink); border-color: var(--pl-line-strong); }
+  .pl-btn-ghost:hover    { background: var(--pl-sunk); border-color: var(--pl-ink); }
+  .pl-btn-ghost:disabled { background: transparent; border-color: var(--pl-line-strong); }
+
+  .pl-btn-danger { background: var(--pl-alert); color: var(--pl-ground); }
+  .pl-btn-danger:hover    { background: var(--pl-alert-deep); }
+  .pl-btn-danger:disabled { background: var(--pl-alert); }
+
+  /* The outlined red: it OPENS a destructive act. Solid red is reserved for
+     the button that actually performs one, so the two are never the same
+     weight and the escalation is visible. */
+  .pl-btn-danger-ghost {
+    background: transparent; color: var(--pl-alert); border-color: var(--pl-alert);
+  }
+  .pl-btn-danger-ghost:hover { background: var(--pl-alert); color: var(--pl-ground); }
+
+  /* Text-weight action inside a dense row. */
+  .pl-btn-quiet {
+    background: transparent; color: var(--pl-muted); border-color: transparent;
+    padding: 4px 6px; font-size: 12.5px; font-weight: 500;
+  }
+  .pl-btn-quiet:hover    { background: var(--pl-sunk); color: var(--pl-ink); }
+  .pl-btn-quiet:disabled { background: transparent; color: var(--pl-muted); }
+  .pl-btn-quiet-alert:hover { color: var(--pl-alert); }
+
+  .pl-btn-sm { padding: 4px 10px; font-size: 12.5px; }
+
+  /* Loading: the label is swapped by the component and the control disabled.
+     This dot is the only ambient motion in the console, and it carries state. */
+  .pl-busy::after {
+    content: ''; width: 5px; height: 5px; border-radius: 50%;
+    background: currentColor; animation: pl-pulse 1s ease-in-out infinite;
+  }
+  @keyframes pl-pulse { 0%, 100% { opacity: .25 } 50% { opacity: 1 } }
+  @media (prefers-reduced-motion: reduce) { .pl-busy::after { opacity: .6; animation: none; } }
+
+  /* ── segmented control ────────────────────────────────────────────────────
+     Two of these exist. How projects are capped is a neutral choice, so the
+     chosen segment is coal. The lifecycle status is a live state, so Active is
+     emerald and the two dark states are red — the colour is the consequence,
+     not the selection. */
+  .pl-seg {
+    display: inline-flex; padding: 2px;
+    border: 1px solid var(--pl-line-strong); border-radius: 7px;
+    background: var(--pl-ground);
+  }
+  .pl-seg-item {
+    border: 0; border-radius: 5px; padding: 5px 13px;
+    background: transparent; color: var(--pl-muted);
+    font-size: 12.5px; font-weight: 600; white-space: nowrap;
+    transition: background-color .15s ease, color .15s ease;
+  }
+  .pl-seg-item:hover:not([aria-pressed='true']):not(:disabled) {
+    background: var(--pl-sunk); color: var(--pl-ink);
+  }
+  .pl-seg-item[aria-pressed='true'] { background: var(--pl-ink); color: var(--pl-ground); }
+  .pl-seg-item[aria-pressed='true'].pl-seg-act   { background: var(--pl-act);   color: var(--pl-ground); }
+  .pl-seg-item[aria-pressed='true'].pl-seg-alert { background: var(--pl-alert); color: var(--pl-ground); }
+  .pl-seg-item:disabled { opacity: .5; cursor: not-allowed; }
+
+  /* ── form controls ────────────────────────────────────────────────────────
+     The field is the same ivory as the page; the border is the whole control,
+     which is why it is #888 (3.42:1) rather than a polite hairline. */
+  .pl-field {
+    width: 100%;
+    padding: 7px 10px;
+    background: var(--pl-ground);
+    color: var(--pl-ink);
+    border: 1px solid var(--pl-line-strong);
+    border-radius: 6px;
+    font-size: 13px;
+    transition: border-color .15s ease;
+  }
+  .pl-field::placeholder { color: var(--pl-faint); }
+  .pl-field:hover:not(:disabled):not([readonly]) { border-color: var(--pl-ink); }
+  .pl-field:disabled { opacity: .5; cursor: not-allowed; }
+  .pl-field[aria-invalid='true'] { border-color: var(--pl-alert); }
+  .pl-field-label { display: block; font-size: 12px; font-weight: 600; color: var(--pl-ink-2); }
+  .pl-field-hint  { display: block; font-size: 12px; color: var(--pl-faint); line-height: 1.45; }
+
+  /* ── the ledger ───────────────────────────────────────────────────────────
+     Rows, not cards. A client is a line in a book: a hairline between lines, a
+     heavier rule under the column names, and no box around any of it.
+
+     Widths are DERIVED, never typed. Auto layout sizes every fitted column to
+     its own content and hands the whole remainder to the one column carrying
+     prose, so the same table holds at two rows and at fifty without a single
+     percentage in the markup.
+
+     Cells sit on their BASELINE, not their top. A row where one cell carries a
+     second line ("4 days ago") must not drop its neighbours' figures out of
+     line with the row above, and the 15px name and the 13px figures beside it
+     are two sizes that only agree on a baseline. */
+  .pl-table { width: 100%; border-collapse: collapse; text-align: left; table-layout: auto; }
+  .pl-table th {
+    position: sticky; top: 0; z-index: 1;
+    background: var(--pl-ground);
+    border-bottom: 1px solid var(--pl-line);
+    padding: 10px 14px 7px;
+    font-size: 12px; font-weight: 500; color: var(--pl-faint);
+    white-space: nowrap;
+    vertical-align: bottom;
+  }
+  .pl-table td {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--pl-line-soft);
+    vertical-align: baseline;
+  }
+  .pl-table tbody tr { transition: background-color .15s ease; }
+  .pl-table tbody tr:hover { background: var(--pl-sunk); }
+
+  /* Cells holding a control rather than type align on the control's middle;
+     a <select> has no meaningful baseline to share with the row. */
+  .pl-table-mid td { vertical-align: middle; }
+
+  /* ── column roles ─────────────────────────────────────────────────────────
+     Each role is written ONCE and put on the header and its cells alike, so a
+     column and its own heading cannot drift apart. */
+
+  /* Asks for the whole table, so auto layout gives it every pixel the fitted
+     columns did not need. This is the only column allowed to wrap. */
+  .pl-col-grow { width: 100%; }
+  .pl-col-fit  { white-space: nowrap; }
+  .pl-col-num  { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  /* Sized by the control it holds, and no narrower. No `width: 1%` here: the
+     grow column already claims the slack, and forcing a second width would
+     squeeze this one UNDER its content — which is how three inline buttons end
+     up stacked three high and every row in the table changes height. */
+  .pl-col-act  { white-space: nowrap; text-align: right; vertical-align: middle; }
+
+  /* A sortable header is a button; the arrow is the state, hover is the
+     affordance. */
+  .pl-sort {
+    display: inline-flex; align-items: center; gap: 5px;
+    color: inherit; font: inherit; background: none; border: 0; padding: 0; cursor: pointer;
+    transition: color .15s ease;
+  }
+  .pl-sort:hover, .pl-sort[data-active='true'] { color: var(--pl-ink); }
+  /* In a right-aligned column the arrow hangs off the LEFT of the label, so
+     the label's right edge stays exactly on the figures' right edge whether or
+     not this is the column being sorted. */
+  .pl-col-num .pl-sort { flex-direction: row-reverse; }
+
+
+  /* ── nav ──────────────────────────────────────────────────────────────────
+     Two destinations. The current one is coal and a shade heavier; the other
+     is grey. No dot, no rule, no count glued to the label. */
+  .pl-nav-item {
+    display: block;
+    padding: 6px 10px; border-radius: 6px;
+    color: var(--pl-muted); font-size: 13.5px; font-weight: 500;
+    transition: background-color .15s ease, color .15s ease;
+  }
+  .pl-nav-item:hover { background: var(--pl-sunk); color: var(--pl-ink); }
+  .pl-nav-item[aria-current='page'] { background: var(--pl-sunk); color: var(--pl-ink); font-weight: 600; }
+
+  /* ── the rail, open and shut ──────────────────────────────────────────────
+     Collapsed does not REMOVE anything: both destinations stay on screen as
+     icons and the current one keeps its sunk tile, so the console is still
+     whole at 60px. Below md this element does not render at all — the nav is a
+     drawer there — which is why the collapse state needs no second mechanism.
+
+     The width lives here rather than in a utility so the transition, the two
+     widths and the collapsed item shape are one declaration set to read. */
+  /* A ledger row is a click target for the mouse; the client's name inside it
+     stays the real link, so nothing about keyboard or middle-click changes. */
+  .pl-row-open { cursor: pointer; }
+  .pl-row-open:hover { background: var(--pl-sunk); }
+
+  .pl-rail { width: 210px; transition: width .18s ease; }
+  .pl-rail[data-collapsed='true'] { width: 60px; }
+  @media (prefers-reduced-motion: reduce) { .pl-rail { transition: none; } }
+
+  .pl-rail[data-collapsed='true'] .pl-nav-item {
+    display: flex; align-items: center; justify-content: center;
+    height: 38px; padding: 0;
+  }
+
+  /* An icon-only control: the rail toggle, and sign-out once the rail is shut.
+     Every one of them carries its own aria-label — the glyph is the affordance,
+     never the accessible name. */
+  .pl-icon-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    flex: 0 0 auto;
+    width: 28px; height: 28px; border-radius: 6px;
+    background: transparent; border: 0; color: var(--pl-muted);
+    transition: background-color .15s ease, color .15s ease;
+  }
+  .pl-icon-btn:hover { background: var(--pl-sunk); color: var(--pl-ink); }
+
+  /* ── the mark ─────────────────────────────────────────────────────────────
+     The logo does not exist yet. This is its slot, at the size and position the
+     real mark will take beside the wordmark, drawn as an obvious placeholder —
+     an empty dashed square — so nobody mistakes it for a designed mark. */
+  .pl-mark {
+    display: block; flex: 0 0 auto;
+    width: 24px; height: 24px; border-radius: 5px;
+    border: 1px dashed var(--pl-line-strong);
+    background: transparent;
+  }
+  .pl-wordmark { font-size: 15px; font-weight: 700; letter-spacing: -0.012em; color: var(--pl-ink); }
+
+  /* ── disclosure ───────────────────────────────────────────────────────────
+     Confirmations and note editors open in place. Motion says "this appeared
+     because you asked"; it never gates reading the content. */
+  .pl-open { animation: pl-open .18s ease-out; }
+  @keyframes pl-open { from { opacity: 0; transform: translateY(-3px) } to { opacity: 1; transform: none } }
+  @media (prefers-reduced-motion: reduce) { .pl-open { animation: none; } }
+}
+
+@layer components {
+  /* Tailwind v4's preflight no longer gives buttons a pointer cursor, and this
+     console is almost entirely buttons. Disabled ones keep their own cursor. */
+  .pl-shell button:not(:disabled) { cursor: pointer; }
+
+  /* …except the segment that is already chosen, which is a no-op. This needs
+     to out-specify the rule above (0,2,1), hence the extra class. */
+  .pl-shell .pl-seg-item[aria-pressed='true']:not(:disabled) { cursor: default; }
+
+  /* Skeletons, not spinners: a page arrives as the shape it will be. */
+  .pl-skel {
+    background: var(--pl-sunk);
+    border-radius: 4px;
+    animation: pl-skel 1.4s ease-in-out infinite;
+  }
+  @media (prefers-reduced-motion: reduce) { .pl-skel { animation: none; opacity: .7; } }
+}
+
+@keyframes pl-skel { 0%, 100% { opacity: .55 } 50% { opacity: 1 } }
+
+/* ═════════════════════════════════════════════════════════════════════════════
+   PLATFORM CONTROLS — deliberately UNLAYERED, and it has to be this way
+   ═════════════════════════════════════════════════════════════════════════════
+   globals.css sets, outside every layer and for the tenant surfaces:
+
+       input, select, textarea, button { font: inherit; color: inherit; }
+
+   An unlayered declaration beats every layered one whatever its specificity, so
+   `.pl-btn { color }` written inside @layer components silently loses on a
+   <button>. While this console's ink was cream that accident LOOKED right and
+   hid the bug; on ivory it is fatal — the chosen segment renders coal on coal
+   and the primary button's label drops to 3.2:1.
+
+   So the exact three properties that rule clobbers — colour, size and weight —
+   are re-asserted here, and only those three. Everything else about these
+   controls stays in the layer, where Tailwind utilities still win.
+
+   The consequence, and the rule for anyone editing a call site: never set a
+   text-[…] size or a colour utility on a platform control. Add a class below
+   instead — .pl-field-sm and the pressed .pl-btn-quiet exist for exactly that.
+   ═════════════════════════════════════════════════════════════════════════════ */
+
+.pl-shell .pl-btn        { color: var(--pl-ground); font-size: 13px; font-weight: 600; }
+.pl-shell .pl-btn-sm     { font-size: 12.5px; }
+.pl-shell .pl-btn-ghost  { color: var(--pl-ink); }
+.pl-shell .pl-btn-danger { color: var(--pl-ground); }
+.pl-shell .pl-btn-danger-ghost       { color: var(--pl-alert); }
+.pl-shell .pl-btn-danger-ghost:hover { color: var(--pl-ground); }
+
+.pl-shell .pl-icon-btn       { color: var(--pl-muted); }
+.pl-shell .pl-icon-btn:hover { color: var(--pl-ink); }
+
+.pl-shell .pl-btn-quiet             { color: var(--pl-muted); font-size: 12.5px; font-weight: 500; }
+.pl-shell .pl-btn-quiet:hover       { color: var(--pl-ink); }
+.pl-shell .pl-btn-quiet:disabled    { color: var(--pl-muted); }
+.pl-shell .pl-btn-quiet-alert:hover { color: var(--pl-alert); }
+/* A pressed text-button is marked the only way a surface with one accent can
+   mark it: full ink, a step heavier, and underlined. */
+.pl-shell .pl-btn-quiet[aria-pressed='true'] {
+  color: var(--pl-ink); font-weight: 600;
+  text-decoration: underline; text-underline-offset: 4px;
+}
+
+.pl-shell .pl-seg-item { color: var(--pl-muted); font-size: 12.5px; font-weight: 600; }
+.pl-shell .pl-seg-item:hover:not([aria-pressed='true']):not(:disabled) { color: var(--pl-ink); }
+.pl-shell .pl-seg-item[aria-pressed='true'] { color: var(--pl-ground); }
+
+.pl-shell .pl-field           { color: var(--pl-ink); font-size: 13px; }
+.pl-shell .pl-field-sm { font-size: 12.5px; }
+
+.pl-shell .pl-sort                    { color: inherit; }
+.pl-shell .pl-sort:hover,
+.pl-shell .pl-sort[data-active='true'] { color: var(--pl-ink); }
+
+/* ═════════════════════════════════════════════════════════════════════════════
+   COMPANY ADMIN — the same brand, the tenant's building
+   ═════════════════════════════════════════════════════════════════════════════
+   Same ground, same ink, same accent, same two faces as the super-admin console
+   above. The two surfaces are told apart by structure, wordmark and context —
+   which company's name is in the rail, which destinations are in the nav — and
+   never by inverting the palette. DESIGN.md: "One ground everywhere."
+
+   Everything is scoped to `.ca-shell`, which only ever wraps
+   app/(admin)/admin/(dash). It shares no class name with `.pl-shell`, so the
+   two shells cannot bleed into each other, and neither is reachable from the
+   public tree.
+
+   ── the one thing this block does that the console's does not ───────────────
+   It RE-POINTS the tenant `--color-*` tokens at the brand values, locally. The
+   pages inside this shell (Team, Company, Enquiries, Landmarks, and the project
+   screens) still write `text-[color:var(--color-muted)]` and `.panel` / `.btn` /
+   `.field` everywhere; re-pointing the tokens brings all of them onto the brand
+   without editing a single page, and without touching the `@theme` block or the
+   shared class definitions — so the public site, the map and the plan viewer are
+   bit-for-bit unchanged. Same trick `.map-cinema` already uses for the dark map.
+   NOT re-pointed: the five locked inventory colours and the massing greys, which
+   are semantic constants and must mean the same thing on every surface.
+
+   ── measured contrast (sRGB, WCAG 2.1, against ivory #fffaf5 unless stated) ──
+   ink 14.96 · ink-2 10.47 · muted 6.45 · faint 5.37 · emerald text 4.65 ·
+   ivory on emerald 4.65 (hover 7.24, active 9.18) · white on emerald 4.82 (the
+   shared .btn, whose label is a literal #fff) · red 7.31 · ivory on red 7.31 ·
+   emerald on the accent wash 4.50 · control borders #888 3.42 on ivory, 3.10 on
+   the sunk fill, 3.54 inside a white panel · focus ring 14.96.
+   On the borrowed-session band (coal #242424): ivory 14.96, dim #b7b0a6 7.22.
+   Body ≥ 4.5, large ≥ 3, control boundaries ≥ 3.
+   ═════════════════════════════════════════════════════════════════════════════ */
+
+@layer components {
+
+  .ca-shell {
+    color-scheme: light;
+
+    /* Native checkbox, radio and range chrome would otherwise paint the SYSTEM
+       accent — a blue on Windows, the one hue this product does not own. */
+    accent-color: var(--ca-act);
+
+    /* Rethink Sans is loaded by the (dash) layout through next/font/local; the
+       generated class carrying --ca-font-sans is on this same element. The
+       var() fallback is load-bearing: without it, dropping that class would
+       make `font-family: var(--ca-font-sans), …` an INVALID declaration and the
+       shell would silently inherit IBM Plex. */
+    --ca-font-serif: "Newsreader", ui-serif, Georgia, "Times New Roman", serif;
+
+    /* ground */
+    --ca-ground: #fffaf5;
+    /* the only container fill: half a step down from ivory */
+    --ca-sunk:   #f6efe4;
+
+    /* ink */
+    --ca-ink:    #242424;
+    --ca-ink-2:  #3d3d3d;
+    --ca-muted:  #5c5c5c;
+    /* One step darker than the console's #6f6f6f, deliberately: tenant pages
+       put faint text on the sunk fill (which the console never does) and
+       #6f6f6f lands at 4.40 there. #686868 is 5.37 on ivory, 4.88 on sunk. */
+    --ca-faint:  #686868;
+
+    /* rules. line-soft separates rows, line separates sections, line-strong is
+       the only one that has to clear 3:1 — it draws control boundaries. */
+    --ca-line-soft:   #eee6da;
+    --ca-line:        #ddd3c4;
+    --ca-line-strong: #888888;
+
+    --ca-act:       #098169;
+    --ca-act-deep:  #09604e;
+    --ca-act-press: #084f41;
+    /* Light enough that emerald type on it still clears 4.5 (4.50). */
+    --ca-act-wash:  #f4f8f5;
+
+    --ca-alert:      #9c2b16;
+    --ca-alert-deep: #7d2211;
+
+    /* The borrowed-session register. Coal is the ONLY inverted surface anywhere
+       in this product, which is what makes it legible without being read. */
+    --ca-on-ink:      #fffaf5;
+    --ca-on-ink-dim:  #b7b0a6;
+    --ca-on-ink-fill: rgba(255, 250, 245, 0.12);
+
+    /* ── the tenant tokens, re-pointed ────────────────────────────────────
+       Scoped to this shell. The @theme defaults are untouched, so nothing
+       outside app/(admin)/admin/(dash) changes. */
+    --color-paper:     var(--ca-ground);
+    --color-paper-2:   var(--ca-sunk);
+    --color-ink:       var(--ca-ink);
+    --color-ink-2:     var(--ca-ink-2);
+    --color-muted:     var(--ca-muted);
+    --color-faint:     var(--ca-faint);
+    --color-line:      var(--ca-line);
+    --color-line-soft: var(--ca-line-soft);
+    --color-accent:    var(--ca-act);
+    --color-accent-2:  var(--ca-act-deep);
+    --color-accent-bg: var(--ca-act-wash);
+
+    background: var(--ca-ground);
+    color: var(--ca-ink);
+    font-family: var(--ca-font-sans, ui-sans-serif), ui-sans-serif, system-ui, sans-serif;
+    font-size: 13.5px;
+    line-height: 1.55;
+  }
+
+  /* Two admin modals (GeoTagButton, UnitBulkEdit) portal to document.body and
+     so escape .ca-shell entirely — on the cool palette they would have rendered
+     as a foreign object over an ivory page. Re-pointing the same tokens on the
+     body that CONTAINS the shell reaches them, and reaches the body fill behind
+     the shell too. Colours only: the font variable lives on the shell element
+     itself and cannot be forwarded from here, and every modal sizes its own
+     type anyway. `:has()` is inert where unsupported — the portal simply keeps
+     the palette it has today, which is the pre-existing behaviour. */
+  body:has(.ca-shell) {
+    --color-paper:     #fffaf5;
+    --color-paper-2:   #f6efe4;
+    --color-ink:       #242424;
+    --color-ink-2:     #3d3d3d;
+    --color-muted:     #5c5c5c;
+    --color-faint:     #686868;
+    --color-line:      #ddd3c4;
+    --color-line-soft: #eee6da;
+    --color-accent:    #098169;
+    --color-accent-2:  #09604e;
+    --color-accent-bg: #f4f8f5;
+  }
+
+  /* One focus treatment. Coal, offset outward, so it reads on ivory, on an
+     emerald button and on a red one alike. On the coal band it inverts. */
+  /* No border-radius here, unlike the console's: this selector out-specifies
+     every .ca-* control, so setting one would resize a focused button's own
+     corners. A modern outline already follows the element's radius. */
+  .ca-shell :focus-visible {
+    outline: 2px solid var(--ca-ink);
+    outline-offset: 2px;
+  }
+
+  .ca-shell ::selection { background: #dcebe5; color: var(--ca-ink); }
+
+  .ca-shell button:not(:disabled) { cursor: pointer; }
+
+  /* ── type ─────────────────────────────────────────────────────────────────
+     "Headlines with Serif, Sans for Hooks + Body." The same ramp the console
+     uses, so a page moved between the two surfaces needs no re-typesetting.
+     Provided here for the project screens landing in this shell. */
+  .ca-title-lg,
+  .ca-title,
+  .ca-h2 {
+    font-family: var(--ca-font-serif);
+    color: var(--ca-ink);
+  }
+  .ca-title-lg { font-size: 34px; font-weight: 400; letter-spacing: -0.014em; line-height: 1.08; }
+  .ca-title    { font-size: 27px; font-weight: 400; letter-spacing: -0.010em; line-height: 1.14; }
+  .ca-h2       { font-size: 18px; font-weight: 500; letter-spacing: -0.004em; line-height: 1.3; }
+
+  .ca-meta  { font-size: 12.5px; color: var(--ca-muted); }
+  .ca-micro { font-size: 12px;   color: var(--ca-faint); }
+  .ca-num   { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .ca-well  { background: var(--ca-sunk); border-radius: 6px; }
+
+  /* ── buttons ──────────────────────────────────────────────────────────────
+     Primary emerald with an ivory label is 4.65 — just over the floor, so hover
+     DEEPENS (4.65 → 7.24 → 9.18) instead of lightening, which would drop it
+     under AA. */
+  .ca-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    padding: 7px 14px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: var(--ca-act);
+    color: var(--ca-ground);
+    font-size: 13px; font-weight: 600; white-space: nowrap;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+  }
+  .ca-btn:hover  { background: var(--ca-act-deep); }
+  .ca-btn:active { background: var(--ca-act-press); }
+  .ca-btn:disabled, .ca-btn[aria-disabled='true'] {
+    opacity: .4; cursor: not-allowed; background: var(--ca-act);
+  }
+
+  .ca-btn-ghost { background: transparent; color: var(--ca-ink); border-color: var(--ca-line-strong); }
+  .ca-btn-ghost:hover    { background: var(--ca-sunk); border-color: var(--ca-ink); }
+  .ca-btn-ghost:disabled { background: transparent; border-color: var(--ca-line-strong); }
+
+  /* The one control that lives ON the coal band: ivory fill, coal label, the
+     highest-contrast pair in the palette (14.96) and no new hue. */
+  .ca-btn-invert { background: var(--ca-ground); color: var(--ca-ink); border-color: transparent; }
+  .ca-btn-invert:hover    { background: #ffffff; }
+  .ca-btn-invert:disabled { opacity: .55; background: var(--ca-ground); }
+
+  .ca-btn-sm { padding: 4px 10px; font-size: 12.5px; }
+
+  /* A text button: sign out, leave company. */
+  .ca-quiet {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 8px; border: 1px solid transparent; border-radius: 6px;
+    background: transparent; color: var(--ca-muted);
+    font-size: 12.5px; font-weight: 500;
+    transition: background-color .15s ease, color .15s ease;
+  }
+  .ca-quiet:hover    { background: var(--ca-sunk); color: var(--ca-ink); }
+  .ca-quiet:disabled { background: transparent; color: var(--ca-muted); cursor: not-allowed; }
+
+  /* An icon-only control: the rail toggle, and sign-out once the rail is shut.
+     Each carries its own aria-label — the glyph is the affordance, never the
+     accessible name. */
+  .ca-icon-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    flex: 0 0 auto;
+    width: 28px; height: 28px; border-radius: 6px;
+    background: transparent; border: 0; color: var(--ca-muted);
+    transition: background-color .15s ease, color .15s ease;
+  }
+  .ca-icon-btn:hover { background: var(--ca-sunk); color: var(--ca-ink); }
+
+  /* ── the rail, open and shut ──────────────────────────────────────────────
+     Collapsed REMOVES nothing: all five destinations stay on screen as icons,
+     the current one keeps its sunk tile, the wordmark slot survives at full
+     size, and every label stays in the DOM as sr-only — so the accessible name
+     and aria-current are identical either way. Below md this element does not
+     render at all (the nav is a drawer, which is already the collapsed state),
+     which is why the preference needs no second mechanism. */
+  .ca-rail { width: 210px; transition: width .18s ease; }
+  .ca-rail[data-collapsed='true'] { width: 60px; }
+  @media (prefers-reduced-motion: reduce) { .ca-rail { transition: none; } }
+
+  .ca-rail[data-collapsed='true'] .ca-nav-item {
+    display: flex; align-items: center; justify-content: center;
+    height: 38px; padding: 0;
+  }
+
+  /* ── nav ──────────────────────────────────────────────────────────────────
+     The current destination is coal on the sunk fill and a shade heavier; the
+     rest are grey. No dot, no rule, no count glued to the label, and no emerald
+     — a nav item is not a primary action. */
+  .ca-nav-item {
+    display: block;
+    padding: 6px 10px; border-radius: 6px;
+    color: var(--ca-muted); font-size: 13.5px; font-weight: 500;
+    transition: background-color .15s ease, color .15s ease;
+  }
+  .ca-nav-item:hover { background: var(--ca-sunk); color: var(--ca-ink); }
+  .ca-nav-item[aria-current='page'] { background: var(--ca-sunk); color: var(--ca-ink); font-weight: 600; }
+
+  /* ── the mark ─────────────────────────────────────────────────────────────
+     The company's logo does not exist in the product yet (nothing can upload
+     one). This is its slot, at the size and position the real mark will take
+     beside the name, drawn as an obvious placeholder rather than a mark
+     somebody might mistake for designed. */
+  .ca-mark {
+    display: block; flex: 0 0 auto;
+    width: 24px; height: 24px; border-radius: 5px;
+    border: 1px dashed var(--ca-line-strong);
+    background: transparent;
+  }
+  .ca-wordmark { font-size: 15px; font-weight: 700; letter-spacing: -0.012em; color: var(--ca-ink); }
+
+  /* ── the borrowed session ─────────────────────────────────────────────────
+     Platform staff working inside a client's admin. It used to be violet — a
+     hue that is not in the brand at all. The brand's answer is the pair it
+     already owns: coal and ivory, inverted.
+
+     That is not a downgrade in salience. Peripheral vision reads LUMINANCE, not
+     hue, and coal on ivory is the highest-contrast pair on the surface (14.96)
+     — while an inverted band is the only one of its kind anywhere in the
+     product, so it cannot be mistaken for ordinary chrome the way a coloured
+     strip can. Three signals, all coal, all outside the scroll area: the band
+     above the shell, the frame around the viewport, and the rail head.
+
+     A company's own member never renders any of it: every entry point is gated
+     on `acting` in the (dash) layout. */
+  .ca-support { background: var(--ca-ink); color: var(--ca-on-ink); }
+  .ca-support-dim { color: var(--ca-on-ink-dim); }
+  /* Coal-on-coal would be no ring at all. */
+  .ca-support :focus-visible { outline-color: var(--ca-on-ink); }
+
+  .ca-support-frame {
+    box-shadow: inset 0 0 0 3px var(--ca-ink), inset 0 0 0 4px var(--ca-act);
+  }
+
+  .ca-head { transition: background-color .15s ease; }
+  .ca-head[data-acting='true'] { background: var(--ca-ink); color: var(--ca-on-ink); }
+  .ca-head[data-acting='true'] .ca-wordmark { color: var(--ca-on-ink); }
+  .ca-head[data-acting='true'] .ca-mark     { border-color: var(--ca-on-ink-dim); }
+  .ca-head[data-acting='true'] .ca-micro    { color: var(--ca-on-ink-dim); }
+  .ca-head[data-acting='true'] :focus-visible { outline-color: var(--ca-on-ink); }
+  .ca-head[data-acting='true'] .ca-icon-btn:hover,
+  .ca-head[data-acting='true'] .ca-quiet:hover { background: var(--ca-on-ink-fill); }
+
+  /* ── billing ──────────────────────────────────────────────────────────────
+     One line, above the nav, outside the scroll area, so it is on every page
+     and cannot scroll away. Urgency is carried by the words and by the one red
+     — never by a wash, a chip or an icon. */
+  .ca-notice {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px;
+    padding: 7px 12px;
+    background: var(--ca-sunk);
+    border-bottom: 1px solid var(--ca-line);
+    font-size: 12.5px; color: var(--ca-ink);
+  }
+  .ca-notice-alert { color: var(--ca-alert); font-weight: 600; }
+}
+
+/* ═════════════════════════════════════════════════════════════════════════════
+   COMPANY ADMIN CONTROLS — deliberately UNLAYERED, and it has to be this way
+   ═════════════════════════════════════════════════════════════════════════════
+   globals.css sets, outside every layer:
+
+       input, select, textarea, button { font: inherit; color: inherit; }
+
+   An unlayered declaration beats every layered one whatever its specificity, so
+   `.ca-btn { color }` written inside @layer components silently loses on a
+   <button> — the primary button's label would inherit coal from the shell and
+   render coal-on-emerald at 1.6:1. The exact three properties that rule
+   clobbers — colour, size and weight — are re-asserted here, and only those.
+
+   The same applies to the SHARED `.btn` / `.field` / `.panel`, which are
+   themselves unlayered: repairs to them have to be unlayered too, or they lose.
+   Those repairs are scoped `.ca-shell …`, so the definitions in the block above
+   the platform section are untouched and every other surface keeps them exactly
+   as they are.
+
+   The rule for anyone editing a call site: never put a text-[…] size or a
+   colour utility on a .ca-* control. Add a class here instead.
+   ═════════════════════════════════════════════════════════════════════════════ */
+
+.ca-shell .ca-btn        { color: var(--ca-ground); font-size: 13px; font-weight: 600; }
+.ca-shell .ca-btn-sm     { font-size: 12.5px; }
+.ca-shell .ca-btn-ghost  { color: var(--ca-ink); }
+.ca-shell .ca-btn-invert { color: var(--ca-ink); }
+
+.ca-shell .ca-quiet          { color: var(--ca-muted); font-size: 12.5px; font-weight: 500; }
+.ca-shell .ca-quiet:hover    { color: var(--ca-ink); }
+.ca-shell .ca-quiet:disabled { color: var(--ca-muted); }
+
+.ca-shell .ca-icon-btn       { color: var(--ca-muted); }
+.ca-shell .ca-icon-btn:hover { color: var(--ca-ink); }
+
+/* On coal, the grey ladder inverts — #5c5c5c on #242424 is 2.3:1. */
+.ca-shell .ca-support .ca-quiet          { color: var(--ca-on-ink-dim); }
+.ca-shell .ca-support .ca-quiet:hover    { color: var(--ca-on-ink); background: var(--ca-on-ink-fill); }
+.ca-shell .ca-head[data-acting='true'] .ca-icon-btn       { color: var(--ca-on-ink-dim); }
+.ca-shell .ca-head[data-acting='true'] .ca-icon-btn:hover { color: var(--ca-on-ink); }
+.ca-shell .ca-head[data-acting='true'] .ca-quiet          { color: var(--ca-on-ink-dim); }
+.ca-shell .ca-head[data-acting='true'] .ca-quiet:hover    { color: var(--ca-on-ink); }
+
+/* ── repairs to the shared controls, inside this shell only ─────────────────
+   Order matters: the -ghost and -danger hovers must come AFTER the generic
+   .btn:hover, since all three are (0,2,1) and source order decides. */
+
+/* `filter: brightness(1.08)` LIGHTENS emerald and drops a white label to ~4.4.
+   Deepen instead — the same direction .ca-btn takes. */
+.ca-shell .btn:hover        { filter: none; background: var(--ca-act-deep); }
+.ca-shell .btn:active       { background: var(--ca-act-press); }
+.ca-shell .btn-ghost:hover  { background: var(--ca-sunk); }
+/* `.btn-danger` is painted with the LOCKED status colour booked #ef4444, which
+   is both 3.4:1 under a white label and a colour that means "this unit is
+   booked" everywhere else in the product. Chrome does not get to borrow a
+   status colour. One restrained red instead, at 7.31. */
+.ca-shell .btn-danger       { background: var(--ca-alert); }
+.ca-shell .btn-danger:hover { background: var(--ca-alert-deep); }
+
+/* A control boundary has to clear 3:1. The shared `.field` border is a hairline
+   (1.4:1 on ivory, and it was 1.3:1 on the old cool ground — this was already
+   failing before the repaint). */
+.ca-shell .field       { border-color: var(--ca-line-strong); }
+.ca-shell .field:focus { outline-color: var(--ca-act); }
+
+/* `.panel`'s border and shadow are literal cool-ink rgba, the one place the old
+   identity is baked in rather than tokenised. */
+.ca-shell .panel {
+  border-color: rgba(36, 36, 36, 0.10);
+  box-shadow: 0 1px 2px rgba(36, 36, 36, 0.06), 0 10px 30px rgba(36, 36, 36, 0.12);
+}

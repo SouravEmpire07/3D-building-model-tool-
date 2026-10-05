@@ -33,7 +33,7 @@ export default function CompanyForm({ company, canEdit }: { company: Company; ca
   }
 
   return (
-    <form onSubmit={save} className="panel flex flex-col gap-3.5 p-5">
+    <form onSubmit={save} className="panel flex flex-col gap-3.5 p-4 sm:p-5">
       <div className="grid gap-3.5 sm:grid-cols-2">
         <Field label="Name">
           <input className="field" value={name} disabled={!canEdit}
