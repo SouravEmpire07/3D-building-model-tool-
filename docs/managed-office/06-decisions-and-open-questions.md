@@ -1,0 +1,71 @@
+# 6. Decisions, assumptions and open questions
+
+## Decided with the owner
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | What is the "Compound to Unit" reference? | The page at https://claude.ai/artifact/PviaGrqv8kAvMxKZx69oYS |
+| 2 | How does managed office fit the base code? | A new project type inside the same app |
+| 3 | How is the model drawn? | SVG, as the reference does. Three.js was considered and set aside; it can replace the drawing layer later |
+| 4 | May the 3D-library rule in CLAUDE.md be changed? | The owner can authorise it. Not needed now, since SVG was chosen |
+| 5 | Which statuses? | Available, Reserved, Occupied, Notice given, Blocked / fit-out, stored separately from residential |
+| 6 | What is a unit? | A mix: whole floor, part floor, suite, open seating |
+| 7 | How are seats tracked? | As counts per unit, not drawn desks |
+| 8 | Which unit data? | Client and lease dates, rent and pricing, space specs, photos and documents |
+| 9 | Who sees the model? | Staff and the public; lease and client details hidden from the public |
+| 10 | How does the operator draw? | Both a blank grid with presets and tracing over an uploaded plan |
+| 11 | How does "Notice given" look? | Occupied red with diagonal hatching. No new hue (DESIGN.md) |
+| 12 | What does the public see per unit? | Asking rent, asking deposit, available-from date. **Seats occupied is staff-only**: per-unit occupancy tells competitors how full the building is |
+| 13 | Who reads leases? | Editors and above (`can_write_project`). Viewers can change status but cannot see clients, rents or lease documents |
+| 14 | Where does the tile go? | A new, separate "Managed office" tile. The disabled "Commercial" placeholder stays for shops and sale offices later |
+| 15 | Enquiry form on the public office page? | Yes, per unit, reusing `EnquiryForm` (`enquiries.unit_id` already exists) |
+| 16 | Test tool? | Add Vitest as a dev-only dependency for the pure maths in `lib/office/` |
+| 17 | Viewer theme | Ivory brand palette only. No dark mode (DESIGN.md) |
+| 18 | Phase 0 database access | The `xplore-supabase` MCP server (project `etwzcmtqprtoczxdkxga`), signed in with an Xplore-PDIM org account. Working since 23 Nov 2026 |
+| 19 | Where does the code live? | Git clone `V2 (updated)\Xplore-PDIM`, branch `3d-office-view` (from `v2` @ `b59753a`, pushed to GitHub). One commit or more per phase. `Xplore-PDIM-2` is retired |
+| 20 | Backend structure | Client → server → repository, **office code only**: screens call server actions, actions call services (rules), services call repositories (the only code that touches Supabase). Residential code keeps its direct-to-Supabase pattern, labelled "old pattern" in the knowledge base. Row-level security stays as a second lock |
+| 21 | Project knowledge base | A `knowledge/` folder in the repo, written for Claude to grasp the architecture and data flow quickly. Covers the **whole app**, residential included. Built in Phase 0, updated at the end of every phase |
+| 22 | Phase 0 check | One temporary Supabase branch, deleted after the baseline is compared (owner approved the hourly cost) |
+| 23 | Working rhythm | One phase at a time; stop after each phase for the owner's go-ahead; questions asked one at a time; all code modular |
+
+## Status colours
+
+| Status | Colour | Source |
+|---|---|---|
+| Available | `#22c55e` green | Same as residential "available" |
+| Reserved | `#f59e0b` amber | Same as residential "negotiation" |
+| Occupied | `#ef4444` red | Same as residential "booked" |
+| Notice given | `#ef4444` red, diagonal hatch | Decision 11. Legend shows the hatch swatch |
+| Blocked / fit-out | `#9ca3af` grey | Same as residential "blocked" |
+| Selected (any) | `#38b6ff` azure | Existing selection colour |
+
+## Assumed defaults — confirm or correct
+
+| # | Assumption | Alternative |
+|---|---|---|
+| D | Deleting a unit that still has a lease is refused | Delete its leases with it |
+| F | Fields at building, tower and floor level are description, area, year built, amenities | The owner's real list |
+
+## Open questions
+
+1. **Real field list** for building, tower and floor level (assumption F).
+2. **Demo data.** Is there a real office compound to model as the first example? Otherwise the seed is invented.
+
+## Known risks
+
+| Risk | Mitigation |
+|---|---|
+| Repo migrations do not match the live database | Phase 0 baseline before any change |
+| SVG draws back-to-front; towers that wrap around each other can overlap wrongly | Acceptable for separate blocks; renderer is swappable |
+| Two unlisted kind lists in API routes are easy to miss | Called out in the change list; checked in Phase 1 |
+| Everything on `office_units` is public for published projects | Lease data and seat occupancy kept out of it (decision 12) |
+| `/api/enquiries` has only a per-IP rate limit; Turnstile is not verified server-side | Per-unit office enquiries inherit the same gap as residential; fixing it is separate work |
+| The editor is desktop-only | Same as the existing mapping screens; the viewer works on phones |
+| Camera animation versus the "no canvas animation" rule | SVG, reduced-motion honoured, allowance recorded in CLAUDE.md (needs the owner's explicit OK when written) |
+
+## Not in scope for the first release
+
+- Individually drawn desks
+- Non-block building shapes or imported 3D models
+- Placing the office model on the real-world map
+- Billing, invoicing or lease renewal reminders

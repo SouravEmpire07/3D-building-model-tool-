@@ -6,6 +6,20 @@ Public site plus admin dashboard. Code lives under `web/`.
 Use this file as a compact operating guide. For full detail, read only the
 specific docs/files needed for the task.
 
+Start Here — Knowledge Base
+- `knowledge/INDEX.md` is the map of the whole app: architecture, request paths, every module,
+  end-to-end flows, every table (purpose, access rules, triggers, who reads/writes it) and the
+  decisions behind odd-looking code. Read it before exploring the code; follow its links instead
+  of grepping.
+- Keep it true: when a change alters a module, flow, table or rule, update the matching
+  `knowledge/` file in the same commit, and run `node knowledge/check.mjs` (must pass) before
+  finishing a phase. Format rules: `knowledge/README.md`.
+- Database source of truth in the repo: `supabase/migrations/20261123000000_baseline.sql` (generated
+  from the live catalog) plus any later migrations. Never edit the baseline; add a new migration.
+- Managed-office work (branch `3d-office-view`): plan in `docs/managed-office/`, done one phase at a
+  time, each phase only with the owner's go-ahead. Office code uses the layered pattern
+  (`knowledge/decisions/data-access-patterns.md`).
+
 Keeping This File Useful
 - When you fix a non-obvious bug caused by a subtle constraint, coordinate
   system quirk, event propagation issue, or architectural invariant, add a
@@ -14,6 +28,9 @@ Keeping This File Useful
 - Do NOT add things agents can fetch themselves: DB schema (use Supabase MCP
   `execute_sql`/`list_tables`), storage buckets (`list_storage_buckets`),
   deployed URLs, or anything derivable from reading source files.
+- This file describes v2 (`web/`). v1 code lives in `archive/v1/` (not built) and v1 data in
+  the `archive` schema. When a v1 component is deleted or replaced, delete its notes here too —
+  stale notes are what made this file contradict itself.
 
 Working Style (read first)
 - NO SYCOPHANCY. If a requested change, or anything the user proposes, is not a good
@@ -30,13 +47,14 @@ Working Style (read first)
   eventually be read as the source of truth and produce wrong data.
 
 Core Stack
-- Next.js 16 App Router, TypeScript, Tailwind CSS v4.
+- Next.js 16 App Router, React 19, TypeScript, Tailwind CSS v4.
 - Supabase PostgreSQL, Auth, Storage, Realtime.
-- Public location map: MapLibre GL JS + Maptiler.
-- Dedicated site-plan viewer: image/plot viewer using stored pixel coordinates.
+- Per-project public map: MapLibre GL JS + Maptiler (`components/map/ProjectMap.tsx`).
+- Dedicated site view: image + SVG viewer using stored pixel coordinates
+  (`components/site-plan/SitePlanViewer.tsx`).
 - Admin polygon mapping: Leaflet CRS.Simple.
-- Animation: GSAP + ScrollTrigger + Lenis on public pages only.
-- 360 tours: Pannellum.
+- No animation library and no 360 viewer are installed in v2 (v1's GSAP/Lenis/Pannellum stayed
+  in `archive/v1`). A unit's 360 tour is a URL only.
 - Package manager: pnpm.
 
 Hard Rules
@@ -45,46 +63,51 @@ Hard Rules
 - Never expose `SUPABASE_SERVICE_ROLE_KEY` in client code.
 - Never store Supabase session access tokens in localStorage or sessionStorage.
 - Never block lead submission on CRM push failure. Save to DB first.
-- Plot status is exactly: `available`, `booked`, `sold`, `blocked`, `negotiation`.
+- Unit status is exactly: `available`, `booked`, `sold`, `blocked`, `negotiation`.
 - Status colors are locked:
   - available: `#22c55e`
   - booked: `#ef4444`
   - sold: `#7f1d1d`
   - blocked: `#9ca3af`
   - negotiation: `#f59e0b`
-- All `/admin/*` routes must stay protected by `web/proxy.ts` if present. Do not recreate deprecated `middleware.ts` patterns.
+- All `/admin/*` routes must stay protected by `web/proxy.ts`. Do not recreate deprecated `middleware.ts` patterns.
 - No Shadcn/Radix/MUI/component libraries.
 - No Three.js, R3F, Framer Motion, or canvas animation. **WebGL exception (owner-authorised,
   Sep 2026):** MapLibre `CustomLayerInterface` using the map's OWN GL context is permitted —
   see `web/components/map/elevated-plan-layer.ts`. Still no 3D library and no new dependency.
-- Admin pages are utility tools: no GSAP, no Lenis, performance over aesthetics.
+- GSAP + Lenis are the only sanctioned animation libraries, and only on public pages (none is
+  installed in v2 today). Admin pages are utility tools: no animation libraries, performance
+  over aesthetics.
 - File uploads must use signed upload URLs and direct browser-to-Supabase upload.
 
 Security Invariants (read before touching auth, RLS, uploads, or public forms)
-- RLS authz is keyed on `private.is_admin()` (SECURITY DEFINER, in the non-PostgREST
-  `private` schema). Admin-write policies are `<table>_admin_all FOR ALL TO authenticated
-  USING (private.is_admin()) WITH CHECK (private.is_admin())`. NEVER write `USING (true)`
-  for the `authenticated` role — Supabase can mint authenticated sessions for non-admins.
+- RLS authz is keyed on SECURITY DEFINER helpers in the non-PostgREST `private` schema:
+  `private.is_staff()`, `member_company()`, `can_read_project()`, `can_write_project()`,
+  `can_set_status()`, `project_rank()`. NEVER write `USING (true)` for the `authenticated`
+  role — Supabase can mint authenticated sessions for non-members. (v1's `private.is_admin()`
+  is archived; don't use it.)
 - "authenticated" != "admin". Every admin gate (`proxy.ts` guardAdmin, the admin layout, admin
   API routes such as `upload-url`) must verify an ACTIVE row in `public.members`, not merely
   that a user exists.
 - Admin provisioning is MANUAL and done BY a super admin: the auth user is created with a
-  password the super admin sets (`/api/admin/companies` provision, `/api/admin/invite`), which
+  password the super admin sets (`POST /api/admin/companies`, `/api/admin/invite`), which
   is shown once for hand-over. There is no invite link and no acceptance page.
 - Public signups must stay DISABLED in Supabase Auth. The only authenticated users are members.
-- Plot ownership (`landlords` / `plot_landlords`) is INTERNAL admin metadata: RLS has NO
-  anon SELECT policy — never add one, and never render ownership on public pages. Admin-only
-  surfaces: /admin/view (Site View) and the PlotForm Ownership section.
-- Public lead/booking writes go ONLY through the service-role API routes, which call
-  `guardSubmission()` (`lib/abuse-guard.ts` → `check_submission_quota`): per-IP(HMAC)/
-  device-fingerprint/phone limits + distinct-number spam check + Cloudflare Turnstile.
-  There is NO anon INSERT policy on `callback_leads` / `site_visit_bookings` — never re-add one.
+- Unit ownership (`landlords` / `unit_landlords`) is INTERNAL admin metadata: RLS has NO
+  anon SELECT policy — never add one, and never render ownership on public pages. v2 has no
+  admin UI for it yet (v1's Site View is not ported).
+- Public enquiry writes go ONLY through service-role API routes (`/api/enquiries`, and
+  `/api/saas/lead` for the marketing site), which validate every field and apply a per-IP
+  (HMAC) rate limit counted in `submission_events`. There is NO anon INSERT policy on
+  `enquiries` — never add one. NOTE: Turnstile is NOT verified server-side anywhere today (the
+  widget renders only on the marketing `LeadForm`), and v1's `guardSubmission()` /
+  `check_submission_quota` were not ported. Don't assume either protection exists.
 - Admin sign-in is ONE step: email + password on the cookie browser client
   (`signInWithPassword`), then `/admin`. **There is NO second factor, and the app sends NO
   email at all** — no OTP, no magic link, no recovery mail, no SMTP configured and none
   planned. This is an owner-approved simplification, not an oversight: an emailed code cannot
-  be delivered, so a code screen would only be theatre. `members.otp_bypass` and the whole
-  two-step/ephemeral-client dance from v1 are DELETED — do not reintroduce either.
+  be delivered, so a code screen would only be theatre. `members.otp_bypass` (column dropped)
+  and the whole two-step/ephemeral-client dance from v1 are DELETED — do not reintroduce either.
 - Consequence: the password is the ONLY thing between a stranger and a company's whole
   inventory and its buyers' contact details. The compensating controls below are therefore
   load-bearing; weakening one is a real reduction in security, not a tidy-up.
@@ -108,8 +131,6 @@ Security Invariants (read before touching auth, RLS, uploads, or public forms)
 - `/api/*` is OUTSIDE the proxy matcher, so NO API route is covered by any of the gates above.
   Every admin API route must re-check the caller's own member row itself — active, right scope,
   and (for privileged actions) `must_change_password` false. See `owner-password/route.ts`.
-- `/api/map/esri-tiles` is host-allowlisted (`ibasemaps-api.arcgis.com` only). Do not relax
-  to arbitrary hosts — that reintroduces SSRF + ESRI key leakage.
 - Security headers / CSP live in `next.config.ts` (prod only). New external origins must be
   added to the CSP connect/img/script/frame lists or they will be blocked.
 
@@ -122,7 +143,7 @@ Performance Rules
 - Public photos (heroes, galleries, tiles) go through `next/image` (fill + sizes + quality≤75) so
   Vercel serves resized AVIF/WebP. Exceptions: SitePlanViewer's plan image (coordinate-sensitive,
   loaded raw + preloaded via `<link rel=preload>` in plan/page.tsx) and imperative MapLibre marker
-  DOM (ProjectPin).
+  DOM.
 - Public cacheable Server Components should use `createStaticClient()` from `web/lib/supabase/server.ts`.
 - Avoid reading `searchParams` in public Server Components; use client-side `useSearchParams()` inside Suspense.
 - Keep heavy client libraries dynamically imported with `ssr: false` where already established.
@@ -134,15 +155,6 @@ Token / Context Discipline
 - Read targeted file sections with `rg`, `Select-String`, or line-focused commands before opening full large files.
 - Avoid full build logs unless needed. Summarize errors and inspect only the relevant log section.
 - Do not reread this entire file when a narrow section or local source file is enough.
-
-Polygon Coordinates (non-obvious — read carefully)
-- DB stores `plots.polygon_coordinates` as JSONB `[[x, y], ...]`.
-- `x` = pixels from the left edge of the site plan image (correct as-is for SVG).
-- `y` = Leaflet lat value, where lat=0 is the IMAGE BOTTOM and lat=imageH is the IMAGE TOP.
-  This is the OPPOSITE of SVG/CSS where y=0 is the top.
-- When rendering in SVG or canvas: `y_svg = imageH - y_db`. Do not use y_db directly.
-- Admin Leaflet editor (CRS.Simple, bounds [[0,0],[imageH,imageW]]): use `web/lib/leaflet-coords.ts`.
-- The public plan viewer must flip y in `normalizePolygon` — see `SitePlanViewer.tsx`.
 
 Known Gotchas
 - CSS layers: globals.css sets `input, select, textarea, button { font: inherit; color: inherit }`
@@ -173,72 +185,63 @@ Known Gotchas
   with a 1px emerald hairline + coal rail head (`data-acting` on `.ca-head`). Do not reintroduce
   the old violet `#5b3fd6`, and do not reach for a status colour — peripheral vision reads
   luminance, and an inverted surface is the only one of its kind in the product.
-- Plan viewer 3D hit-test: the innermost rotate div in `SitePlanViewer.tsx` (the one with
+- Site view 3D hit-test: the innermost rotate div in `SitePlanViewer.tsx` (the one with
   `rotateX(pitch)`) must stay FLAT — do NOT add `transformStyle: 'preserve-3d'` to it. The
   img + polygon SVG are coplanar; with preserve-3d Chrome keeps each polygon as a separate
   3D layer and native hit-testing fails on the receding (top) half of the tilt, making
-  top-half plots unclickable. Only the outer/scale divs keep preserve-3d (to carry the
-  viewport `perspective` onto the tilt). Plot picking (`plotIdAtPoint`) uses
-  `document.elementFromPoint()` as the primary hit-test (the browser's own projection, like
-  the MapLibre map view — correct at every tilt because the plane is flat), with a manual
-  `planMatrix` un-projection + point-in-polygon as a fallback. Do NOT go back to reading
-  `e.target` at pointerdown: `setPointerCapture` is taken on the viewport in the same handler.
-- Plan viewer pointer capture: the viewport pan handler calls `setPointerCapture`, which
-  can swallow clicks on FilterBar controls and the popup. Those overlays must call
-  `e.stopPropagation()` on `onPointerDown`. Plot polygons do the OPPOSITE — they must NOT
-  stop pointerdown propagation, because the viewport handler needs the event to run the
+  top-half units unclickable. Only the outer/scale divs keep preserve-3d (to carry the
+  viewport `perspective` onto the tilt). Picking (`hitAtPoint`) uses
+  `document.elementFromPoint()` as the primary hit-test (the browser's own projection —
+  correct at every tilt because the plane is flat), with a manual `planMatrix` un-projection +
+  point-in-polygon as a fallback. Do NOT go back to reading `e.target` at pointerdown:
+  `setPointerCapture` is taken on the viewport in the same handler.
+- Site view pointer capture: the viewport pan handler calls `setPointerCapture`, which
+  can swallow clicks on FilterBar controls and popups. Those overlays must call
+  `e.stopPropagation()` on `onPointerDown`. Unit/building polygons do the OPPOSITE — they must
+  NOT stop pointerdown propagation, because the viewport handler needs the event to run the
   hit-test and set up tap/pan. Selection happens at the viewport level, not on the polygon.
-- Landmark route double-pin: `LandmarkRoute.tsx` draws only route lines + midpoint distance
-  badges. Do NOT add destination/landmark markers there — `MaplibreMap.tsx` already places
-  landmark pins (company-wide `landmarks` prop) and project pins. Adding one in the route
-  component creates a duplicate.
+- Landmark route double-pin: `LandmarkRoute.tsx` draws only route lines + distance badges.
+  Do NOT add destination/landmark markers there — `LandmarkLayer.tsx` already places the
+  landmark pins. Adding one in the route component creates a duplicate.
 - Landmark pin hover: never apply `transform` or `translateY` to the MapLibre marker
-  wrapper element — it shifts the geo-anchor. Animate only an inner child element,
-  same pattern as `.project-pin` inside `.project-pin-wrapper` in `project-pin.css`.
-  Also never set `position` on the marker root classes: same specificity as maplibre's
-  `.maplibregl-marker { position:absolute }`, so bundle order decides and every pin can
-  fall into layout flow (full-width, wrong place). The marker root is already a
-  containing block for absolute children (`.pin-card` relies on this).
-- GSAP/Lenis isolation: GSAP + Lenis are loaded only on routes with animations (landing, project
-  landing). Non-animated routes (/book, /plan, /plot, /documents) are Server Components that don't
-  pay the animation bundle cost. AnimationsProvider wraps animation-heavy routes.
-- Component memoization: FilterBar, PlotPopup, Gallery are wrapped in React.memo() to prevent
-  unnecessary re-renders when parent state (zoom/pan/hover) updates. Prop identity matters.
+  wrapper element — it shifts the geo-anchor. Animate only an inner child element
+  (see `landmark-pin.css`). Also never set `position` on the marker root classes: same
+  specificity as maplibre's `.maplibregl-marker { position:absolute }`, so bundle order decides
+  and every pin can fall into layout flow (full-width, wrong place). The marker root is already
+  a containing block for absolute children.
+- Component memoization: FilterBar, UnitPopup, StatusLegend, SurfaceSwitcher, UnitRail are
+  wrapped in React.memo() to prevent re-renders when parent state (zoom/pan/hover) updates.
+  Prop identity matters.
 - Mobile viewport heights: Use literal `100dvh` (dynamic viewport — no mobile nav-bar overlap) for
   full-screen shells. On desktop `100dvh` == `100vh`, so it changes nothing there. Do NOT route these
-  heights through a CSS variable (e.g. `var(--app-height)`): full-screen containers whose visible
-  content is all `position:absolute; inset:0` (NavaLandingClient, BrochureSection) collapse to 0px —
-  blank screen — if the variable ever fails to resolve (stale dev CSS, load order). A literal value
-  can't fail this way. Inline styles can't carry a `100vh` fallback declaration; where a real `<style>`
-  block exists (e.g. book/page `.shell`) use the dual declaration `min-height:100vh; min-height:100dvh;`.
+  heights through a CSS variable (e.g. `var(--app-height)`): a full-screen container whose visible
+  content is all `position:absolute; inset:0` collapses to 0px — blank screen — if the variable
+  ever fails to resolve (stale dev CSS, load order). A literal value can't fail this way. Inline
+  styles can't carry a `100vh` fallback declaration; where a real `<style>` block exists use the
+  dual declaration `min-height:100vh; min-height:100dvh;`.
 - Do NOT run `pnpm build` while the dev server is running — `next build` overwrites the same `.next/`
   the dev server serves from, corrupting its chunks/CSS (stale styles → blank/broken pages). Stop the
   dev server first, or use `.\node_modules\.bin\tsc.CMD --noEmit` to type-check without touching `.next`.
 - Mobile-first responsive strategy: Use inline `isMobile = window.innerWidth < 768` checks in components
-  that need conditional rendering. Hide heavy content (xsquaredLogo, navigation text) on mobile; keep
-  critical actions visible (buttons, links). FilterBar and SitePlanViewer have examples.
+  that need conditional rendering (see SitePlanViewer). Hide heavy content on mobile; keep critical
+  actions visible (buttons, links).
 - Mobile grid layouts: Specs grids should be 1 column on mobile (`grid-cols-1 sm:grid-cols-2...`), not 2+,
-  to ensure readability. Examples: plot detail specs, site dimension grids.
-- Full-screen overlays on public pages MUST portal to `document.body`. PlotDetailView's tab content
-  has a CSS `animation` (transform) which becomes the containing block, so a `position:fixed` overlay
-  nested inside it is clipped to that column, not the viewport. See `plot/PdfViewer.tsx`
-  (`createPortal`). Same trap applies inside any GSAP/animated container.
-- Plot document viewing: `plot-docs` is a PRIVATE bucket. Public viewing goes through
-  `/api/plot-docs/[id]` (service role signs a 300s URL, gated on the project being published) — do
-  NOT add an anon storage read policy. `PdfViewer.tsx` renders pages with pdf.js (react-pdf) so
-  mobile scrolling works and the signed URL is never shown; a bare `<iframe src=pdf>` won't scroll
-  multi-page PDFs on iOS.
-- Pricing convention (`PlotPricing.tsx` is the ONLY live pricing component — via PlotDetailView
-  and PlotPricingLive): `cost_per_sqft` is the BASE rate EXCLUDING premiums, base = rate × area,
-  and `total_price` is the ALL-IN total (base + every `plot_charges` row). Facing/corner/park
-  premiums must be itemised as `per_sqft` charges, never folded into the rate — the panel shows
-  buyers what each premium costs and why. (A dead `PricingBreakdown.tsx` encoding the OPPOSITE
-  formula — total_price as base — was deleted; don't reintroduce that shape.)
-- `percentage` charges compute on base only (rate × area), NOT base + other charges. A stamp-
-  duty/registration line levied on base+premium must therefore be stored as `flat` with the exact
-  rupee amount and the rate named in the label — see Harihara P1A. Re-derive it if area/rate change.
+  to ensure readability (e.g. unit detail specs).
+- Full-screen overlays on public pages MUST portal to `document.body` (`createPortal`). Any ancestor
+  with a CSS `transform` or transform `animation` becomes the containing block, so a
+  `position:fixed` overlay nested inside it is clipped to that ancestor, not the viewport.
+- Document viewing: `documents` is a PRIVATE bucket. Public viewing goes through
+  `/api/docs/[id]` (service role, 302 to a 300s signed URL, gated on the project being
+  published) — do NOT add an anon storage read policy.
+- Pricing convention (`components/unit/UnitPricing.tsx`, carried over from v1): `cost_per_sqft`
+  is the BASE rate EXCLUDING premiums, base = rate × area, and the total is base + every itemised
+  charge. Facing/corner/park premiums must be itemised as `per_sqft` charges, never folded into
+  the rate — the panel shows buyers what each premium costs and why.
+- `percentage` charges carry a `basis` (`charge_basis`): `base` (rate × area) or
+  `base_plus_charges` (stamp duty and the like). Use `base_plus_charges` instead of v1's trick of
+  faking such a line as a `flat` rupee amount.
 
-v2 Revamp (branch `v2` — apartments + plots; schema `public`, v1 moved to `archive`)
+v2 Model (apartments + plots; schema `public`, v1 moved to `archive`)
 - Inventory model: project → block? → building? → floor? → unit. Project and unit are
   mandatory, every middle level optional — that is how plots, villas, clubhouses and towers
   are one model. Types in `web/types/db.ts`; row types MUST be `type` aliases, never
@@ -250,12 +253,12 @@ v2 Revamp (branch `v2` — apartments + plots; schema `public`, v1 moved to `arc
 - ⚠️ v2 REVERSES v1's y-axis convention: `unit_shapes.polygon` is `[[x, y]]` in image pixels
   with the origin TOP-LEFT, y DOWN — already the SVG convention, so the viewer, the map and
   `lib/geo.ts` never flip. The ONLY flip is `lib/leaflet-coords.ts`, converting to/from
-  Leaflet CRS.Simple lat for the admin editor. (The v1 rule below still applies to
-  `archive.plots`.)
+  Leaflet CRS.Simple lat for the admin editor. (v1's `archive.plots.polygon_coordinates`
+  stored y as Leaflet lat — origin at the image BOTTOM — and needs `y_svg = imageH - y_db`.)
 - A surface image's NATURAL pixel size IS its polygon coordinate space, so every plan uploader
   measures it in the browser (`lib/image-dims.ts`) instead of asking. Changing a floor's
-  plan size RESCALES its existing shapes (`StructureEditor.setPlanDims`) — without that,
-  replacing a plan silently moves every unit on it.
+  plan size RESCALES its existing shapes (`setPlanDims` in `structure/FloorList.tsx`) — without
+  that, replacing a plan silently moves every unit on it.
 - `units.identifier` is composed by a DB trigger from `projects.identifier_pattern`; never
   write it from a client. `plan`, `map` and `documents` are static routes under `/{project}`,
   so they must never be reachable as an identifier — `RESERVED_UNIT_SLUGS` in `lib/tenant.ts`
@@ -265,19 +268,17 @@ v2 Revamp (branch `v2` — apartments + plots; schema `public`, v1 moved to `arc
   `/api/admin/act-as`, honoured only for staff). Per-project rank mirrors
   `private.project_rank` in `lib/admin.ts` `projectRank()`; write needs rank ≥ 2, and a VIEWER
   may change unit status and nothing else.
-- v2's site view RESTS AT FIT and letterboxes deliberately — the opposite of v1's fill/cover
-  rule below. Cover is only defensible on a wide desktop: a ~2000x1400 plan on a 390px portrait
-  phone crops to about a THIRD of its width, which is why the whole layout was unreadable there.
-  The remainder is treated as a mount (vignette + hairline + drop shadow), not a gap. The single
-  knob for more fill is the rest scale in the intro / `snapToFit` / `zoomBy` floor.
+- The site view RESTS AT FIT and letterboxes deliberately (v1 rested at fill/cover). Cover is
+  only defensible on a wide desktop: a ~2000x1400 plan on a 390px portrait phone crops to about
+  a THIRD of its width, which is why the whole layout was unreadable there. The remainder is
+  treated as a mount (vignette + hairline + drop shadow), not a gap. The single knob for more
+  fill is the rest scale in the intro / `snapToFit` / `zoomBy` floor. Keep panning bounded to the
+  image; do not use MapLibre for this viewer.
+- Unit polygons on the site view render as `roundedPolygonPath()` `<path>`s, not raw
+  `<polygon>`s.
 - Unit labels on the site view are screen-sized `<text>` inside the same FLAT svg plane as the
   paths, `pointer-events: none` so they never shadow their own polygon in `elementFromPoint`,
   counter-rotated against bearing, and dropped when the shape is too small on screen.
-- MapLibre CANNOT lift a raster off the ground plane (no altitude on raster layers; only a
-  custom WebGL layer could, which is banned here). So a floor plan cannot be composited at its
-  floor's real height — hence the map's two honest floor modes: **Plan** (floor laid flat on
-  its own footprint, north-up, plan image under the shapes) and **Section** (unit plates at
-  true altitude on a cut stump). Do not "fix" this by faking elevation.
 - `.map-cinema` REDECLARES the design tokens (`--color-ink`, `--color-muted`, …) to their dark
   values so panels inherit the cinematic register without class changes. Any new marker DOM
   inside the map must therefore style itself with literal colours, not tokens, or it inherits
@@ -289,8 +290,10 @@ v2 Revamp (branch `v2` — apartments + plots; schema `public`, v1 moved to `arc
   traced at a different aspect ratio than the plan image distorts it (shapes distort with it,
   so they stay registered). `geo_bounds` carries no rotation — a site plan drawn off-north
   must be corrected where it is authored, not on the map.
-- The floor plan IS drawn at its floor's real altitude, by a custom WebGL layer (the earlier
-  "MapLibre cannot lift a raster" limit was removed with owner permission). Two things in
+- The floor view is ONE frame, not a Plan/Section toggle: the tower cut at the selected level,
+  the floor's own plan drawn at its REAL altitude on the cut by a custom WebGL layer
+  (`elevated-plan-layer.ts`, owner-authorised — see Hard Rules), and the unit plates as a low
+  ledge on the plan. The only control is a camera one, `topDown`. Two things in
   `elevated-plan-layer.ts` are load-bearing and must not be "simplified":
   (a) vertices are stored LOCAL to the quad centre and the centre's translation is folded into
   the matrix in JS doubles before upload — `mainMatrix`'s scale terms are ~3e5 and a uniform is
@@ -311,11 +314,6 @@ v2 Revamp (branch `v2` — apartments + plots; schema `public`, v1 moved to `arc
 - `next/dynamic` with `ssr: false` is ILLEGAL in a Server Component (build error at request
   time, invisible to tsc). Put the dynamic import in a `'use client'` shell — see
   `components/site-plan/PlanShell.tsx`.
-- supabase-js `signOut()` defaults to GLOBAL scope and revokes every refresh token the user
-  holds. The login page's password pre-check must pass `{ scope: 'local' }` or merely typing a
-  password signs the user out of their other sessions.
-- `members.otp_bypass = true` skips the code screen entirely (password only, no email sent).
-  It does NOT apply to `/admin/forgot-password`, which always demands a recovery code.
 
 Multi-Tenant (READ before touching routing, proxy, RLS, or SEO)
 - The app is MULTI-TENANT: one `companies` row per client, served at
@@ -327,121 +325,100 @@ Multi-Tenant (READ before touching routing, proxy, RLS, or SEO)
 - Unknown/apex/preview/localhost hosts fall back to `DEFAULT_COMPANY_SLUG` (nava).
   `{slug}.localhost:3000` works in dev without DNS.
 - ADMIN HOSTS (`adminScopeFromHost` in lib/tenant.ts): `admin.booksft.*` = PLATFORM
-  super-admin dashboard (Overview/Companies/BookSFT Leads); `{slug}.admin.*` = that
-  company's admin (covered by the one-time Vercel wildcard `*.admin.xploresft.com` —
-  the `admin.{slug}.*` form is parsed too but needs an explicit per-slug Vercel
-  domain, so don't rely on it). proxy.ts guardAdmin redirects a company admin on
-  the wrong host to their own host; on a tenant host every admin list query must
-  ALSO filter by the host company (`getAdminScope()` in lib/admin-scope.ts) because
-  a super's RLS sees all companies. Bare `localhost:3000/admin` = platform scope.
+  super-admin dashboard; `{slug}.admin.*` = that company's admin (covered by the one-time
+  Vercel wildcard `*.admin.xploresft.com` — the `admin.{slug}.*` form is parsed too but needs
+  an explicit per-slug Vercel domain, so don't rely on it). proxy.ts guardAdmin redirects a
+  company admin on the wrong host to their own host. On a tenant host, staff are scoped to the
+  host company in `lib/admin.ts` (acting cookie first, then the host), because a staff
+  member's RLS sees all companies — admin queries must use that resolved company, not RLS
+  alone. Bare `localhost:3000/admin` = platform scope.
 - Wildcard DNS `*.xploresft.com` → this Vercel project makes new subdomains work
   with ZERO infra per company: creating a `companies` row = the site is live.
   Env: `NEXT_PUBLIC_TENANT_ROOT_DOMAIN`, `NEXT_PUBLIC_DEFAULT_COMPANY_SLUG`.
 - Every public query MUST filter by `company_id` (or join through projects). RLS
-  is company-scoped: `private.admin_has_company_access()` /
-  `admin_can_access_project()` / `admin_can_access_plot()`. An admin with
-  `admins.company_id = NULL` is a PLATFORM SUPER-ADMIN (sees/creates all companies;
-  currently `rahul@dev`). Company admins get their own company only.
+  is company/project-scoped via the `private.*` helpers listed under Security Invariants.
+  A member with `members.company_id = NULL` is PLATFORM STAFF (sees/creates all companies).
+  Company members get their own company only.
 - Per-tenant SEO: `tenantSeoFor(company)` in `lib/seo/site.ts` derives brand,
   location, keywords, canonical origin from the company row (the old NAVA
-  `BRAND` const is a fallback only). `buildMetadata(tenant, …)`.
+  `BRAND` const is a fallback only). `buildMetadata(tenant, …)` in `lib/seo/metadata.ts`.
 - OG images are served by `app/api/og/route.tsx` (`/api/og?c=slug&p=project`), NOT
   the file-convention `opengraph-image.tsx` — the latter breaks under the proxy
   rewrite (Next builds its URL from the internal `/[company]` path → double-prefix).
 - Legacy `/project/{slug}...` URLs 301 to `/{slug}...` in `proxy.ts`.
 - `companies_slug_reserved` (DB CHECK) and `RESERVED_COMPANY_SLUGS` /
   `RESERVED_PROJECT_SLUGS` (`lib/tenant.ts`) must stay in sync — the former guards
-  subdomains, the latter guards first-path-segment project slugs (`map`, `book`, …).
-- `company_settings` (singleton) is DEPRECATED, superseded by `companies`; kept for
-  now, drop in a later cleanup migration.
+  subdomains, the latter guards first-path-segment project slugs.
 
 Subscription / Billing (SaaS — sales-led, manual billing, Razorpay-ready)
-- Each company has one `company_subscriptions` row (status trialing/active/past_due/
-  suspended/canceled, plan, current_period_end, billing_email, gstin, razorpay_* placeholders).
-  Billing is NOT on `companies` (that's anon-readable) — this table is super-write /
-  own-company-read only. Only the platform super-admin changes status/plan (a company
-  admin must not be able to un-suspend themselves).
+- Each company has one `company_subscriptions` row: status is exactly `active | suspended |
+  deleted` (CHECK), plus contract/limit fields (`expires_at`, `suspend_grace_days`,
+  `max_projects`, `project_limit_mode`, `max_projects_by_kind`, `max_members`, contract amounts,
+  `billing_email`, `gstin`). (trialing/past_due/canceled, `plan`, razorpay_* belong to v1's
+  `archive.company_subscriptions` — not v2.) Billing is NOT on `companies` (that's
+  anon-readable) — this table is super-write / own-company-read only. Only platform staff change
+  status (a company admin must not be able to un-suspend themselves).
 - Public gate: `public.company_is_active(uuid)` (SECURITY DEFINER, anon-executable so the
-  gate works without exposing billing; returns bool, missing row ⇒ active). The `[company]`
-  layout AND the `/book` page (separate route group!) render `<PausedSite>` instead of the
-  site when false; sitemap skips paused tenants. `lib/company.ts` `isCompanyActive()` is
-  FAIL-OPEN — a transient error must never dark a paying tenant.
-- Admin banner: `app/(admin)/admin/layout.tsx` shows a billing notice to a company admin
-  when their status is past_due/suspended/trialing.
-- Provisioning is sales-led via `/api/admin/companies/provision` (super-admin only): creates
-  company + active subscription + (optional) the first admin auth user; the new admin sets
-  their password through the EXISTING `/admin/forgot-password` flow (no invite-redirect page).
-  Billing is MANUAL — the super sets status on the Companies page after invoicing.
+  gate works without exposing billing; true only when status = 'active', missing row ⇒ active).
+  The `[company]` layout renders `<PausedSite>` instead of the site when false — it covers the
+  whole public subtree. `lib/company.ts` `isCompanyActive()` is FAIL-OPEN — a transient error
+  must never dark a paying tenant.
+- Admin: `app/(admin)/admin/(dash)/layout.tsx` + `components/admin/SubscriptionState.tsx`. A
+  company member whose subscription is not `active` gets `SubscriptionLock` instead of the
+  dashboard; staff are never locked and see a `BillingNotice` strip instead. For active
+  companies the strip warns about contract expiry.
+- Provisioning is sales-led via `POST /api/admin/companies` (staff only): creates company +
+  subscription + the owner's auth user, with a password the super admin sets and hands over
+  once; `must_change_password` is armed (see Security Invariants). Billing is MANUAL — staff
+  set status on the company page after invoicing.
 
 Storage tenant isolation (read before touching uploads)
-- Every upload is namespaced under `{companyId}/…`. `FileUpload` prepends it; direct
-  uploaders (`SitePlanGeoTagModal`, `LandmarkManager`, `BulkEditModal`) build the prefix themselves. The
-  `/api/storage/upload-url` route ENFORCES that a non-super admin's `path` starts with their
-  own `company_id/` — so a tenant can't overwrite another tenant's files even by guessing a
-  project id. Supers (company_id null) are unrestricted. Every uploader must pass `companyId`.
-  Pre-multi-tenant NAVA files live at old un-prefixed paths (still served by their stored URLs).
+- Every upload is namespaced under `{companyId}/…`. `FileUpload` (the only caller of
+  `/api/storage/upload-url`) prepends it. The route ENFORCES that a non-staff member's `path`
+  starts with their own `company_id/` — so a tenant can't overwrite another tenant's files even
+  by guessing a project id. Staff (company_id null) are unrestricted. Every uploader must pass
+  `companyId`. Pre-multi-tenant NAVA files live at old un-prefixed paths (still served by their
+  stored URLs).
 
 Current Public Routes (per company; company = the subdomain, invisible in the path)
 - `/` company landing.
-- `/map` public MapLibre map.
 - `/[project]` project landing.
-- `/[project]/plan` dedicated image-based site-plan viewer.
-- `/[project]/plot/[identifier]` plot detail.
+- `/[project]/plan` dedicated image-based site view.
+- `/[project]/map` per-project MapLibre map (404 when `map_view_enabled` is false).
 - `/[project]/documents` project documents.
-- `/book?project=[project]` booking flow.
+- `/[project]/[identifier]` unit detail.
 
 Supabase Patterns
 - Public cacheable reads: `createStaticClient()`.
 - Auth-aware server reads/API routes: `createServerClient()`.
 - Client components/admin CRUD: `createBrowserClient()`.
-- Realtime plot status updates: subscribe to `plots` scoped by `project_id`.
+- Realtime unit status updates: subscribe to `units` scoped by `project_id` (see SitePlanViewer).
 - Do not write raw SQL in React components.
 
-Site Plan Viewer Notes
-- The viewer's coordinate box uses the image's NATURAL dimensions (measured onLoad), NOT
-  the stored `site_plan_width/height` — stored dims can drift from a replaced file. Stored
-  dims remain the polygon/leaflet/map coordinate space.
-- Rest view is FILL/cover, flat (`pitch:0`): the render covers the window, green field
-  (`#0B7044` radial) never shows at rest. Opens with a fit→cover intro zoom (1.8s, skipped
-  for prefers-reduced-motion). Wheel/pinch may PEEK below cover (down to 0.6×fit) but the
-  view springs back to cover on release (`snapToCover`); the +/- buttons floor at cover.
-- Plot polygons render as `roundedPolygonPath()` <path>s (quadratic-rounded corners), not
-  raw <polygon>s.
-- Keep panning bounded to the image; do not use MapLibre for this viewer.
-
 Map view (per project) — ONE image + cutout
-- ONE artwork: `site_plan_image_url`. The geo-map overlay optionally uses
-  `map_overlay_image_url` — a SAME-DIMENSIONS transparent-PNG cutout of that same image,
-  produced by the brush cutout tool (Pin to Map → Edit Image, `ImageCutoutEditor.tsx`:
-  Remove/Keep brushes, undo, exports via destination-out). Same dims ⇒ same polygon space;
-  never introduce a differently-sized map image. Pin to Map (`SitePlanGeoTagModal`) is the
-  SINGLE editor for the site plan AND decorators: geo-anchored multi-item canvas (items
-  re-project on map 'move'; geo bounds are the source of truth, screen rects derived),
-  click-to-select, Edit Image / Delete / rotation act on the selection, Confirm saves the
-  site plan to projects.geo_bounds and every decorator to map_decorators.geo_bounds.
-  There is NO separate decorator manager UI (MapDecoratorManager was deleted).
-- `SitePlanLayer` raster opacity is ZOOM-INTERPOLATED: 14.4→0, 16.4→full (layer mounts at
-  zoom≥14, so it never pops). Pin-click entry eases to zoom 16.6 so the render dissolves in;
-  zooming out fades it to 0. Landmark route line ('landmark-route-line') must stay ABOVE the
-  plan/plot layers — SitePlanLayer inserts its layers with `beforeRoute()`.
-- Landmark routing (`LandmarkRoute.tsx`): OSRM demo server, dashed straight-line fallback on
-  failure, `onRoutes` → camera fits ALL routes. Landmarks are COMPANY-wide (`landmarks.company_id`;
-  the old `project_id` column is dropped). No project selected → routes
-  to every project; project selected → single route. ALL routes live in ONE geojson source under
-  the fixed layer id 'landmark-route-line' (+ '-dash' twin directly above it) because
-  SitePlanLayer.beforeRoute() anchors to that exact id — never switch to per-destination layer ids.
+- ONE artwork: `site_plan_image_url`. The map overlay uses `map_overlay_image_url` when set — a
+  SAME-DIMENSIONS transparent-PNG cutout of that same image. Same dims ⇒ same polygon space;
+  never introduce a differently-sized map image.
+- Pin to map is `components/admin/GeoTagModal.tsx`; it saves `projects.geo_bounds`. It is
+  deliberately simpler than v1's: no rotation, no decorators, no cutout tool (the
+  `map_decorators` table exists but nothing in v2 writes it). Its opacity slider is a
+  TRANSIENT alignment aid only (not persisted).
+- `lib/map/site-plan-layer.ts`: raster and polygons share ONE zoom fade band, 14.4 → 0 to
+  16.4 → full.
+- Landmarks are COMPANY-wide (`landmarks.company_id`). Routing (`lib/map/landmark-routing.ts`)
+  uses the OSRM demo server under the fixed layer ids `landmark-route-line` (+ `-dash`).
   `router.project-osrm.org` must stay in the CSP connect-src (next.config.ts) or prod routing
   silently dies.
-- Pinning-tool opacity slider is a TRANSIENT alignment aid only (not persisted).
-- `map_view_enabled` (default true) gates ONLY the on-map plot overlay; the site-plan viewer
-  is ALWAYS available. Add `map_view_enabled` to any new `MapProject` query.
+- `map_view_enabled` (default true) gates ONLY the on-map overlay (`/[project]/map`); the site
+  view at `/plan` is ALWAYS available. Add `map_view_enabled` to any new project query that
+  links to the map.
 
 Storage uploads — cache-busting (invariant)
-- Any upload that REUSES a fixed storage path (site-plan.jpg, hero.jpg, tour.jpg, logos,
+- Any upload that REUSES a fixed storage path (site-plan.jpg, hero.jpg, logos,
   map-overlay.png, …) MUST store a cache-busted URL (`url + '?v=' + Date.now()`): replacing
   the file keeps the same URL and stale browser/CDN caches keep serving the OLD image (this
-  caused mismatched "stretched" site plans). ProjectForm/PlotForm/CompanyForm/ImageCutoutEditor
-  all do this — new uploaders must too. Timestamped/UUID paths don't need it.
+  caused mismatched "stretched" site plans). `FileUpload` / `lib/storage.ts` do this by default
+  for public buckets — keep it on unless the path is unique. Timestamped/UUID paths don't need it.
 
 MapLibre Usage
 - Use MapLibre only for geographic/public map surfaces.
@@ -451,14 +428,14 @@ MapLibre Usage
 Useful Files
 - `web/components/site-plan/SitePlanViewer.tsx`
 - `web/components/site-plan/FilterBar.tsx`
-- `web/components/site-plan/PlotPopup.tsx`
-- `web/components/site-plan/admin/PolygonEditor.tsx`
+- `web/components/site-plan/UnitPopup.tsx`
+- `web/components/admin/polygon/PolygonEditor.tsx`
 - `web/lib/leaflet-coords.ts`
-- `web/components/map/MaplibreMap.tsx`
-- `web/components/map/SitePlanLayer.tsx`
-- `web/components/map/project-pin.css`
+- `web/components/map/ProjectMap.tsx`
+- `web/components/map/elevated-plan-layer.ts`
+- `web/lib/map/site-plan-layer.ts`
 - `web/lib/supabase/server.ts`
-- `web/types/database.ts`
+- `web/types/db.ts`
 
 Verification
 - Prefer `pnpm.cmd build` on Windows if PowerShell blocks `pnpm.ps1`.
