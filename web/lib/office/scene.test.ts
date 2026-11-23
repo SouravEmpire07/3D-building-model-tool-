@@ -51,7 +51,16 @@ describe('buildScene', () => {
   it('maps a unit shape from floor-plan pixels to metres with its office status', () => {
     const u = buildScene(model()).towers[0].floors[1].units[0];
     expect(u.status).toBe('notice');
-    expect(u.poly).toEqual([[0, 0], [20, 0], [20, 20], [0, 20]]);
+    // site = ring bbox 0..40 × 0..20 m plus 20 m → centre (20, 10), which becomes the origin
+    expect(u.poly).toEqual([[-20, -10], [0, -10], [0, 10], [-20, 10]]);
+  });
+
+  it('centres the scene on the site so the camera orbits the compound', () => {
+    const s = buildScene(model());
+    const xs = s.site.map((p) => p[0]);
+    const ys = s.site.map((p) => p[1]);
+    expect((Math.min(...xs) + Math.max(...xs)) / 2).toBeCloseTo(0, 9);
+    expect((Math.min(...ys) + Math.max(...ys)) / 2).toBeCloseTo(0, 9);
   });
 
   it('keeps empty floors and drops shapeless units', () => {

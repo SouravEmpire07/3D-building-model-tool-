@@ -1,5 +1,5 @@
 import type { OfficeFitOut, OfficeModel, OfficeRentBasis, OfficeStatus, OfficeUnitType } from '@/types/office';
-import { bbox, ensureCCW, scalePoly, type Pt } from './geometry';
+import { bbox, ensureCCW, scalePoly, translatePoly, type Pt } from './geometry';
 import { floorTally, type Tally } from './status';
 
 /**
@@ -115,7 +115,23 @@ export function buildScene(m: OfficeModel): Scene {
     });
   }
 
-  return { name: m.project.name, site: siteOf(m, towers, k), towers };
+  // The camera orbits the world origin, so put the site's centre there:
+  // otherwise one drag swings the compound around its corner and off-screen.
+  const site = siteOf(m, towers, k);
+  if (site.length === 0) return { name: m.project.name, site, towers };
+  const sb = bbox(site);
+  const cx = (sb.x0 + sb.x1) / 2;
+  const cy = (sb.y0 + sb.y1) / 2;
+  const shift = (p: Pt[]) => translatePoly(p, -cx, -cy);
+  return {
+    name: m.project.name,
+    site: shift(site),
+    towers: towers.map((t) => ({
+      ...t,
+      ring: shift(t.ring),
+      floors: t.floors.map((f) => ({ ...f, units: f.units.map((u) => ({ ...u, poly: shift(u.poly) })) })),
+    })),
+  };
 }
 
 function siteOf(m: OfficeModel, towers: SceneTower[], k: number): Pt[] {

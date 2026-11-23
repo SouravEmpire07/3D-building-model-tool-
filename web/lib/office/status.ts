@@ -59,10 +59,12 @@ export function floorTally(statuses: OfficeStatus[]): Tally {
 
 /**
  * The "tint by availability" colour of a floor plate: green when at least a
- * third is available, amber when some is, occupied red when none is.
+ * third is available, amber when some is, occupied red when none is, and
+ * blocked grey when the whole floor is out of use (fit-out, refurbishment).
  */
 export function floorTint(t: Tally): string | null {
   if (t.total === 0) return null;
+  if (t.blocked === t.total) return OFFICE_STATUS_COLOR.blocked;
   if (t.available === 0) return OFFICE_STATUS_COLOR.occupied;
   if (t.available / t.total < 0.34) return OFFICE_STATUS_COLOR.reserved;
   return OFFICE_STATUS_COLOR.available;

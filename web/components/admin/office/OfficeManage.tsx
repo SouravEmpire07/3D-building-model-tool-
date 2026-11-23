@@ -49,9 +49,14 @@ export default function OfficeManage({
 
         {officeProject ? (
           <>
-            <p className="pj-micro mt-6">
-              Site scale: <span className="pj-num">{officeProject.site_m_per_px}</span> m per pixel
-            </p>
+            <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <Link href={`/admin/projects/${project.id}/office`} className="pj-btn">
+                Open 3D view
+              </Link>
+              <p className="pj-micro">
+                Site scale: <span className="pj-num">{officeProject.site_m_per_px}</span> m per pixel
+              </p>
+            </div>
 
             <ol className="mt-6 flex max-w-[720px] flex-col gap-2.5">
               {STEPS.map((s, i) => (

@@ -44,3 +44,10 @@ describe('floor tallies', () => {
     expect(floorTint(floorTally(['available', 'available', 'occupied', 'occupied']))).toBe('#22c55e');
   });
 });
+
+describe('floor tint for blocked floors', () => {
+  it('shows a floor that is entirely blocked as blocked grey, not occupied', async () => {
+    const { floorTally, floorTint } = await import('./status');
+    expect(floorTint(floorTally(['blocked', 'blocked']))).toBe('#9ca3af');
+  });
+});

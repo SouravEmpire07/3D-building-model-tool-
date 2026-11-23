@@ -301,7 +301,8 @@ begin
     v_seats := greatest(1, round(v_area / 100)::int);
     v_status := case u->>3 when 'a' then 'available' when 'r' then 'reserved' when 'o' then 'occupied'
                            when 'n' then 'notice' else 'blocked' end;
-    v_year := least((t->>'y')::int, 2025);
+    -- demo leases start no earlier than 2019 so every 9-year term is still running today
+    v_year := least(greatest((t->>'y')::int, 2019), 2026);
 
     insert into public.units (project_id, company_id, building_id, floor_id, number, identifier, area_sqft)
     values (v_proj, v_co, v_bld, v_floor,

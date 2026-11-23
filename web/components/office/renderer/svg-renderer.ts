@@ -1,7 +1,8 @@
 import { centroid, type Pt } from '@/lib/office/geometry';
 import { orderBackToFront, visibleWalls } from '@/lib/office/massing';
 import { project, toScreen, type Camera, type Viewport } from '@/lib/office/projection';
-import { floorTint, OFFICE_STATUS_COLOR } from '@/lib/office/status';
+import { OFFICE_STATUS_COLOR } from '@/lib/office/status';
+import { plateFill } from './plate-fill';
 import type { RenderInput } from './types';
 
 /**
@@ -22,8 +23,6 @@ const C = {
   groundEdge: '#ddd3c4',
   wall: '#9aa3b1',
   wall2: '#878f9c',
-  plate: '#c3c9d2',
-  roof: '#b8c0cc',
   edge: '#6e7787',
   ink: '#242424',
   select: '#38b6ff',
@@ -108,9 +107,7 @@ export class SvgRenderer {
         let pa = alpha;
         if (planMix > 0 && isFocus && selFloor) pa = isSel ? Math.max(alpha, planMix) : alpha * (1 - planMix);
         if (pa < 0.02) return;
-        let fill = isTop ? C.roof : C.plate;
-        if (isSel) fill = C.select;
-        else if (tint) fill = floorTint(f.tally) ?? fill;
+        const fill = plateFill({ isSel, isTop, planMix, tint, tally: f.tally });
         this.attrs(this.take('mass', 'path'), {
           d: this.ring(cam, t.ring, f.z),
           fill,
