@@ -1,0 +1,95 @@
+/*
+  Office viewer. Scoped under .ov-root and self-contained, because the same
+  viewer will render inside the admin shell (staff) and on the public site
+  (Phase 5), which carry different token sets. Ivory brand palette only, no
+  dark mode (decision 17). Status colours come from lib/office/status.ts.
+*/
+
+.ov-root {
+  --ov-ground: #fffaf5;
+  --ov-sunk: #f6efe4;
+  --ov-ink: #242424;
+  --ov-muted: #5c5c5c;
+  --ov-line: #ddd3c4;
+  --ov-line-soft: #eee6da;
+  --ov-act: #098169;
+  --ov-select: #38b6ff;
+  --ov-panel: rgba(255, 250, 245, 0.9);
+  --ov-shadow: 0 1px 2px rgba(36, 36, 36, 0.06), 0 8px 24px rgba(36, 36, 36, 0.08);
+  --ov-notice: repeating-linear-gradient(45deg, #ef4444 0 2px, rgba(239, 68, 68, 0.3) 2px 5px);
+
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 420px;
+  overflow: hidden;
+  color: var(--ov-ink);
+  background: var(--ov-ground);
+}
+
+.ov-stage {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 90% at 50% 8%, var(--ov-ground) 0%, var(--ov-sunk) 100%);
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+.ov-stage:active { cursor: grabbing; }
+.ov-svg { display: block; width: 100%; height: 100%; }
+.ov-svg text { pointer-events: none; }
+
+.ov-panel {
+  position: absolute;
+  background: var(--ov-panel);
+  border: 1px solid var(--ov-line);
+  border-radius: 10px;
+  box-shadow: var(--ov-shadow);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.ov-crumb { top: 14px; left: 14px; display: flex; align-items: center; gap: 2px; padding: 6px 8px; font-size: 12.5px; max-width: calc(100% - 28px); flex-wrap: wrap; }
+.ov-crumb button { font: inherit; font-weight: 500; color: var(--ov-muted); background: none; border: 0; padding: 4px 7px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+.ov-crumb button:hover { color: var(--ov-ink); background: var(--ov-line-soft); }
+.ov-crumb button[aria-current='true'] { color: var(--ov-ink); font-weight: 600; cursor: default; }
+.ov-crumb button:focus-visible { outline: 2px solid var(--ov-act); outline-offset: 1px; }
+.ov-crumb .ov-sep { color: var(--ov-line); user-select: none; }
+
+.ov-floors { right: 14px; top: 14px; padding: 9px 7px; display: flex; flex-direction: column; gap: 6px; max-height: calc(100% - 300px); min-height: 120px; }
+.ov-floors .ov-cap { font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ov-muted); text-align: center; }
+.ov-fl-scroll { overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column-reverse; gap: 2px; padding-right: 2px; }
+.ov-fl { display: grid; grid-template-columns: 26px 52px; align-items: center; gap: 7px; background: none; border: 0; padding: 3px 5px; border-radius: 5px; cursor: pointer; font-size: 11.5px; font-weight: 500; color: var(--ov-muted); font-variant-numeric: tabular-nums; text-align: right; }
+.ov-fl:hover { background: var(--ov-line-soft); color: var(--ov-ink); }
+.ov-fl:focus-visible { outline: 2px solid var(--ov-act); outline-offset: -1px; }
+.ov-fl[aria-current='true'] { color: var(--ov-ink); font-weight: 700; background: rgba(56, 182, 255, 0.16); }
+.ov-bar { height: 6px; border-radius: 2px; background: var(--ov-line); overflow: hidden; display: flex; }
+.ov-bar i { display: block; height: 100%; }
+
+.ov-card { right: 14px; bottom: 14px; width: 268px; padding: 13px 14px 14px; }
+.ov-card .ov-id { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.ov-card .ov-st { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; margin-top: 4px; }
+.ov-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.ov-card dl { margin: 10px 0 0; padding-top: 9px; border-top: 1px solid var(--ov-line-soft); display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; font-size: 12.5px; }
+.ov-card dt { color: var(--ov-muted); }
+.ov-card dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; font-weight: 500; }
+.ov-staff { margin-top: 10px; padding-top: 9px; border-top: 1px dashed var(--ov-line); }
+.ov-staff-cap { font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ov-act); }
+
+.ov-legend { left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 14px; padding: 8px 13px; font-size: 11.5px; color: var(--ov-muted); white-space: nowrap; }
+.ov-legend span { display: inline-flex; align-items: center; gap: 6px; }
+
+.ov-rail { left: 14px; bottom: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; max-width: 250px; }
+.ov-tgl { font: inherit; font-size: 12px; font-weight: 500; color: var(--ov-muted); background: var(--ov-sunk); border: 1px solid transparent; padding: 5px 10px; border-radius: 6px; cursor: pointer; align-self: flex-start; }
+.ov-tgl:hover { color: var(--ov-ink); }
+.ov-tgl[aria-pressed='true'] { color: var(--ov-act); border-color: var(--ov-act); background: rgba(9, 129, 105, 0.08); font-weight: 600; }
+.ov-tgl:focus-visible { outline: 2px solid var(--ov-act); outline-offset: 1px; }
+.ov-hint { margin: 0; font-size: 11.5px; line-height: 1.5; color: var(--ov-muted); }
+
+@media (max-width: 720px) {
+  .ov-rail { right: 14px; max-width: none; }
+  .ov-hint { display: none; }
+  .ov-floors { top: 64px; max-height: 42%; }
+  .ov-card { left: 14px; right: 14px; width: auto; bottom: 70px; }
+  .ov-legend { display: none; }
+}

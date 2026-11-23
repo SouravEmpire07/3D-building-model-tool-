@@ -1,0 +1,144 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ELEV, fitCamera, nearestAngle } from '@/lib/office/camera';
+import type { Viewport } from '@/lib/office/projection';
+import type { Scene } from '@/lib/office/scene';
+import { back, COMPOUND, selectFloor, selectTower, selectUnit, type View } from '@/lib/office/view-state';
+import type { UnitPrivate } from '@/server/office/services/office-model.service';
+import SvgScene from '../renderer/SvgScene';
+import { PICK_ATTR } from '../renderer/types';
+import { useCamera } from '../renderer/use-camera';
+import Breadcrumb from './Breadcrumb';
+import FloorSelector from './FloorSelector';
+import Legend from './Legend';
+import UnitCard from './UnitCard';
+import './viewer.css';
+
+type P3 = [number, number, number];
+
+/**
+ * The managed-office model viewer: compound → tower → floor → unit.
+ * The scene arrives as plain data built on the server; lease-derived facts
+ * arrive separately (`privateByUnit`) and only on staff pages.
+ */
+export default function OfficeViewer({
+  scene, privateByUnit = null, className = '',
+}: {
+  scene: Scene;
+  privateByUnit?: Record<string, UnitPrivate> | null;
+  className?: string;
+}) {
+  const camera = useCamera({ yaw: -0.42, elev: ELEV.compound, zoom: 1, tx: 0, ty: 0 });
+  const [view, setView] = useState<View>(COMPOUND);
+  const [tint, setTint] = useState(false);
+  const [hover, setHover] = useState<string | null>(null);
+  const viewRef = useRef(view);
+  const vpRef = useRef<Viewport>({ w: 1, h: 1 });
+  const fitted = useRef(false);
+
+  const pointsFor = useCallback((v: View): P3[] => {
+    const tower = v.kind === 'compound' ? null : scene.towers.find((t) => t.id === v.towerId);
+    if (!tower) {
+      const pts: P3[] = scene.site.map(([x, y]) => [x, y, 0]);
+      for (const t of scene.towers) for (const [x, y] of t.ring) pts.push([x, y, 0], [x, y, t.height]);
+      return pts;
+    }
+    if (v.kind === 'tower') return tower.ring.flatMap(([x, y]) => [[x, y, 0], [x, y, tower.height]] as P3[]);
+    const floor = tower.floors.find((f) => f.id === (v.kind === 'compound' ? '' : (v as { floorId: string }).floorId));
+    if (!floor) return tower.ring.map(([x, y]) => [x, y, 0]);
+    if (v.kind === 'unit') {
+      const unit = floor.units.find((u) => u.id === v.unitId);
+      if (unit) return unit.poly.map(([x, y]) => [x, y, floor.z]);
+    }
+    return tower.ring.map(([x, y]) => [x, y, floor.z]);
+  }, [scene]);
+
+  const go = useCallback((v: View, instant = false) => {
+    viewRef.current = v;
+    setView(v);
+    if (v.kind !== 'tower') setHover(null);
+    const vp = vpRef.current;
+    const yaw = camera.cam.current.yaw;
+    const pts = pointsFor(v);
+    if (pts.length === 0) return;
+    if (v.kind === 'compound' || v.kind === 'tower') {
+      const elev = ELEV[v.kind];
+      const f = fitCamera(pts, elev, yaw, vp, v.kind === 'compound' ? 0.78 : 0.66);
+      camera.goTo({ elev, ...f, mix: 0 }, instant ? 0 : 780);
+      return;
+    }
+    // A plan is read square-on: the yaw unwinds to the nearest 0 during the same move.
+    const elev = ELEV[v.kind];
+    const f = fitCamera(pts, elev, 0, vp, v.kind === 'floor' ? 0.62 : 0.5);
+    camera.goTo({ yaw: nearestAngle(0, yaw), elev, ...f, mix: 1 }, instant ? 0 : v.kind === 'floor' ? 900 : 720);
+  }, [camera, pointsFor]);
+
+  const onResize = useCallback((vp: Viewport) => {
+    vpRef.current = vp;
+    if (!fitted.current && vp.w > 1 && vp.h > 1) {
+      fitted.current = true;
+      go(COMPOUND, true);
+    }
+  }, [go]);
+
+  const onTap = useCallback((x: number, y: number) => {
+    const hit = document.elementFromPoint(x, y);
+    if (!hit || hit.closest('.ov-panel')) return;
+    const towerId = hit.getAttribute(PICK_ATTR.tower);
+    const floorId = hit.getAttribute(PICK_ATTR.floor);
+    const unitId = hit.getAttribute(PICK_ATTR.unit);
+    const v = viewRef.current;
+    if (unitId && (v.kind === 'floor' || v.kind === 'unit')) { go(selectUnit(v, unitId)); return; }
+    if (!towerId) return;
+    if (v.kind === 'compound' || v.towerId !== towerId) { go(selectTower(v, towerId)); return; }
+    if (floorId) go(selectFloor(v, towerId, floorId));
+  }, [go]);
+
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const v = viewRef.current;
+      if (v.kind !== 'compound') go(back(v));
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [go]);
+
+  const input = useMemo(() => ({ scene, view, tint, hoverFloorId: hover }), [scene, view, tint, hover]);
+
+  const tower = view.kind === 'compound' ? null : scene.towers.find((t) => t.id === view.towerId) ?? null;
+  const floor = tower && (view.kind === 'floor' || view.kind === 'unit') ? tower.floors.find((f) => f.id === view.floorId) ?? null : null;
+  const unit = floor && view.kind === 'unit' ? floor.units.find((u) => u.id === view.unitId) ?? null : null;
+
+  if (scene.towers.length === 0) {
+    return (
+      <div className={`ov-root ${className}`}>
+        <p className="ov-panel ov-crumb" role="status">No towers have been drawn for {scene.name} yet.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`ov-root ${className}`}>
+      <SvgScene input={input} camera={camera} onTap={onTap} onResize={onResize} />
+      <Breadcrumb view={view} scene={scene} onGo={go} />
+      {tower && tower.floors.length > 0 && (
+        <FloorSelector
+          tower={tower}
+          currentFloorId={floor?.id ?? null}
+          onPick={(id) => go(selectFloor(viewRef.current, tower.id, id))}
+          onHover={(id) => { if (viewRef.current.kind === 'tower') setHover(id); }}
+        />
+      )}
+      {unit && floor && tower && <UnitCard unit={unit} floor={floor} tower={tower} staff={privateByUnit?.[unit.id] ?? null} />}
+      {floor && <Legend />}
+      <div className="ov-panel ov-rail">
+        <button type="button" className="ov-tgl" aria-pressed={tint} onClick={() => setTint((t) => !t)}>
+          Tint by availability
+        </button>
+        <p className="ov-hint">Drag to orbit · scroll or pinch to zoom · click a tower, a floor, then a unit · Esc goes back.</p>
+      </div>
+    </div>
+  );
+}
