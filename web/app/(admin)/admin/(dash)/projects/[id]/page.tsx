@@ -19,6 +19,9 @@ import {
   buildLayers, isPlotted, unfinished, type LayerKey,
 } from '@/components/admin/project/layers';
 import '@/components/admin/project/project.css';
+import OfficeManage from '@/components/admin/office/OfficeManage';
+import { officeProjectsRepository } from '@/server/office/repositories/office-projects.repository';
+import { getOfficeProject } from '@/server/office/services/office-projects.service';
 
 export const dynamic = 'force-dynamic';
 
@@ -59,6 +62,15 @@ export default async function ProjectManage({
   const { data } = await db.from('projects').select(PROJECT_COLUMNS).eq('id', id).maybeSingle();
   const project = data as Project | null;
   if (!project) notFound();
+
+  // A managed office has its own manage screen; nothing residential below runs for it.
+  if (project.kind === 'managed_office') {
+    const [officeRank, officeProject] = await Promise.all([
+      projectRank(ctx, project),
+      getOfficeProject(officeProjectsRepository(db), project.id),
+    ]);
+    return <OfficeManage project={project} rank={officeRank} officeProject={officeProject} />;
+  }
 
   // The public link points at the TENANT host, not the admin host it is clicked
   // from — the company slug is the subdomain, never a path segment.

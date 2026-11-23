@@ -6,6 +6,7 @@ import { createBrowserClient } from '@/lib/supabase/client';
 import { RESERVED_PROJECT_SLUGS } from '@/lib/tenant';
 import { slugify } from '@/lib/slug';
 import type { ProjectKind } from '@/types/db';
+import { createOfficeProjectAction } from '@/server/office/actions/office-projects.actions';
 import LocationField from './LocationField';
 
 /**
@@ -22,12 +23,17 @@ import LocationField from './LocationField';
  * would create anything is why nobody got past it.
  */
 
-type Kind = 'plotted' | 'apartment';
+type Kind = 'plotted' | 'apartment' | 'managed_office';
 
-/** The offer, in the founder's words: plots, apartments, and commercial later. */
+/**
+ * The offer, in the founder's words: plots, apartments, and commercial later.
+ * Managed office is its own tile (decision 14); Commercial stays a placeholder
+ * for shops and sale offices.
+ */
 const TYPES: { value: Kind | 'commercial'; label: string; note: string; ready: boolean }[] = [
   { value: 'plotted',    label: 'Plots',      note: 'Drawn straight on the site plan',      ready: true },
   { value: 'apartment',  label: 'Apartments', note: 'Blocks, towers, floors and units',     ready: true },
+  { value: 'managed_office', label: 'Managed office', note: 'Compounds, towers, floors and suites', ready: true },
   { value: 'commercial', label: 'Commercial', note: 'Shops and offices — coming',           ready: false },
 ];
 
@@ -41,6 +47,7 @@ const TYPES: { value: Kind | 'commercial'; label: string; note: string; ready: b
 const PATTERN: Record<Kind, string> = {
   plotted: '{number}',
   apartment: '{building}-{floor}{number}',
+  managed_office: '{building}-{floor}{number}',
 };
 
 /**
@@ -102,6 +109,23 @@ export default function CreateProject({
     }
 
     setSaving(true);
+
+    // Office projects go through the layered path (action → service →
+    // repository), which also creates the office settings row.
+    if (kind === 'managed_office') {
+      const res = await createOfficeProjectAction({
+        companyId: company, name, slug: finalSlug, description, rera, lat, lng,
+      });
+      if (!res.ok) {
+        setSaving(false);
+        setError(res.error);
+        return;
+      }
+      router.push(`/admin/projects/${res.data.id}`);
+      router.refresh();
+      return;
+    }
+
     const db = createBrowserClient();
     const { data, error: err } = await db
       .from('projects')
@@ -146,7 +170,7 @@ export default function CreateProject({
       )}
 
       <Block title="Type">
-        <div ref={typeRef} className="grid gap-2.5 sm:grid-cols-3">
+        <div ref={typeRef} className="grid gap-2.5 sm:grid-cols-2">
           {TYPES.map((t) => (
             <button
               key={t.value}
