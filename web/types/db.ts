@@ -6,12 +6,17 @@
  * because the value here is catching column typos, not modelling every default.
  */
 
+import type {
+  OfficeBlock, OfficeBuilding, OfficeFitOut, OfficeFloor, OfficeLease, OfficeLeaseDocument,
+  OfficeProject, OfficeRentBasis, OfficeStatus, OfficeUnit, OfficeUnitType,
+} from './office';
+
 export type Json = string | number | boolean | null | { [k: string]: Json | undefined } | Json[];
 
 export type UnitStatus   = 'available' | 'negotiation' | 'booked' | 'sold' | 'blocked';
-export type ProjectKind  = 'plotted' | 'apartment' | 'villa' | 'mixed';
+export type ProjectKind  = 'plotted' | 'apartment' | 'villa' | 'mixed' | 'managed_office';
 export type BuildingKind = 'tower' | 'villa' | 'clubhouse' | 'amenity';
-export type FloorKind    = 'residential' | 'amenity' | 'parking' | 'refuge';
+export type FloorKind    = 'residential' | 'amenity' | 'parking' | 'refuge' | 'office';
 export type ChargeKind   = 'flat' | 'per_sqft' | 'percentage';
 export type ChargeBasis  = 'base' | 'base_plus_charges';
 export type ProjectRole  = 'viewer' | 'editor' | 'admin';
@@ -41,6 +46,9 @@ export const FLOOR_KIND_LABEL: Record<FloorKind, string> = {
   amenity: 'Amenity',
   parking: 'Parking',
   refuge: 'Refuge',
+  // Managed-office floors only. Deliberately absent from FLOOR_KINDS, the
+  // residential dropdown list.
+  office: 'Office',
 };
 
 export const FACINGS: Facing[] = [
@@ -361,6 +369,13 @@ export type Database = {
       submission_events: Tbl<SubmissionEvent>;
       activity_log: Tbl<ActivityLog>;
       saas_leads: Tbl<SaasLead>;
+      office_projects: Tbl<OfficeProject>;
+      office_blocks: Tbl<OfficeBlock>;
+      office_buildings: Tbl<OfficeBuilding>;
+      office_floors: Tbl<OfficeFloor>;
+      office_units: Tbl<OfficeUnit>;
+      office_leases: Tbl<OfficeLease>;
+      office_lease_documents: Tbl<OfficeLeaseDocument>;
     };
     Views: { [_ in never]: never };
     Functions: { [_ in never]: never };
@@ -369,6 +384,8 @@ export type Database = {
       floor_kind: FloorKind; charge_kind: ChargeKind; charge_basis: ChargeBasis;
       project_role: ProjectRole; enquiry_kind: EnquiryKind; time_slot: TimeSlot;
       unit_facing: Facing;
+      office_status: OfficeStatus; office_unit_type: OfficeUnitType;
+      office_rent_basis: OfficeRentBasis; office_fit_out: OfficeFitOut;
     };
     CompositeTypes: { [_ in never]: never };
   };

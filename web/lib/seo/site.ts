@@ -37,6 +37,7 @@ const PROJECT_KIND_LABEL: Record<ProjectKind, string> = {
   apartment: 'Apartments',
   villa: 'Villas',
   mixed: 'Mixed development',
+  managed_office: 'Managed office',
 };
 
 export function projectKindLabel(kind: string): string {

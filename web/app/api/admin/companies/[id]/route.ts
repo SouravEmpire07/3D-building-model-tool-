@@ -19,7 +19,7 @@ export const runtime = 'nodejs';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const CURRENCY_RE = /^[A-Z]{3}$/;
-const KINDS: ProjectKind[] = ['plotted', 'apartment', 'villa', 'mixed'];
+const KINDS: ProjectKind[] = ['plotted', 'apartment', 'villa', 'mixed', 'managed_office'];
 
 function bad(error: string, status = 400) {
   return NextResponse.json({ error }, { status });

@@ -35,6 +35,7 @@ const UNIT_NOUN: Record<ProjectKind, string> = {
   apartment: 'Apartment',
   villa: 'Villa',
   mixed: 'Unit',
+  managed_office: 'Office',
 };
 
 /** "Plot " + "12". The prefix is kept separate so the <h1> can set the

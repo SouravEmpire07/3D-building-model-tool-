@@ -40,7 +40,7 @@ const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const CURRENCY_RE = /^[A-Z]{3}$/;
 
-const KINDS: ProjectKind[] = ['plotted', 'apartment', 'villa', 'mixed'];
+const KINDS: ProjectKind[] = ['plotted', 'apartment', 'villa', 'mixed', 'managed_office'];
 
 /** GoTrue hashes with bcrypt, which silently truncates past 72 bytes. */
 const PASSWORD_MIN = 10;

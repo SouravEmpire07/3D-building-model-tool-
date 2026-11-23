@@ -13,13 +13,14 @@ import { inr } from '@/lib/format';
  * are read back in UTC — the same calendar day the operator typed.
  */
 
-export const PROJECT_KINDS: ProjectKind[] = ['plotted', 'apartment', 'villa', 'mixed'];
+export const PROJECT_KINDS: ProjectKind[] = ['plotted', 'apartment', 'villa', 'mixed', 'managed_office'];
 
 export const KIND_LABEL: Record<ProjectKind, string> = {
   plotted: 'Plotted',
   apartment: 'Apartment',
   villa: 'Villa',
   mixed: 'Mixed',
+  managed_office: 'Managed office',
 };
 
 /* ── status ───────────────────────────────────────────────────────────────

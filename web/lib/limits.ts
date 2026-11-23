@@ -46,6 +46,7 @@ const KIND_LABEL: Record<ProjectKind, string> = {
   apartment: 'apartment',
   villa: 'villa',
   mixed: 'mixed',
+  managed_office: 'managed office',
 };
 
 /**

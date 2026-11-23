@@ -24,6 +24,7 @@ export const dynamic = 'force-dynamic';
 
 const KIND_LABEL: Record<string, string> = {
   plotted: 'Plots', apartment: 'Apartments', villa: 'Villas', mixed: 'Mixed',
+  managed_office: 'Managed office',
 };
 
 const KEYS: LayerKey[] = [

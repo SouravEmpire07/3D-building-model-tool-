@@ -9,6 +9,7 @@ export const dynamic = 'force-dynamic';
 
 const KIND_LABEL: Record<ProjectKind, string> = {
   plotted: 'Plotted', apartment: 'Apartments', villa: 'Villas', mixed: 'Mixed',
+  managed_office: 'Managed office',
 };
 
 const PERIOD_LABEL: Record<string, string> = {

@@ -38,6 +38,7 @@ const KINDS: { kind: ProjectKind; label: string }[] = [
   { kind: 'apartment', label: 'Apartment' },
   { kind: 'villa', label: 'Villa' },
   { kind: 'mixed', label: 'Mixed' },
+  { kind: 'managed_office', label: 'Managed office' },
 ];
 
 const CURRENCIES = ['INR', 'USD', 'AED', 'EUR', 'GBP', 'SGD'];
