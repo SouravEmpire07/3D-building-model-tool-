@@ -41,6 +41,14 @@ inserts a column that was dropped. Reading the live catalog was the only reliabl
 4. Verified 23 Nov 2026: the baseline was applied to a throwaway branch (`phase0-baseline-check`,
    since deleted) and all 17 categories matched live.
 
+## After the baseline
+
+- Later migrations: `20261123110808_office_enum_labels.sql`, `20261123111232_office_tables.sql`
+  (managed office, Phase 1), applied to live with the MCP `apply_migration` tool; each file is
+  named after the version the tool recorded.
+- `fingerprint.live.json` is the snapshot of live AS OF THE BASELINE. Comparing a database built
+  from baseline + later migrations against it will differ by exactly those migrations.
+
 ## Caveats
 
 - The live `supabase_migrations.schema_migrations` still lists the 54 historical versions and not

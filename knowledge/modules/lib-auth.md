@@ -7,7 +7,7 @@ pattern: server
 files: [web/lib/admin.ts, web/lib/password.ts, web/lib/limits.ts]
 tables: [public.members, public.companies, public.project_members, public.company_subscriptions, public.projects]
 depends_on: [modules/lib-supabase, modules/proxy-and-tenancy, modules/db-functions]
-used_by: [modules/admin-shell, modules/platform-console, modules/api-admin, modules/admin-projects, modules/admin-structure, modules/admin-inventory, modules/admin-mapping, modules/admin-company, flows/act-as-company, flows/password-reset, flows/company-provisioning, flows/admin-sign-in, flows/team-and-roles]
+used_by: [modules/admin-shell, modules/platform-console, modules/api-admin, modules/admin-projects, modules/admin-structure, modules/admin-inventory, modules/admin-mapping, modules/admin-company, flows/act-as-company, flows/password-reset, flows/company-provisioning, flows/admin-sign-in, flows/team-and-roles, modules/office]
 updated: 2026-11-23
 ---
 

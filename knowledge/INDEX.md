@@ -59,6 +59,7 @@ and towers share one model. Pricing: `charge_templates` / `charge_overrides`, to
 |---|---|
 | Company admin | [admin-shell](modules/admin-shell.md) · [admin-projects](modules/admin-projects.md) · [admin-structure](modules/admin-structure.md) · [admin-inventory](modules/admin-inventory.md) · [admin-mapping](modules/admin-mapping.md) · [admin-company](modules/admin-company.md) |
 | Platform | [platform-console](modules/platform-console.md) |
+| Managed office (layered) | [office](modules/office.md) |
 | Public site | [public-site](modules/public-site.md) · [site-plan-viewer](modules/site-plan-viewer.md) · [project-map](modules/project-map.md) · [seo](modules/seo.md) · [marketing](modules/marketing.md) |
 | Server | [api-admin](modules/api-admin.md) · [api-public](modules/api-public.md) · [proxy-and-tenancy](modules/proxy-and-tenancy.md) |
 | Shared libs | [lib-supabase](modules/lib-supabase.md) · [lib-auth](modules/lib-auth.md) · [uploads](modules/uploads.md) · [app-shell](modules/app-shell.md) |
@@ -82,6 +83,7 @@ and towers share one model. Pricing: `charge_templates` / `charge_overrides`, to
 - Map: [landmarks](tables/public.landmarks.md) · [map_decorators](tables/public.map_decorators.md)
 - Leads: [enquiries](tables/public.enquiries.md) · [saas_leads](tables/public.saas_leads.md) · [submission_events](tables/public.submission_events.md)
 - Operations: [activity_log](tables/public.activity_log.md) · [job_runs](tables/public.job_runs.md) · [health_runs](tables/public.health_runs.md) · [ru_turns](tables/public.ru_turns.md)
+- Managed office: [office_projects](tables/public.office_projects.md) · [office_blocks](tables/public.office_blocks.md) · [office_buildings](tables/public.office_buildings.md) · [office_floors](tables/public.office_floors.md) · [office_units](tables/public.office_units.md) · [office_leases](tables/public.office_leases.md) (staff-only) · [office_lease_documents](tables/public.office_lease_documents.md) (staff-only)
 - v1: [archive](tables/archive.md)
 
 ## Decisions
@@ -93,5 +95,5 @@ and towers share one model. Pricing: `charge_templates` / `charge_overrides`, to
 ## Work in progress
 
 Managed-office 3D model builder on branch `3d-office-view`: plan in `docs/managed-office/`
-(phases 0–6, one at a time with the owner's go-ahead; Phase 0 done 23 Nov 2026). Office code will appear as `layered`
+(phases 0–6, one at a time with the owner's go-ahead; Phases 0–1 done 23 Nov 2026). Office code will appear as `layered`
 modules under `web/server/office/`, `web/lib/office/`, `web/components/office/`.

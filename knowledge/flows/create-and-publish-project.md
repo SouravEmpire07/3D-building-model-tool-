@@ -11,14 +11,18 @@ files:
   - web/components/admin/project/PublishPanel.tsx
   - web/components/admin/project/errors.ts
   - web/lib/limits.ts
+  - web/server/office/
+  - web/components/admin/office/OfficeManage.tsx
 tables:
   - public.projects
   - public.company_subscriptions
   - public.companies
+  - public.office_projects
 depends_on:
   - modules/admin-projects
   - modules/lib-auth
   - modules/db-functions
+  - modules/office
 updated: 2026-11-23
 ---
 
@@ -37,7 +41,13 @@ updated: 2026-11-23
    - Trigger `projects_enforce_limit` fires on INSERT but returns at once because
      `is_published` is false. Creation is never capped.
    - Unique slug violation 23505 -> "Another project already lives at /slug".
-3. **Manage** — redirect to `/admin/projects/{id}`. `projects/[id]/page.tsx` reads the
+   - **Managed office** (tile `managed_office`): NOT a browser insert. `createOfficeProjectAction`
+     → `createOfficeProject` (service: same slug/reserved rules, `map_view_enabled:false`,
+     identifier pattern `{building}-{floor}{number}`) → repository inserts `projects` then
+     `office_projects` (trigger fills `company_id`); if the second insert fails the project is
+     deleted again. Same RLS and the same error wording. See [office](../modules/office.md).
+3. **Manage** — redirect to `/admin/projects/{id}`. For `kind = managed_office` the page returns
+   `OfficeManage` straight after loading the project (nothing below runs). Otherwise `projects/[id]/page.tsx` reads the
    project and everything layers need, plus `canPublishProject()` (`lib/limits.ts`: reads
    `company_subscriptions`, counts published projects excluding this one, per kind when
    `project_limit_mode = 'per_type'`). `buildLayers()` derives each layer's state from data;

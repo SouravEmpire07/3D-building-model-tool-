@@ -6,7 +6,7 @@ summary: The three Supabase clients (static, server, browser), the shared read h
 pattern: server
 files: [web/lib/supabase/, web/lib/queries.ts, web/types/db.ts]
 tables: [public.companies, public.projects, public.units, public.buildings, public.floors, public.unit_shapes, public.project_documents, public.unit_images, public.unit_documents]
-used_by: [modules/lib-auth, modules/proxy-and-tenancy, modules/api-admin, modules/api-public, modules/platform-console, modules/public-site, modules/site-plan-viewer, modules/project-map, modules/admin-projects, modules/admin-structure, modules/admin-inventory, modules/admin-mapping, modules/admin-company, modules/admin-shell, modules/uploads, modules/seo]
+used_by: [modules/lib-auth, modules/proxy-and-tenancy, modules/api-admin, modules/api-public, modules/platform-console, modules/public-site, modules/site-plan-viewer, modules/project-map, modules/admin-projects, modules/admin-structure, modules/admin-inventory, modules/admin-mapping, modules/admin-company, modules/admin-shell, modules/uploads, modules/seo, modules/office]
 updated: 2026-11-23
 ---
 
