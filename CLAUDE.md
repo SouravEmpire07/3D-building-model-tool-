@@ -75,6 +75,10 @@ Hard Rules
 - No Three.js, R3F, Framer Motion, or canvas animation. **WebGL exception (owner-authorised,
   Sep 2026):** MapLibre `CustomLayerInterface` using the map's OWN GL context is permitted —
   see `web/components/map/elevated-plan-layer.ts`. Still no 3D library and no new dependency.
+  **SVG camera exception (owner-authorised, Nov 2026):** the managed-office viewers (public and
+  staff, under `web/components/office/`) may ease their SVG camera with hand-written
+  `requestAnimationFrame` code. No animation library, no canvas, and `prefers-reduced-motion`
+  turns every camera move into a jump. Nowhere else.
 - GSAP + Lenis are the only sanctioned animation libraries, and only on public pages (none is
   installed in v2 today). Admin pages are utility tools: no animation libraries, performance
   over aesthetics.

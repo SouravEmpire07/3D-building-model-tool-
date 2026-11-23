@@ -27,6 +27,11 @@
 | 21 | Project knowledge base | A `knowledge/` folder in the repo, written for Claude to grasp the architecture and data flow quickly. Covers the **whole app**, residential included. Built in Phase 0, updated at the end of every phase |
 | 22 | Phase 0 check | One temporary Supabase branch, deleted after the baseline is compared (owner approved the hourly cost) |
 | 23 | Working rhythm | One phase at a time; stop after each phase for the owner's go-ahead; questions asked one at a time; all code modular |
+| 24 | Where do migrations from Phase 1 on go? | Straight to the live database (they are additive). Every check runs inside a transaction that is rolled back, so no test data is left. The two enum labels are permanent once added (23 Nov 2026) |
+| 25 | Deleting a unit that still has a lease (was assumption D) | **Refused.** Lease history is kept; an editor removes the leases first. Deleting the whole project still removes everything |
+| 26 | Fields at building, tower and floor level (was assumption F) | Keep the placeholders for now. The owner's real list arrives later as its own small migration |
+| 27 | Demo data | A **real compound**. The owner supplies names, towers, floors per tower, how floors split into units, and optionally a site or floor plan image, before Phase 2 |
+| 28 | Camera animation in the office viewer | **Allowed, office viewers only** (public and staff): hand-written SVG camera easing, no library, no canvas, reduced motion turns moves into jumps. Recorded in `CLAUDE.md` (23 Nov 2026) |
 
 ## Status colours
 
@@ -41,15 +46,12 @@
 
 ## Assumed defaults — confirm or correct
 
-| # | Assumption | Alternative |
-|---|---|---|
-| D | Deleting a unit that still has a lease is refused | Delete its leases with it |
-| F | Fields at building, tower and floor level are description, area, year built, amenities | The owner's real list |
+None open. D became decision 25, F became decision 26.
 
 ## Open questions
 
-1. **Real field list** for building, tower and floor level (assumption F).
-2. **Demo data.** Is there a real office compound to model as the first example? Otherwise the seed is invented.
+1. **Real field list** for building, tower and floor level. Not blocking: placeholders until then (decision 26).
+2. **The real compound's details** for the demo (decision 27). Needed before Phase 2.
 
 ## Known risks
 
@@ -61,7 +63,7 @@
 | Everything on `office_units` is public for published projects | Lease data and seat occupancy kept out of it (decision 12) |
 | `/api/enquiries` has only a per-IP rate limit; Turnstile is not verified server-side | Per-unit office enquiries inherit the same gap as residential; fixing it is separate work |
 | The editor is desktop-only | Same as the existing mapping screens; the viewer works on phones |
-| Camera animation versus the "no canvas animation" rule | SVG, reduced-motion honoured, allowance recorded in CLAUDE.md (needs the owner's explicit OK when written) |
+| Camera animation versus the "no canvas animation" rule | Authorised (decision 28): SVG only, no library, reduced-motion honoured; recorded in CLAUDE.md |
 
 ## Not in scope for the first release
 
