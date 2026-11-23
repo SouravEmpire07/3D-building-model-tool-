@@ -1,0 +1,35 @@
+code,name,parcel,kind,osm_name,osm_ref,levels,floor_plate_sqft,year,split,tenants
+C1,Jacaranda,Parcel C,tower,Jacaranda,C2,5,62000,2009,,Cognizant
+C2,Cedar,Parcel C,tower,Cedar,C3,9,55000,2009,,Target|Alcatel-Lucent
+C4,Elm,Parcel C,tower,Elm,C4,7,55000,2009,wings,UrbanVault|Nokia
+D1D2,Alder & Maple,Parcel D,tower,,D2,11,127000,2026,,Commonwealth Bank
+D3,Redwood,Parcel D,tower,Redwood (IBM),D3,11,36000,2007,,IBM|WeWork
+D4,Cypress,Parcel D,tower,Cypress,D4,11,48000,2007,parts3,Rolls-Royce|Legato
+E2,Silver Oak,Parcel E,tower,Silver Oak,E2,8,64000,2008,,Microsoft|Nvidia|Nokia
+F2,Mahogany,Parcel F,tower,Mahogany,F2,11,68000,2009,,WeWork|Fidelity
+F3,Palm,Parcel F,tower,Palm,,11,64000,2013,,L&T Technology Services
+G1,Mulberry,Parcel G,tower,Mulberry,G1,9,45000,2010,,Nvidia
+G2,Ebony,Parcel G,tower,Ebony,G2,9,46000,2012,,Fidelity
+G3,Teak,Parcel G,tower,Teak,,11,70000,2015,halves,Table Space|Awfis
+G4,Aspen,Parcel G,tower,Aspen,G4,11,46000,2012,,Awfis|315Work
+H1,Eucalyptus,Parcel H,tower,Eucalyptus (ANZ),H1,7,54000,2008,,ANZ
+H2,Mountain Ash,Parcel H,tower,Mountain Ash,H2,11,64000,2013,,Oracle Health (Cerner)
+K,Rosewood,Parcel K,tower,IBM,K,5,44000,2006,,IBM
+L1,Banyan,Parcel L,tower,Banyan,L1,11,47873,2017,,Lowe's
+L2,Willow,Parcel L,tower,Willow,L2,11,47000,2017,,Legato|ansr
+L3,Hazel,Parcel L,tower,Hazel,L3,11,45000,2015,,UrbanVault|Nokia
+L4,Gulmohar,Parcel L,tower,Gulmohar,L4,11,80000,2025,,Target
+L5,Pine,Parcel L,tower,Pine,L5,11,35000,2009,,Nokia
+L6,Silver Fir,Parcel L,tower,Silver Fir,L6,11,38696,2011,split58,315Work|Table Space
+M2,Madhuvan,Parcel M,tower,Block M2,M2,12,45000,2018,,WSP
+M3A,Acacia A,Parcel M,tower,Acacia,M3-A,20,50000,2023,,UnitedHealth Group
+M3B,Acacia B,Parcel M,tower,Acacia,M3-B,20,30000,2025,,ANZ
+N1,Balsa,Parcel N,tower,Balsa,N1,11,41000,2013,,GlobalFoundries
+NXT1,NXT Tower 1,Front Parcel,tower,Manyata NXT Tower 1,,11,36000,2020,,Commonwealth Bank
+NXT2,NXT Tower 2,Front Parcel,tower,Manyata NXT Tower 2,,11,36000,2020,,WeWork|Fidelity
+HIL,Hilton,Front Parcel,amenity,Hilton Bengaluru Embassy Manyata Business Park,,10,0,2022,,
+HGI,Hilton Garden Inn,Front Parcel,amenity,Hilton Garden Inn Bengaluru Embassy Manyata Business Park,,8,0,2022,,
+CC,Convention Centre,Front Parcel,amenity,Manyata Convention Centre,,2,0,2022,,
+GH,Greenheart,MFAR,tower,Green Heart,,12,85000,2017,,The Executive Centre|NXP|AXA
+MJ,MFAR Block J,MFAR,tower,MFAR,J,12,40000,2017,,NXP|IKEA
+PH,Philips Innovation Campus,MFAR,tower,Philips Innovation Campus,,5,29000,2006,,Philips
