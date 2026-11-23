@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import type { Building, Floor, Project, Unit, UnitShape } from '@/types/db';
+import type { OfficeModel, OfficeProject, OfficeUnit } from '@/types/office';
+import { isCCW, polygonArea } from './geometry';
+import { buildScene } from './scene';
+
+const floor = (id: string, level: number): Floor => ({
+  id, building_id: 'b1', project_id: 'p1', company_id: 'c1', level, label: level === 0 ? 'G' : String(level),
+  kind: 'office', outline: null, plan_image_url: null, plan_width: 20, plan_height: 10, created_at: '', updated_at: '',
+});
+const unit = (id: string, floorId: string, n: string): Unit =>
+  ({ id, project_id: 'p1', company_id: 'c1', building_id: 'b1', floor_id: floorId, number: n, identifier: `T1-${n}`, area_sqft: 1000, status: 'available' }) as unknown as Unit;
+
+function model(over: Partial<OfficeModel> = {}): OfficeModel {
+  return {
+    project: { id: 'p1', name: 'Demo Park', site_plan_width: null, site_plan_height: null } as unknown as Project,
+    office: { project_id: 'p1', company_id: 'c1', site_m_per_px: 2, amenities: null, updated_at: '' } as OfficeProject,
+    blocks: [],
+    buildings: [{
+      id: 'b1', project_id: 'p1', company_id: 'c1', block_id: null, phase_id: null, name: 'T1', kind: 'tower',
+      possession_date: null, footprint: [[0, 0], [20, 0], [20, 10], [0, 10]], floor_height_m: 4,
+    } as unknown as Building],
+    officeBuildings: [],
+    floors: [floor('fb', -1), floor('f0', 0), floor('f1', 1), floor('f2', 2)],
+    units: [unit('u1', 'f1', '101'), unit('u2', 'f2', '201')],
+    shapes: [{ id: 's1', unit_id: 'u1', floor_id: 'f1', company_id: 'c1', polygon: [[0, 0], [10, 0], [10, 10], [0, 10]], is_primary: true, created_at: '', updated_at: '' } as UnitShape],
+    officeUnits: [{ unit_id: 'u1', office_status: 'notice', unit_type: 'suite' } as unknown as OfficeUnit],
+    ...over,
+  };
+}
+
+describe('buildScene', () => {
+  it('turns a footprint into a CCW ring in metres', () => {
+    const t = buildScene(model()).towers[0];
+    expect(polygonArea(t.ring)).toBeCloseTo(800, 9);
+    expect(isCCW(t.ring)).toBe(true);
+  });
+
+  it('stacks floors by level and floor height', () => {
+    const t = buildScene(model()).towers[0];
+    expect(t.floors.map((f) => f.label)).toEqual(['G', '1', '2']);
+    expect(t.floors.map((f) => f.z)).toEqual([4, 8, 12]);
+    expect(t.height).toBe(12);
+  });
+
+  it('ignores negative levels', () => {
+    const t = buildScene(model()).towers[0];
+    expect(t.floors.some((f) => f.level < 0)).toBe(false);
+  });
+
+  it('maps a unit shape from floor-plan pixels to metres with its office status', () => {
+    const u = buildScene(model()).towers[0].floors[1].units[0];
+    expect(u.status).toBe('notice');
+    expect(u.poly).toEqual([[0, 0], [20, 0], [20, 20], [0, 20]]);
+  });
+
+  it('keeps empty floors and drops shapeless units', () => {
+    const top = buildScene(model()).towers[0].floors[2];
+    expect(top.units).toHaveLength(0);
+    expect(top.tally.total).toBe(0);
+  });
+
+  it('skips towers without a footprint or floors', () => {
+    const noFootprint = model({ buildings: [{ ...model().buildings[0], footprint: null }] });
+    expect(buildScene(noFootprint).towers).toHaveLength(0);
+    expect(buildScene(model({ floors: [] })).towers).toHaveLength(0);
+  });
+});

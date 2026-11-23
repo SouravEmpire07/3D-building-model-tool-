@@ -44,3 +44,26 @@ export const OFFICE_STATUS_HATCHED: Record<OfficeStatus, boolean> = {
   notice: true,
   blocked: false,
 };
+
+/** How many units on a floor are in each status. */
+export type Tally = Record<OfficeStatus, number> & { total: number };
+
+export function floorTally(statuses: OfficeStatus[]): Tally {
+  const t: Tally = { available: 0, reserved: 0, occupied: 0, notice: 0, blocked: 0, total: 0 };
+  for (const s of statuses) {
+    t[s] += 1;
+    t.total += 1;
+  }
+  return t;
+}
+
+/**
+ * The "tint by availability" colour of a floor plate: green when at least a
+ * third is available, amber when some is, occupied red when none is.
+ */
+export function floorTint(t: Tally): string | null {
+  if (t.total === 0) return null;
+  if (t.available === 0) return OFFICE_STATUS_COLOR.occupied;
+  if (t.available / t.total < 0.34) return OFFICE_STATUS_COLOR.reserved;
+  return OFFICE_STATUS_COLOR.available;
+}

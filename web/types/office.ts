@@ -116,3 +116,21 @@ export type OfficeLeaseDocument = {
   file_path: string;
   created_at: string;
 };
+
+// ── A whole project's office model, as loaded for the viewer ───────────────
+
+/**
+ * Everything the viewer needs for one managed-office project, straight from
+ * the database (no leases: those travel separately and only to staff).
+ */
+export type OfficeModel = {
+  project: import('./db').Project;
+  office: OfficeProject;
+  blocks: import('./db').Block[];
+  buildings: import('./db').Building[];
+  officeBuildings: OfficeBuilding[];
+  floors: import('./db').Floor[];
+  units: import('./db').Unit[];
+  shapes: import('./db').UnitShape[];
+  officeUnits: OfficeUnit[];
+};

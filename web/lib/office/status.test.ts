@@ -28,3 +28,19 @@ describe('office status', () => {
     expect(OFFICE_STATUSES.filter((s) => OFFICE_STATUS_HATCHED[s])).toEqual(['notice']);
   });
 });
+
+describe('floor tallies', () => {
+  it('counts statuses on a floor', async () => {
+    const { floorTally } = await import('./status');
+    const t = floorTally(['available', 'occupied', 'notice']);
+    expect(t).toMatchObject({ available: 1, occupied: 1, notice: 1, reserved: 0, blocked: 0, total: 3 });
+  });
+
+  it('tints a floor by how much is available', async () => {
+    const { floorTally, floorTint } = await import('./status');
+    expect(floorTint(floorTally([]))).toBeNull();
+    expect(floorTint(floorTally(['occupied', 'occupied', 'notice']))).toBe('#ef4444');
+    expect(floorTint(floorTally(['available', 'occupied', 'occupied', 'occupied']))).toBe('#f59e0b');
+    expect(floorTint(floorTally(['available', 'available', 'occupied', 'occupied']))).toBe('#22c55e');
+  });
+});
