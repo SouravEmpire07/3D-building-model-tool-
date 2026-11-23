@@ -33,6 +33,8 @@
 | 27 | Demo data | A **real compound**. The owner supplies names, towers, floors per tower, how floors split into units, and optionally a site or floor plan image, before Phase 2 |
 | 28 | Camera animation in the office viewer | **Allowed, office viewers only** (public and staff): hand-written SVG camera easing, no library, no canvas, reduced motion turns moves into jumps. Recorded in `CLAUDE.md` (23 Nov 2026) |
 | 29 | Which Manyata does the demo show? | **The park as it is today (late 2026).** Positions from the owner's site plan where a building is unchanged; replaced or new blocks (D1/D2 rebuild, Gulmohar L4, Acacia M3 wings, NXT) placed approximately; availability from the owner's Oct-2026 list. Sources: the owner's files in `V2 (updated)uildingdocs\` plus web research, summarised in `V2 (updated)\managed-office-docs\manyata-research\` (kept outside the repo: the availability list is the owner's broker material) |
+| 30 | How much of Manyata is filled in down to units? | **Whole park in 3D, full unit detail in about four buildings** (Elm C4 wings A/B, Teak G3 half floors, Cypress D4 part floors, Silver Fir L6). Every other building: one whole-floor unit per floor, available/occupied per the Oct-2026 list |
+| 31 | Tenant names in demo leases | **Real tenant names from public reports** (owner's choice; the risk of pairing real names with invented terms was raised). Safeguard: every demo lease's notes say the terms are illustrative demo data, not the actual lease; leases stay staff-only |
 
 ## Status colours
 
