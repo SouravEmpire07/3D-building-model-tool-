@@ -3,7 +3,7 @@
 -- Safe to run on the LIVE database: everything happens inside one DO block that
 -- ALWAYS ends by raising an exception, so the whole transaction is rolled back
 -- and nothing it creates is ever committed.
---   Success: the error text is  OFFICE PHASE 1: ALL 15 CHECKS PASSED
+--   Success: the error text is  OFFICE PHASE 1: ALL 18 CHECKS PASSED
 --   Failure: the error text is  CHECK FAILED: <name> ...  (or the underlying error)
 --
 -- Run as `postgres` (e.g. the Supabase MCP execute_sql tool). Identities are
@@ -172,6 +172,23 @@ begin
   insert into public.office_leases (unit_id, client_name) values (v_unit, 'Pending paperwork');
   n := n + 1;
 
+  -- 16 edit_on_overbooked_unit_ok (capacity lowered under 10 leased seats) ------------
+  update public.office_units set seat_capacity = 8 where unit_id = v_unit;
+  update public.office_leases set notes = 'Called about renewal', notice_given_on = current_date
+   where id = v_lease;
+  get diagnostics v_rows = row_count;
+  if v_rows <> 1 then raise exception 'CHECK FAILED: edit_on_overbooked_unit_ok (rows=%)', v_rows; end if;
+  n := n + 1;
+
+  -- 17 seat_increase_still_refused -----------------------------------------------------
+  v_ok := false;
+  begin
+    update public.office_leases set seats = 7 where id = v_lease;
+  exception when check_violation then v_ok := true;
+  end;
+  if not v_ok then raise exception 'CHECK FAILED: seat_increase_still_refused'; end if;
+  n := n + 1;
+
   -- 11 invisible_parent_refused (another company's owner) ----------------------------
   perform set_config('request.jwt.claims', json_build_object('sub', v_other, 'role', 'authenticated')::text, true);
   v_ok := false;
@@ -207,6 +224,34 @@ begin
        + (select count(*) from public.office_lease_documents where project_id = v_proj)
     into v_cnt;
   if v_cnt <> 0 then raise exception 'CHECK FAILED: project_delete_with_leases_ok (% office rows left)', v_cnt; end if;
+  n := n + 1;
+
+  -- 18 office_create_project_atomic: one call creates both rows; a refusal creates none
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
+  v_proj := public.office_create_project(v_co, 'ZZ Two', 'zz-office-two', null, null, null, null);
+  select count(*) into v_cnt from public.projects
+   where id = v_proj and kind = 'managed_office' and not map_view_enabled and not is_published
+     and identifier_pattern = '{building}-{floor}{number}';
+  if v_cnt <> 1 then raise exception 'CHECK FAILED: office_create_project_atomic (project row)'; end if;
+  select count(*) into v_cnt from public.office_projects where project_id = v_proj and company_id = v_co;
+  if v_cnt <> 1 then raise exception 'CHECK FAILED: office_create_project_atomic (office row)'; end if;
+  v_ok := false;
+  begin
+    perform public.office_create_project(v_co, 'Dup', 'zz-office-two', null, null, null, null);
+  exception when unique_violation then v_ok := true;
+  end;
+  if not v_ok then raise exception 'CHECK FAILED: office_create_project_atomic (duplicate allowed)'; end if;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_editor, 'role', 'authenticated')::text, true);
+  v_ok := false;
+  begin
+    perform public.office_create_project(v_co, 'Editor try', 'zz-office-ed', null, null, null, null);
+  exception when insufficient_privilege then v_ok := true;
+  end;
+  if not v_ok then raise exception 'CHECK FAILED: office_create_project_atomic (non-owner allowed)'; end if;
+  perform set_config('role', 'postgres', true);
+  select count(*) into v_cnt from public.office_projects where company_id = v_co;
+  if v_cnt <> 1 then raise exception 'CHECK FAILED: office_create_project_atomic (% office rows)', v_cnt; end if;
   n := n + 1;
 
   raise exception 'OFFICE PHASE 1: ALL % CHECKS PASSED', n;

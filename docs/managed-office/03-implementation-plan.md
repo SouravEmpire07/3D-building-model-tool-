@@ -31,7 +31,7 @@ Seven phases. Each ships on its own and is checked by hand before the next begin
 - A viewer changing asking rent is refused; changing status is allowed.
 - Changing office status moves the old `units.status`.
 
-**Done 23 Nov 2026** (plan: `docs/superpowers/plans/2026-11-23-phase-1-foundations.md`). Migrations `20261123110808_office_enum_labels` and `20261123111232_office_tables` applied to live; `supabase/tests/office_phase1_checks.sql` proves all four checks above plus 11 more on live, inside a rolled-back transaction ("ALL 15 CHECKS PASSED"). Vitest: 11 tests. The click-through in the browser (create an office project from the new tile) is left for the owner.
+**Done 23 Nov 2026** (plan: `docs/superpowers/plans/2026-11-23-phase-1-foundations.md`). Migrations `20261123110808_office_enum_labels`, `20261123111232_office_tables` and (after the whole-branch review) `20261123112820_office_review_fixes` applied to live; `supabase/tests/office_phase1_checks.sql` proves all four checks above plus 14 more on live, inside a rolled-back transaction ("ALL 18 CHECKS PASSED"). Vitest: 12 tests. The click-through in the browser (create an office project from the new tile) is left for the owner.
 
 ## Phase 2 — The model viewer
 

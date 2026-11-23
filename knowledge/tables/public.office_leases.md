@@ -28,7 +28,7 @@ Lease history per unit (several clients may share open seating). Never readable 
 
 ## Triggers
 - `office_leases_a_ownership` (BEFORE INSERT/UPDATE) → `private.office_inherit_ownership`: copies `project_id`/`company_id` from the parent; a parent hidden by RLS is refused (42501).
-- `office_leases_b_check_seats` (BEFORE INSERT/UPDATE) → refuses a current lease that would push current seats above `office_units.seat_capacity` (23514); only when both numbers are known; serialised per unit with an advisory lock.
+- `office_leases_b_check_seats` (BEFORE INSERT/UPDATE) → refuses a current lease that would push current seats above `office_units.seat_capacity` (23514); only when both numbers are known; serialised per unit with an advisory lock. An UPDATE that keeps the unit, does not raise seats and was already current is never refused (so notes or a notice can be recorded on an over-booked unit).
 - `office_leases_c_touch` (BEFORE UPDATE) → `updated_at`.
 
 ## Written by / read by

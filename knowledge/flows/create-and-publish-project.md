@@ -42,10 +42,10 @@ updated: 2026-11-23
      `is_published` is false. Creation is never capped.
    - Unique slug violation 23505 -> "Another project already lives at /slug".
    - **Managed office** (tile `managed_office`): NOT a browser insert. `createOfficeProjectAction`
-     → `createOfficeProject` (service: same slug/reserved rules, `map_view_enabled:false`,
-     identifier pattern `{building}-{floor}{number}`) → repository inserts `projects` then
-     `office_projects` (trigger fills `company_id`); if the second insert fails the project is
-     deleted again. Same RLS and the same error wording. See [office](../modules/office.md).
+     → `createOfficeProject` (service: same slug/reserved rules) → repository →
+     `rpc('office_create_project')`, which inserts `projects` (draft, map view off, pattern
+     `{building}-{floor}{number}`) and `office_projects` in one transaction. Same RLS and the same
+     error wording. See [office](../modules/office.md).
 3. **Manage** — redirect to `/admin/projects/{id}`. For `kind = managed_office` the page returns
    `OfficeManage` straight after loading the project (nothing below runs). Otherwise `projects/[id]/page.tsx` reads the
    project and everything layers need, plus `canPublishProject()` (`lib/limits.ts`: reads

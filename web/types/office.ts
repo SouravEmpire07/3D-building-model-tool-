@@ -7,6 +7,9 @@
  * index signature an interface lacks.
  */
 
+/** What every office server action returns: never throws for an expected refusal. */
+export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
+
 export type OfficeStatus    = 'available' | 'reserved' | 'occupied' | 'notice' | 'blocked';
 export type OfficeUnitType  = 'whole_floor' | 'part_floor' | 'suite' | 'open_seating';
 export type OfficeRentBasis = 'per_seat_month' | 'per_sqft_month';

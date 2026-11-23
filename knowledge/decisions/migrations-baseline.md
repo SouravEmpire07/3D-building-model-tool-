@@ -43,8 +43,8 @@ inserts a column that was dropped. Reading the live catalog was the only reliabl
 
 ## After the baseline
 
-- Later migrations: `20261123110808_office_enum_labels.sql`, `20261123111232_office_tables.sql`
-  (managed office, Phase 1), applied to live with the MCP `apply_migration` tool; each file is
+- Later migrations: `20261123110808_office_enum_labels.sql`, `20261123111232_office_tables.sql`,
+  `20261123112820_office_review_fixes.sql` (managed office, Phase 1), applied to live with the MCP `apply_migration` tool; each file is
   named after the version the tool recorded.
 - `fingerprint.live.json` is the snapshot of live AS OF THE BASELINE. Comparing a database built
   from baseline + later migrations against it will differ by exactly those migrations.

@@ -4,7 +4,7 @@ type: module
 title: Postgres functions and triggers
 summary: Every SQL function in schemas private and public — RLS helpers, trigger functions, pricing and public gates — with security mode, grants and the triggers that call them.
 pattern: none
-files: [supabase/migrations/20261123000000_baseline.sql, supabase/migrations/20261123111232_office_tables.sql]
+files: [supabase/migrations/20261123000000_baseline.sql, supabase/migrations/20261123111232_office_tables.sql, supabase/migrations/20261123112820_office_review_fixes.sql]
 tables: [public.units, public.projects, public.members, public.company_subscriptions, public.charge_templates, public.charge_overrides, public.project_members]
 used_by: [tables/public.units, tables/public.projects, tables/public.members, tables/public.blocks, tables/public.buildings, tables/public.floors, tables/public.phases, tables/public.unit_shapes, tables/public.unit_images, tables/public.unit_documents, tables/public.project_documents, tables/public.charge_templates, tables/public.charge_overrides, tables/public.map_decorators, tables/public.company_subscriptions, tables/public.companies, modules/lib-auth, modules/public-site, modules/proxy-and-tenancy, modules/api-public, modules/office, tables/public.office_projects, tables/public.office_blocks, tables/public.office_buildings, tables/public.office_floors, tables/public.office_units, tables/public.office_leases, tables/public.office_lease_documents]
 updated: 2026-11-23
@@ -88,6 +88,8 @@ All SECURITY INVOKER with a fixed `search_path`; they run with the caller's righ
 - `office_units_guard_viewer()` — same shape as `units_guard_viewer`: below `can_write_project`, only `office_status` may change; skipped at trigger depth > 1.
 - `office_units_sync_unit_status()` — AFTER INSERT/UPDATE OF office_status: keeps `units.status` in step (reserved→negotiation, occupied/notice→booked).
 - `office_leases_check_seats()` — refuses a current lease that would exceed `office_units.seat_capacity` (23514), advisory-locked per unit.
+- `public.office_create_project(company, name, slug, description, rera, lat, lng)` — SECURITY INVOKER, EXECUTE authenticated + service_role only (migration `20261123112820_office_review_fixes`): inserts the `managed_office` project (draft, map view off, pattern `{building}-{floor}{number}`) and its `office_projects` row in one transaction. Caller's RLS decides (`projects_owner_insert`).
+- `office_leases_check_seats()` was replaced in the same migration: an UPDATE that keeps the same unit, does not raise seats and was already current is never re-judged, so a lease on an over-booked unit can still be edited.
 - Reused: `touch_updated_at()` for `updated_at` on the office tables. Details per table: [office_units](../tables/public.office_units.md), [office_leases](../tables/public.office_leases.md).
 
 ## archive / archive_private

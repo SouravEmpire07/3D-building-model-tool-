@@ -12,6 +12,7 @@ files:
   - web/components/admin/office/
   - web/vitest.config.ts
   - supabase/tests/office_phase1_checks.sql
+  - supabase/migrations/20261123112820_office_review_fixes.sql
 tables: [public.office_projects, public.office_blocks, public.office_buildings, public.office_floors, public.office_units, public.office_leases, public.office_lease_documents, public.projects]
 depends_on: [decisions/data-access-patterns, modules/db-functions, modules/lib-auth, modules/lib-supabase]
 used_by: [flows/create-and-publish-project, modules/admin-projects]
@@ -30,21 +31,24 @@ foundations; the viewer, editor and public page come in later phases.
   residential palette, no new hue), `OFFICE_STATUS_HATCHED` (notice only), and
   `OFFICE_TO_UNIT_STATUS`, which mirrors the database sync trigger. Pure; tested by `status.test.ts`.
 - `web/lib/slug.ts` — `slugify()` shared by `CreateProject` and the office service.
+- `web/lib/office/safe-action.ts` — `safeAction()`: a client awaiting a server action gets a readable
+  failure instead of a thrown error (network drop, stale deploy), so forms never hang on "Saving".
 - `web/server/office/repositories/office-projects.repository.ts` — the ONLY code that queries office
   tables. Built on the request's client (`createServerClient()`), so RLS applies to the caller.
-- `web/server/office/services/office-projects.service.ts` — rules: name/slug/coordinates, office
-  defaults (`kind managed_office`, `map_view_enabled false`, draft, identifier pattern
-  `{building}-{floor}{number}`), error wording, and the compensating delete if the
-  `office_projects` insert fails. Tested with an in-memory repository.
+- `web/server/office/services/office-projects.service.ts` — rules: name/slug/coordinates and error
+  wording. Tested with an in-memory repository. The office defaults (`kind managed_office`, draft,
+  `map_view_enabled false`, identifier pattern `{building}-{floor}{number}`) are fixed inside the
+  database function `public.office_create_project`, which writes `projects` + `office_projects` in
+  ONE transaction (no half-created project is possible).
 - `web/server/office/actions/office-projects.actions.ts` — `createOfficeProjectAction` (`'use server'`):
   signed-in check, then the service.
 - `web/components/admin/office/OfficeManage.tsx` — server component; the manage screen for an office
   project (Phase 1: header, site scale, list of upcoming steps).
-- `supabase/tests/office_phase1_checks.sql` — 15 database checks; safe on live (always rolls back).
+- `supabase/tests/office_phase1_checks.sql` — 18 database checks; safe on live (always rolls back).
 
 ## Data access
-- Create: `CreateProject` (office tile) → `createOfficeProjectAction` → service → repository →
-  `projects` + `office_projects`.
+- Create: `CreateProject` (office tile) → `safeAction(createOfficeProjectAction)` → service →
+  repository → `rpc('office_create_project')` → `projects` + `office_projects` atomically.
 - Read: `projects/[id]/page.tsx` → `getOfficeProject` → repository → `office_projects`.
 - The browser never queries office tables (future exception: the realtime status subscription).
 

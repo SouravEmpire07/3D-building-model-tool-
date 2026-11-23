@@ -1,6 +1,6 @@
 # 5. Database schema
 
-**Status: Migrations 1 and 2 applied to live in Phase 1 (23 Nov 2026)** as `supabase/migrations/20261123110808_office_enum_labels.sql` and `20261123111232_office_tables.sql`; those files are the exact SQL. `office_create_unit` and the realtime publication are not yet applied (Phase 4 / owner decision).
+**Status: Migrations 1 and 2 applied to live in Phase 1 (23 Nov 2026)** as `supabase/migrations/20261123110808_office_enum_labels.sql`, `20261123111232_office_tables.sql` and the review fixes `20261123112820_office_review_fixes.sql`; those files are the exact SQL. `office_create_unit` and the realtime publication are not yet applied (Phase 4 / owner decision).
 
 ## How existing data stays safe
 
@@ -155,6 +155,8 @@ create table public.office_lease_documents (
 - Trigger functions (schema `private`, SECURITY INVOKER): `office_inherit_ownership` (all seven tables), `office_units_before_write`, `office_units_guard_viewer`, `office_units_sync_unit_status`, `office_leases_check_seats`; `touch_updated_at` reused for `updated_at`. BEFORE triggers are named `<table>_a_ownership`, `_b_…`, `_c_…` so ownership always runs first.
 - A lease with **no start date counts as current** for the seat check (conservative); the check only runs when both the lease's seats and the unit's capacity are known.
 - `seats >= 0` CHECK added on `office_leases`. Explicit grants: anon gets SELECT on the five public-safe tables only and nothing on lease tables.
+- Creating an office project is one database call, `public.office_create_project(...)` (SECURITY INVOKER), which writes `projects` and `office_projects` in one transaction.
+- The seat check never refuses an UPDATE that keeps the same unit, does not raise seats and was already current, so leases on an over-booked unit (capacity lowered, a future lease starting) stay editable.
 - Extra indexes on `project_id` of each side table, `office_leases(unit_id)` and `office_lease_documents(lease_id)`.
 
 ## Ownership columns

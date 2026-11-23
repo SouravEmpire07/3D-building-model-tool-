@@ -7,6 +7,7 @@ import { RESERVED_PROJECT_SLUGS } from '@/lib/tenant';
 import { slugify } from '@/lib/slug';
 import type { ProjectKind } from '@/types/db';
 import { createOfficeProjectAction } from '@/server/office/actions/office-projects.actions';
+import { safeAction } from '@/lib/office/safe-action';
 import LocationField from './LocationField';
 
 /**
@@ -113,9 +114,9 @@ export default function CreateProject({
     // Office projects go through the layered path (action → service →
     // repository), which also creates the office settings row.
     if (kind === 'managed_office') {
-      const res = await createOfficeProjectAction({
+      const res = await safeAction(createOfficeProjectAction({
         companyId: company, name, slug: finalSlug, description, rera, lat, lng,
-      });
+      }));
       if (!res.ok) {
         setSaving(false);
         setError(res.error);

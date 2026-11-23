@@ -1,19 +1,19 @@
 import { slugify } from '@/lib/slug';
 import { RESERVED_PROJECT_SLUGS } from '@/lib/tenant';
-import type { OfficeProject } from '@/types/office';
+import type { ActionResult, OfficeProject } from '@/types/office';
 import {
   isRepoError,
-  type NewOfficeProjectRow,
+  type NewOfficeProject,
   type OfficeProjectsRepository,
   type RepoError,
 } from '../repositories/office-projects.repository';
+
+export type { ActionResult };
 
 /**
  * Business rules for office projects. No Supabase here: the repository is
  * passed in, so these rules run the same in a server action and in a unit test.
  */
-
-export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
 /** The create form's fields, as typed. Numbers arrive as text and are parsed here. */
 export type CreateOfficeProjectInput = {
@@ -28,12 +28,6 @@ export type CreateOfficeProjectInput = {
 
 /** Mirrors the live CHECK `projects_slug_format`. */
 const SLUG_FORMAT = /^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$/;
-
-/**
- * Units in an office compound are addressed like apartments (tower, floor,
- * number), so a floor's 4th suite in T1 on level 3 reads `T1-0304`-style.
- */
-const OFFICE_IDENTIFIER_PATTERN = '{building}-{floor}{number}';
 
 function coordinate(text: string): number | null | 'invalid' {
   const t = text.trim();
@@ -53,9 +47,10 @@ function readable(err: RepoError, slug: string): string {
 }
 
 /**
- * Creates the `projects` row (kind `managed_office`, map view off, draft) and
- * its `office_projects` row. If the second insert fails the first is deleted,
- * so a failure never leaves an office project without its settings.
+ * Validates the form and creates the project. The database function behind the
+ * repository fixes kind `managed_office`, draft, map view off and the identifier
+ * pattern `{building}-{floor}{number}` (units read like `T1-0304`), and writes
+ * the `office_projects` row in the same transaction.
  */
 export async function createOfficeProject(
   repo: OfficeProjectsRepository,
@@ -79,29 +74,18 @@ export async function createOfficeProject(
     return { ok: false, error: 'Latitude and longitude must be numbers.' };
   }
 
-  const row: NewOfficeProjectRow = {
+  const row: NewOfficeProject = {
     company_id: input.companyId,
     name,
     slug,
-    kind: 'managed_office',
     description: input.description.trim() || null,
     rera_number: input.rera.trim() || null,
     latitude,
     longitude,
-    identifier_pattern: OFFICE_IDENTIFIER_PATTERN,
-    is_published: false,
-    map_view_enabled: false,
   };
 
-  const created = await repo.insertProject(row);
+  const created = await repo.createOfficeProject(row);
   if (isRepoError(created)) return { ok: false, error: readable(created, slug) };
-
-  const officeErr = await repo.insertOfficeProject(created.id);
-  if (officeErr) {
-    await repo.deleteProject(created.id);
-    return { ok: false, error: readable(officeErr, slug) };
-  }
-
   return { ok: true, data: { id: created.id } };
 }
 

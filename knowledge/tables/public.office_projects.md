@@ -32,5 +32,5 @@ Side table of `projects` for `kind = managed_office`. Created together with the 
 - `office_projects_b_touch` (BEFORE UPDATE) → `private.touch_updated_at`.
 
 ## Written by / read by
-- Write: `server/office/repositories/office-projects.repository.ts` (insert on create).
+- Write: `public.office_create_project` (called by `server/office/repositories/office-projects.repository.ts`), together with the `projects` row.
 - Read: same repository → `projects/[id]/page.tsx` → `OfficeManage`.

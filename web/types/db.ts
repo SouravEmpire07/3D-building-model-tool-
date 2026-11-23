@@ -378,7 +378,16 @@ export type Database = {
       office_lease_documents: Tbl<OfficeLeaseDocument>;
     };
     Views: { [_ in never]: never };
-    Functions: { [_ in never]: never };
+    Functions: {
+      office_create_project: {
+        Args: {
+          p_company_id: string; p_name: string; p_slug: string;
+          p_description?: string | null; p_rera_number?: string | null;
+          p_latitude?: number | null; p_longitude?: number | null;
+        };
+        Returns: string;
+      };
+    };
     Enums: {
       unit_status: UnitStatus; project_kind: ProjectKind; building_kind: BuildingKind;
       floor_kind: FloorKind; charge_kind: ChargeKind; charge_basis: ChargeBasis;
