@@ -1,6 +1,6 @@
 # 4. Changes to the base code, and why
 
-All paths are under `Xplore-PDIM-2\web\`. Line numbers were read from the local copy during planning and should be re-checked when coding starts.
+All paths are under `web/`. Line numbers re-checked against `3d-office-view` on 23 Nov 2026 (after Phase 0).
 
 ## Principle
 
@@ -14,18 +14,18 @@ The list of project kinds (`plotted`, `apartment`, `villa`, `mixed`) is hard-cod
 
 | # | File | Change | Flagged by compiler? |
 |---|---|---|---|
-| 1 | `types/db.ts` (~line 12) | Add the kind to the type | — (this is the source) |
-| 2 | `lib/limits.ts` (~44–49) | Add to the kinds map | Yes |
-| 3 | `lib/seo/site.ts` (~35–40) | Add a label | Yes |
-| 4 | `app/(public)/[company]/[project]/[identifier]/page.tsx` (~33–38) | Add the unit noun | Yes |
-| 5 | `app/(admin)/admin/(dash)/company/page.tsx` (~10–12) | Add a label | Yes |
-| 6 | platform `record.ts` (~16–23) | Add to the list | Yes |
-| 7 | platform `CreateCompany.tsx` (~36–41) | Add to the list | Yes |
-| 8 | `app/api/admin/companies/route.ts` (~43) | Add to `KINDS` | **No** |
-| 9 | `app/api/admin/companies/[id]/route.ts` (~22) | Add to `KINDS` | **No** |
-| 10 | `app/(admin)/admin/(dash)/projects/[id]/page.tsx` (~26) | Add a label | Yes |
+| 1 | `types/db.ts` (line 12) | Add the kind to the type | — (this is the source) |
+| 2 | `lib/limits.ts` (~44–48) | Add to the kinds map | Yes |
+| 3 | `lib/seo/site.ts` (~35–39) | Add a label | Yes |
+| 4 | `app/(public)/[company]/[project]/[identifier]/page.tsx` (~33–37) | Add the unit noun | Yes |
+| 5 | `app/(admin)/admin/(dash)/company/page.tsx` (line 11) | Add a label | Yes |
+| 6 | `components/admin/platform/record.ts` (16–22) | Add to the list | Yes |
+| 7 | `components/admin/platform/CreateCompany.tsx` (~36–40) | Add to the list | Yes |
+| 8 | `app/api/admin/companies/route.ts` (line 43) | Add to `KINDS` | **No** |
+| 9 | `app/api/admin/companies/[id]/route.ts` (line 22) | Add to `KINDS` | **No** |
+| 10 | `app/(admin)/admin/(dash)/projects/[id]/page.tsx` (line 26) | Add a label | Yes |
 
-`app/(admin)/admin/(dash)/projects/page.tsx` (~11) also has a label map; it is listed under "Branching" below.
+`app/(admin)/admin/(dash)/projects/page.tsx` (line 11) also has a label map; it is listed under "Branching" below.
 
 **Why it matters:** a company on per-type limits is allowed zero projects of any kind missing from its limits. If places 8 and 9 are missed, staff cannot set an office allowance and an office project can never be published. The compiler will not warn about those two.
 
@@ -41,7 +41,7 @@ The list of project kinds (`plotted`, `apartment`, `villa`, `mixed`) is hard-cod
 
 | File | Change | Why | Risk |
 |---|---|---|---|
-| `components/admin/project/CreateProject.tsx` (~24–43, 117–129) | Add a new "Managed office" tile to `TYPES`, leaving the disabled "Commercial" placeholder as it is; on create, also insert `office_projects` and set `map_view_enabled` to false | Entry point for operators | Low |
+| `components/admin/project/CreateProject.tsx` (`TYPES` at ~27–31, tiles rendered ~159) | Add a new "Managed office" tile to `TYPES`, leaving the disabled "Commercial" placeholder as it is; on create, also insert `office_projects` and set `map_view_enabled` to false | Entry point for operators | Low |
 | `app/(admin)/admin/(dash)/projects/[id]/page.tsx` (after ~60) | If the project is a managed office, return `OfficeManage` before the residential code runs | Office gets its own manage screen | Low; the residential path is not edited |
 | `app/(admin)/admin/(dash)/projects/page.tsx` (~10) | One label | Project list shows the type | None |
 | `app/(public)/[company]/[project]/plan/page.tsx` (after ~53) | If managed office, render the office viewer | Public model at the existing address | Low |
@@ -51,7 +51,7 @@ The list of project kinds (`plotted`, `apartment`, `villa`, `mixed`) is hard-cod
 
 | File | Change | Why |
 |---|---|---|
-| `Xplore-PDIM-2\CLAUDE.md` | Describe the office module; record that SVG camera easing is allowed there | The rules file bans "canvas animation"; the office viewer animates an SVG camera, so the allowance should be written down |
+| `CLAUDE.md` | Describe the office module; record that SVG camera easing is allowed there | The rules file bans "canvas animation"; the office viewer animates an SVG camera, so the allowance should be written down |
 
 ## Existing files reused without change
 
@@ -68,7 +68,7 @@ The list of project kinds (`plotted`, `apartment`, `villa`, `mixed`) is hard-cod
 
 ## New files
 
-Listed by folder in [02-architecture.md](02-architecture.md): `types/office.ts`, `lib/office/`, `components/office/renderer/`, `components/office/viewer/`, `components/admin/office/`, one staff page and one API route, plus two SQL migrations and a demo seed under `Xplore-PDIM-2\supabase\`.
+Listed by folder in [02-architecture.md](02-architecture.md): `types/office.ts`, `lib/office/`, `components/office/renderer/`, `components/office/viewer/`, `components/admin/office/`, one staff page and one API route, plus SQL migrations and a demo seed under `supabase/`.
 
 ## Database changes
 

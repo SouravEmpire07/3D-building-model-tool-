@@ -9,7 +9,7 @@ Seven phases. Each ships on its own and is checked by hand before the next begin
 - Read the live schema (done 23 Nov 2026, findings in [05-database-schema.md](05-database-schema.md#phase-0-checklist)).
 - Save it as a baseline migration so the repo matches reality. The existing repo migration files move to `supabase/migrations/_pre_baseline/` (kept for history, not applied).
 - Build the `knowledge/` base for the whole app (decision 21): `INDEX.md`, one file per module / table / flow / decision, and a small link-check script.
-- Point `CLAUDE.md` at `knowledge/INDEX.md`; carry over the CLAUDE.md cleanup from `Xplore-PDIM-2`.
+- Point `CLAUDE.md` at `knowledge/INDEX.md`; carry over the CLAUDE.md cleanup from the retired `Xplore-PDIM-2` copy.
 - No app code changes.
 
 **Check:**

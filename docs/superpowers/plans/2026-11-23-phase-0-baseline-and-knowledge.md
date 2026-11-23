@@ -8,6 +8,8 @@
 
 **Tech stack:** Supabase (Postgres 17), `xplore-supabase` MCP server, Node 26 (`check.mjs`, no dependencies).
 
+**Status:** done 23 Nov 2026 (commit `9dcb3de`). Paths below were written before the docs moved into the repo: `managed-office-docs/` is now `docs/managed-office/`.
+
 **Spec:** `managed-office-docs/03-implementation-plan.md` (Phase 0), decisions 19–23 in `managed-office-docs/06-decisions-and-open-questions.md`.
 
 ## Global constraints

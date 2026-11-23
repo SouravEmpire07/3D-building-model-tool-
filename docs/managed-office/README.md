@@ -1,8 +1,8 @@
 # Managed-office 3D model builder — planning documents
 
-Status: **Phase 0 in progress** (23 Nov 2026), on branch `3d-office-view`. One phase at a time; each needs the owner's go-ahead.
+Status: **Phase 0 done** (23 Nov 2026, pushed to `3d-office-view`); **Phase 1 next**, waiting on the questions in [06](06-decisions-and-open-questions.md). One phase at a time; each needs the owner's go-ahead.
 
-This copy inside the repo is the canonical one (moved in from `V2 (updated)\managed-office-docs\` during Phase 0). Paths written as `Xplore-PDIM-2\…` in these documents mean this repository's root. The project-wide map for coding agents is [`knowledge/INDEX.md`](../../knowledge/INDEX.md).
+This copy inside the repo is the canonical one (moved in from `V2 (updated)\managed-office-docs\` during Phase 0). Paths are relative to the repository root; app code is under `web/`. The project-wide map for coding agents is [`knowledge/INDEX.md`](../../knowledge/INDEX.md).
 
 ## What we are building
 
@@ -39,6 +39,6 @@ An operator builds simple 3D block models of managed-office property by hand (co
 2. Office screens are new files. Existing pages get a small branch: "if this project is a managed office, show the office screen".
 3. The new SVG renderer is used only by office projects. The existing map view and site-plan viewer are not touched.
 
-## Blocker before Phase 0
+## Phase 0 outcome
 
-The migration files in the repo do not match the real database, and the live database could not be reached during planning. Phase 0 will use the repo's `.mcp.json` Supabase server, signed in (via `/mcp`) with an account in the Xplore-PDIM org. The Supabase connector currently attached to Claude only sees an unrelated project.
+The repo now matches the live database: `supabase/migrations/20261123000000_baseline.sql` was generated from the live catalog and verified on a throwaway branch (all 17 fingerprint categories matched). The live database is reached through the `xplore-supabase` MCP server. See `knowledge/decisions/migrations-baseline.md`.

@@ -223,11 +223,11 @@ A function `public.office_create_unit(...)`, running with the caller's rights, i
 alter publication supabase_realtime add table public.office_units;
 ```
 
-Only after confirming in Phase 0 that `units` is in that publication on the live database. Lease tables are never published.
+Phase 0 found the publication is **empty** on the live database (`units` is not in it either), so live updates are an owner decision, asked in the phase that adds them. Lease tables are never published.
 
 ## Project limits
 
-No database change. A company's allowance for the new kind is simply absent until staff set it; the work is in the nine code places listed in [04-base-code-changes.md](04-base-code-changes.md).
+No database change. A company's allowance for the new kind is simply absent until staff set it; the work is in the ten code places listed in [04-base-code-changes.md](04-base-code-changes.md).
 
 ## Rollback
 

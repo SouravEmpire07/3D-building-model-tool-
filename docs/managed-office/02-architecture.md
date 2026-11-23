@@ -1,6 +1,6 @@
 # 2. Architecture
 
-All paths are under `Xplore-PDIM-2\web\` unless stated.
+All paths are under `web/` unless stated.
 
 ## Overview
 
