@@ -32,6 +32,7 @@
 | 26 | Fields at building, tower and floor level (was assumption F) | Keep the placeholders for now. The owner's real list arrives later as its own small migration |
 | 27 | Demo data | A **real compound**. The owner supplies names, towers, floors per tower, how floors split into units, and optionally a site or floor plan image, before Phase 2 |
 | 28 | Camera animation in the office viewer | **Allowed, office viewers only** (public and staff): hand-written SVG camera easing, no library, no canvas, reduced motion turns moves into jumps. Recorded in `CLAUDE.md` (23 Nov 2026) |
+| 29 | Which Manyata does the demo show? | **The park as it is today (late 2026).** Positions from the owner's site plan where a building is unchanged; replaced or new blocks (D1/D2 rebuild, Gulmohar L4, Acacia M3 wings, NXT) placed approximately; availability from the owner's Oct-2026 list. Sources: the owner's files in `V2 (updated)uildingdocs\` plus web research, summarised in `V2 (updated)\managed-office-docs\manyata-research\` (kept outside the repo: the availability list is the owner's broker material) |
 
 ## Status colours
 
@@ -51,7 +52,7 @@ None open. D became decision 25, F became decision 26.
 ## Open questions
 
 1. **Real field list** for building, tower and floor level. Not blocking: placeholders until then (decision 26).
-2. **The real compound's details** for the demo (decision 27). Needed before Phase 2.
+2. **The real compound's details** for the demo (decision 27): Manyata Tech Park chosen; data gathered (decision 29). Remaining demo details are asked before Phase 2.
 
 ## Known risks
 
