@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createBrowserClient } from '@/lib/supabase/client';
 import { RESERVED_PROJECT_SLUGS } from '@/lib/tenant';
+import { slugify } from '@/lib/slug';
 import type { ProjectKind } from '@/types/db';
 import LocationField from './LocationField';
 
@@ -57,16 +58,6 @@ interface Props {
   /** companyId → the host the public site is served from. */
   hosts: Record<string, string>;
   maptilerKey: string;
-}
-
-// Trim AFTER the cut, or a name landing exactly on the limit keeps the hyphen
-// the cut created: "…whitefield-phase-".
-function slugify(v: string) {
-  return v.toLowerCase().trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60)
-    .replace(/-+$/, '');
 }
 
 export default function CreateProject({
