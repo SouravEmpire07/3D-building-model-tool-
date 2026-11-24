@@ -153,3 +153,19 @@ export function uniqueName(file: { name: string; type: string }): string {
       .slice(0, 40) || 'file';
   return `${Date.now()}-${stem}.${extOf(file)}`;
 }
+
+// ── Lease documents (managed office, Phase 4) ─────────────────────────────────
+// Deliberately NOT in BUCKETS / ALL_BUCKETS: the generic /api/storage/upload-url
+// route signs with the service-role key for any listed bucket after checking only
+// the company folder, which would let a viewer upload here. Lease documents are
+// signed with the caller's own session; the bucket's storage policies allow only
+// editors and above of the project in the path.
+
+export const LEASE_DOCS_BUCKET = 'lease-documents';
+export const LEASE_DOCS_MIME = /^(application\/pdf|image\/(png|jpeg|webp))$/;
+export const LEASE_DOCS_MAX_BYTES = 50 * 1024 * 1024;
+
+/** {companyId}/{projectId}/{leaseId}/{name} — the layout the storage policies parse. */
+export function leaseDocPath(companyId: string, projectId: string, leaseId: string, name: string): string {
+  return `${companyId}/${projectId}/${leaseId}/${name}`;
+}

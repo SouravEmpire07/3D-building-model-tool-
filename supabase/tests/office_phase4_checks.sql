@@ -154,6 +154,70 @@ begin
   perform set_config('role', 'authenticated', true);
 
   -- ── Storage and lease checks (Task 2) ──────────────────────────────────────
+  perform set_config('role', 'postgres', true);
+  insert into public.projects (company_id, slug, name, kind, map_view_enabled, identifier_pattern)
+    values (v_co, 'zz-p4-other', 'ZZ P4 Other', 'managed_office', false, '{number}') returning id into v_lease2;
+  insert into public.office_projects (project_id) values (v_lease2);
+  v_txt := v_co::text || '/' || v_proj::text || '/' || v_lease::text || '/agreement.pdf';
+  insert into storage.objects (bucket_id, name) values ('lease-documents', v_txt);
+
+  -- editor can read lease file
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', v_editor, 'role', 'authenticated')::text, true);
+  select count(*) into v_cnt from storage.objects where bucket_id = 'lease-documents' and name = v_txt;
+  if v_cnt <> 1 then raise exception 'CHECK FAILED: editor can read lease file (%)', v_cnt; end if;
+  n := n + 1;
+
+  -- viewer cannot read lease file
+  perform set_config('request.jwt.claims', json_build_object('sub', v_viewer, 'role', 'authenticated')::text, true);
+  select count(*) into v_cnt from storage.objects where bucket_id = 'lease-documents' and name = v_txt;
+  if v_cnt <> 0 then raise exception 'CHECK FAILED: viewer cannot read lease file'; end if;
+  n := n + 1;
+
+  -- other company cannot read lease file
+  perform set_config('request.jwt.claims', json_build_object('sub', v_other, 'role', 'authenticated')::text, true);
+  select count(*) into v_cnt from storage.objects where bucket_id = 'lease-documents' and name = v_txt;
+  if v_cnt <> 0 then raise exception 'CHECK FAILED: other company cannot read lease file'; end if;
+  n := n + 1;
+
+  -- anon cannot read lease file
+  perform set_config('role', 'anon', true);
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  v_ok := false;
+  begin
+    select count(*) into v_cnt from storage.objects where bucket_id = 'lease-documents' and name = v_txt;
+    v_ok := (v_cnt = 0);
+  exception when insufficient_privilege then v_ok := true;
+  end;
+  if not v_ok then raise exception 'CHECK FAILED: anon cannot read lease file'; end if;
+  n := n + 1;
+
+  -- editor cannot write into another project's folder
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', v_editor, 'role', 'authenticated')::text, true);
+  v_ok := false;
+  begin
+    insert into storage.objects (bucket_id, name)
+      values ('lease-documents', v_co::text || '/' || v_lease2::text || '/x/y.pdf');
+  exception when insufficient_privilege or check_violation then v_ok := true;
+  end;
+  if not v_ok then raise exception 'CHECK FAILED: editor cannot write into another project''s folder'; end if;
+  n := n + 1;
+
+  -- seat cap holds on edit (unit capacity 10, current lease 6)
+  v_ok := false;
+  begin
+    insert into public.office_leases (unit_id, client_name, seats, start_date) values (v_u, 'Beta', 5, current_date);
+  exception when others then v_ok := sqlerrm like 'This lease needs%';
+  end;
+  if not v_ok then raise exception 'CHECK FAILED: seat cap holds on edit (new lease)'; end if;
+  v_ok := false;
+  begin
+    update public.office_leases set seats = 11 where id = v_lease;
+  exception when others then v_ok := sqlerrm like 'This lease needs%';
+  end;
+  if not v_ok then raise exception 'CHECK FAILED: seat cap holds on edit (raised seats)'; end if;
+  n := n + 1;
 
   perform set_config('role', 'postgres', true);
   raise exception 'OFFICE PHASE 4: ALL % CHECKS PASSED', n;
