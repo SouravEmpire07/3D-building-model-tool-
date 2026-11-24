@@ -237,7 +237,7 @@ export default function ShapePad(p: Props) {
               stroke="#098169" strokeWidth={2} vectorEffect="non-scaling-stroke" />
           )}
         </g>
-        {p.outlines.filter((o) => !o.ghost).map((o) => {
+        {p.outlines.filter((o) => !o.ghost && o.name).map((o) => {
           const c = scr(centroid(o.ring));
           return (
             <text key={o.id} x={c[0]} y={c[1]} textAnchor="middle" dominantBaseline="middle" fontSize={11} fontWeight={600} fill="#242424">

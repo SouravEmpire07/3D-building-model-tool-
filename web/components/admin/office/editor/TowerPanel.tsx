@@ -10,6 +10,7 @@ import {
 } from '@/server/office/actions/office-editor.actions';
 import type { Block, Building, Floor } from '@/types/db';
 import type { OfficeBuilding } from '@/types/office';
+import type { Preset, PresetText } from '@/lib/office/editor-rules';
 import { TowerDetails } from './LevelDetails';
 
 /**
@@ -19,8 +20,9 @@ import { TowerDetails } from './LevelDetails';
  * (`editing`, site pixels) so the pad can draw it.
  */
 
-export type Preset = { shape: 'rect' | 'l'; w: number; d: number; armW: number; armD: number; angle: number };
-export const DEFAULT_PRESET: Preset = { shape: 'rect', w: 20, d: 30, armW: 8, armD: 10, angle: 0 };
+export type { Preset, PresetText };
+/** Typed as text so 12.5 or −15 can be entered; parsed (parsePreset) when the shape is placed. */
+export const DEFAULT_PRESET: PresetText = { shape: 'rect', w: '20', d: '30', armW: '8', armD: '10', angle: '0' };
 
 /** The preset in site pixels, centred on the clicked site point. */
 export function presetRing(p: Preset, atPx: Pt, mPerPx: number): Pt[] {
@@ -29,11 +31,11 @@ export function presetRing(p: Preset, atPx: Pt, mPerPx: number): Pt[] {
   return toPx(m, mPerPx);
 }
 
-export function PresetFields({ preset, onChange }: { preset: Preset; onChange(p: Preset): void }) {
-  const field = (key: keyof Omit<Preset, 'shape'>, label: string) => (
+export function PresetFields({ preset, onChange }: { preset: PresetText; onChange(p: PresetText): void }) {
+  const field = (key: keyof Omit<PresetText, 'shape'>, label: string) => (
     <label key={key}><span className="pj-label">{label}</span>
       <input className="pj-field oe-num" inputMode="decimal" value={preset[key]}
-        onChange={(e) => onChange({ ...preset, [key]: Number(e.target.value) || 0 })} /></label>
+        onChange={(e) => onChange({ ...preset, [key]: e.target.value })} /></label>
   );
   return (
     <div className="oe-row">
@@ -47,7 +49,7 @@ export function PresetFields({ preset, onChange }: { preset: Preset; onChange(p:
 }
 
 export function OutlineTools({ tool, onTool, preset, setPreset }: {
-  tool: Tool; onTool(t: Tool): void; preset: Preset; setPreset(p: Preset): void;
+  tool: Tool; onTool(t: Tool): void; preset: PresetText; setPreset(p: PresetText): void;
 }) {
   return (
     <div className="flex flex-col gap-2">
@@ -74,8 +76,8 @@ type Props = {
   editing: Pt[] | null;
   canEdit: boolean;
   tool: Tool;
-  preset: Preset;
-  setPreset(p: Preset): void;
+  preset: PresetText;
+  setPreset(p: PresetText): void;
   onTool(t: Tool): void;
   onStartEdit(ring: Pt[]): void;
   onClearEditing(): void;

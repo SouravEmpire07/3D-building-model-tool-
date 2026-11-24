@@ -2,16 +2,17 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useReducer, useState } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { bbox, type Pt } from '@/lib/office/geometry';
 import { closedOutline, initialEditor, reduce, type Tool } from '@/lib/office/editor-state';
+import { growSpace, parsePreset, tapSelection, type PresetText } from '@/lib/office/editor-rules';
 import type { OfficeModel } from '@/types/office';
 import BuildingsPanel from './BuildingsPanel';
 import OfficeFloorList from './OfficeFloorList';
 import ShapePad, { type PadOutline } from './ShapePad';
 import SiteSetup, { type PendingImport } from './SiteSetup';
 import Toolbar from './Toolbar';
-import TowerPanel, { DEFAULT_PRESET, presetRing, type Preset } from './TowerPanel';
+import TowerPanel, { DEFAULT_PRESET, presetRing } from './TowerPanel';
 import './editor.css';
 
 /**
@@ -46,7 +47,7 @@ export default function OfficeEditor({ model, canEdit }: { model: OfficeModel; c
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Pt[] | null>(null);
   const [drawFloors, setDrawFloors] = useState(false);
-  const [preset, setPreset] = useState<Preset>(DEFAULT_PRESET);
+  const [preset, setPreset] = useState<PresetText>(DEFAULT_PRESET);
   const [msg, setMsg] = useState<Msg>(null);
   const [pending, setPending] = useState<PendingImport | null>(null);
   const [moveOffset, setMoveOffset] = useState<Pt>([0, 0]);
@@ -75,12 +76,19 @@ export default function OfficeEditor({ model, canEdit }: { model: OfficeModel; c
   // Moving away from a tower or tab drops an unsaved outline.
   useEffect(() => { setEditing(null); setDrawFloors(false); }, [selected, tab]);
 
+  // Without a saved site size the pad's space follows the towers, but it only
+  // ever grows: otherwise each save would refit the pad and lose the zoom.
+  const grown = useRef<{ w: number; h: number } | null>(null);
   const space = useMemo(() => {
     if (pending) return { w: pending.width, h: pending.height };
     if (project.site_plan_width && project.site_plan_height) return { w: project.site_plan_width, h: project.site_plan_height };
-    if (towers.length === 0) return { w: Math.round(300 / k), h: Math.round(200 / k) };
-    const b = bbox(towers.flatMap((t) => t.footprint as Pt[]));
-    return { w: Math.ceil(b.x1 + 40 / k), h: Math.ceil(b.y1 + 40 / k) };
+    let next = { w: Math.round(300 / k), h: Math.round(200 / k) };
+    if (towers.length > 0) {
+      const b = bbox(towers.flatMap((t) => t.footprint as Pt[]));
+      next = { w: Math.ceil(b.x1 + 40 / k), h: Math.ceil(b.y1 + 40 / k) };
+    }
+    grown.current = growSpace(grown.current, next);
+    return grown.current;
   }, [pending, project.site_plan_width, project.site_plan_height, towers, k]);
 
   const show = (ring: Pt[]): Pt[] => {
@@ -100,12 +108,27 @@ export default function OfficeEditor({ model, canEdit }: { model: OfficeModel; c
   if (tab === 'floors' && drawFloors && tower) {
     outlines.push({ id: `ghost-${tower.id}`, name: tower.name, ring: tower.footprint as Pt[], selected: false, ghost: true });
   }
+  // Floors with their own outline (a podium wider than the base, a setback
+  // above it) show dashed, so the pad tells the truth about every tower.
+  if (!pending && editor.tool !== 'moveAll') {
+    const seen = new Set<string>();
+    for (const f of model.floors) {
+      if (!Array.isArray(f.outline) || f.outline.length < 3) continue;
+      const key = `${f.building_id}:${JSON.stringify(f.outline)}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      outlines.push({ id: `own-${f.id}`, name: '', ring: f.outline as Pt[], selected: false, ghost: true });
+    }
+  }
 
   const drawing = canEdit && ((tab === 'tower' && (creating || !!tower)) || (tab === 'floors' && drawFloors));
   const enabled = new Set<Tool>(
     !canEdit ? ['select'] : drawing ? ['select', 'rectangle', 'lshape', 'trace'] : tab === 'site' ? ['select', 'moveAll', 'scale'] : ['select'],
   );
   const setTool = (t: Tool) => dispatch({ type: 'tool', tool: t });
+  // A tool that is not allowed here (after a tab change, say) falls back to Select.
+  const allowedKey = [...enabled].join(',');
+  useEffect(() => { dispatch({ type: 'restrict', allowed: allowedKey.split(',') as Tool[] }); }, [allowedKey]);
 
   function saved(text: string, selectId?: string | null) {
     setMsg({ text, ok: true });
@@ -117,7 +140,11 @@ export default function OfficeEditor({ model, canEdit }: { model: OfficeModel; c
   }
   const failed = (text: string) => setMsg({ text, ok: false });
 
-  function select(id: string | null) {
+  function select(hit: string | null) {
+    // While a site plan is being brought in, nothing else may change (design D12).
+    if (pending) return;
+    const id = tapSelection({ editing: !!editing || (creating && hit === null), hit, selected });
+    if (id === 'keep') return;
     setSelected(id);
     setCreating(false);
     if (id && (tab === 'site' || tab === 'buildings')) setTab('tower');
@@ -125,9 +152,9 @@ export default function OfficeEditor({ model, canEdit }: { model: OfficeModel; c
 
   const tabs: { id: Tab; label: string; disabled?: boolean }[] = [
     { id: 'site', label: 'Site' },
-    { id: 'buildings', label: 'Buildings' },
-    { id: 'tower', label: 'Tower' },
-    { id: 'floors', label: 'Floors', disabled: !tower },
+    { id: 'buildings', label: 'Buildings', disabled: !!pending },
+    { id: 'tower', label: 'Tower', disabled: !!pending },
+    { id: 'floors', label: 'Floors', disabled: !tower || !!pending },
   ];
 
   return (
@@ -158,7 +185,11 @@ export default function OfficeEditor({ model, canEdit }: { model: OfficeModel; c
           onEvent={dispatch}
           onSelect={select}
           onEditingChange={setEditing}
-          onPlace={(at) => setEditing(presetRing(preset, at, k))}
+          onPlace={(at) => {
+            const p = parsePreset(preset);
+            if (typeof p === 'string') { failed(p); return; }
+            setEditing(presetRing(p, at, k));
+          }}
           onMoveBy={(dx, dy) => setMoveOffset(([x, y]) => [x + dx, y + dy])}
         />
 

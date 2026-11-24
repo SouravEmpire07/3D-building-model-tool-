@@ -6,7 +6,8 @@ import type { Pt } from '@/lib/office/geometry';
 import { scaleFromTwoPoints } from '@/lib/office/outline';
 import { safeAction } from '@/lib/office/safe-action';
 import { imageDims } from '@/lib/image-dims';
-import { BUCKETS, fixedName, projectPath } from '@/lib/storage';
+import { BUCKETS, projectPath, uniqueName } from '@/lib/storage';
+import { sameProportions } from '@/lib/office/editor-rules';
 import {
   importSiteImageAction, moveAllAction, replaceSiteImageAction, setGridAction, setScaleAction,
 } from '@/server/office/actions/office-editor.actions';
@@ -67,6 +68,10 @@ export default function SiteSetup(p: Props) {
     const dims = picked.current;
     picked.current = null;
     if (!dims) { p.onError('That image could not be measured. Try another file.'); return; }
+    if (hasImage && !sameProportions(p.width, p.height, dims.width, dims.height)) {
+      p.onError('This image has different proportions from the current site plan, so the outlines cannot follow it. Use an image of the same area.');
+      return;
+    }
     if (!hasImage && p.towerCount > 0) {
       p.setPending({ url, width: dims.width, height: dims.height, mPerPx: null });
       p.onResetMove();
@@ -167,7 +172,9 @@ export default function SiteSetup(p: Props) {
             hint={hasImage ? `Coordinate space: ${p.width} × ${p.height} px` : 'Its natural pixel size becomes the coordinate space'}
             currentUrl={p.imageUrl}
             disabled={busy}
-            path={(file) => projectPath(p.companyId, p.projectId, fixedName('site-plan', file))}
+            // A unique name per upload: the database may still refuse it, and a refused
+            // image must never overwrite the plan the outlines are drawn on.
+            path={(file) => projectPath(p.companyId, p.projectId, uniqueName(file))}
             onPicked={async (file) => { picked.current = await imageDims(file); }}
             onUploaded={(url) => { void uploaded(url); }}
           />

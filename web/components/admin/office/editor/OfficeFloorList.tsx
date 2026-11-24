@@ -13,7 +13,8 @@ import {
 import type { Building, Floor } from '@/types/db';
 import type { OfficeFloor } from '@/types/office';
 import { FloorDetails } from './LevelDetails';
-import { OutlineTools, type Preset } from './TowerPanel';
+import { sharedOutline, type PresetText } from '@/lib/office/editor-rules';
+import { OutlineTools } from './TowerPanel';
 
 /**
  * A tower's floors: labels, per-range overrides of outline and height
@@ -38,8 +39,8 @@ type Props = {
   editing: Pt[] | null;
   canEdit: boolean;
   tool: Tool;
-  preset: Preset;
-  setPreset(p: Preset): void;
+  preset: PresetText;
+  setPreset(p: PresetText): void;
   onTool(t: Tool): void;
   onStartEdit(ring: Pt[]): void;
   onClearEditing(): void;
@@ -71,6 +72,7 @@ export default function OfficeFloorList(p: Props) {
 
   const [lo, hi] = from <= to ? [from, to] : [to, from];
   const inRange = p.floors.filter((f) => f.level >= lo && f.level <= hi);
+  const shared = sharedOutline(inRange, base);
   const stretched = outlineMode !== 'keep'
     ? inRange.filter((f) => {
       if (!f.plan_image_url || !(p.unitsOn.get(f.id) ?? 0)) return false;
@@ -136,9 +138,14 @@ export default function OfficeFloorList(p: Props) {
           </div>
           {outlineMode === 'draw' && (
             <div className="flex flex-col gap-2">
-              <div><button type="button" className="pj-btn pj-btn-sm" onClick={() => p.onStartEdit(base)}>Start from the base outline</button></div>
+              <div className="oe-row">
+                {shared && shared !== base && (
+                  <button type="button" className="pj-btn pj-btn-sm" onClick={() => p.onStartEdit(shared)}>Start from these floors&apos; outline</button>
+                )}
+                <button type="button" className="pj-btn pj-btn-sm" onClick={() => p.onStartEdit(base)}>Start from the base outline</button>
+              </div>
               <OutlineTools tool={p.tool} onTool={p.onTool} preset={p.preset} setPreset={p.setPreset} />
-              <p className="pj-micro">The base outline shows dashed on the pad.</p>
+              <p className="pj-micro">The base outline and the tower&apos;s own floor outlines show dashed on the pad.</p>
             </div>
           )}
           {stretched.length > 0 && (

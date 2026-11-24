@@ -21,7 +21,9 @@ export type EditorEvent =
   | { type: 'click'; at: Pt; nearFirst: boolean }
   | { type: 'enter' }
   | { type: 'backspace' }
-  | { type: 'escape' };
+  | { type: 'escape' }
+  /** The tools allowed right now changed (tab, mode): a tool not among them falls back to select. */
+  | { type: 'restrict'; allowed: Tool[] };
 
 export function initialEditor(): EditorState {
   return { tool: 'select', draft: [], scalePoints: [], closed: false };
@@ -33,6 +35,8 @@ export function reduce(s: EditorState, e: EditorEvent): EditorState {
       return { ...initialEditor(), tool: e.tool };
     case 'escape':
       return initialEditor();
+    case 'restrict':
+      return e.allowed.includes(s.tool) ? s : initialEditor();
     case 'click':
       if (s.tool === 'trace') {
         if (s.closed) return { ...s, draft: [e.at], closed: false };
