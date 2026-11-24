@@ -3,10 +3,19 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { bbox, type Pt } from '@/lib/office/geometry';
+import { bbox, polygonArea, type Pt } from '@/lib/office/geometry';
+import { OFFICE_STATUS_COLOR } from '@/lib/office/status';
+import { statusAdvice, type Advice } from '@/lib/office/status-advice';
+import { outlineToPlan } from '@/lib/office/units';
+import { safeAction } from '@/lib/office/safe-action';
+import { updateUnitShapeAction } from '@/server/office/actions/office-units.actions';
 import { closedOutline, initialEditor, reduce, type Tool } from '@/lib/office/editor-state';
 import { growSpace, parsePreset, tapSelection, type PresetText } from '@/lib/office/editor-rules';
-import type { OfficeModel } from '@/types/office';
+import type { Unit } from '@/types/db';
+import type { OfficeLease, OfficeLeaseDocument, OfficeModel } from '@/types/office';
+import LeasePanel from './LeasePanel';
+import UnitEditor from './UnitEditor';
+import UnitsPanel from './UnitsPanel';
 import BuildingsPanel from './BuildingsPanel';
 import OfficeFloorList from './OfficeFloorList';
 import ShapePad, { type PadOutline } from './ShapePad';
@@ -24,7 +33,7 @@ import './editor.css';
  * what the database holds.
  */
 
-type Tab = 'site' | 'buildings' | 'tower' | 'floors';
+type Tab = 'site' | 'buildings' | 'tower' | 'floors' | 'units';
 type Msg = { text: string; ok: boolean } | null;
 
 const HINTS: Partial<Record<Tool, string>> = {
@@ -36,7 +45,18 @@ const HINTS: Partial<Record<Tool, string>> = {
   lshape: 'Click where the L-shape should go.',
 };
 
-export default function OfficeEditor({ model, canEdit }: { model: OfficeModel; canEdit: boolean }) {
+export default function OfficeEditor({
+  model, canEdit, canSetStatus, leases, documents, today,
+}: {
+  model: OfficeModel;
+  canEdit: boolean;
+  /** Viewers and up may change a unit's status (the database guard allows status only). */
+  canSetStatus: boolean;
+  /** Editors only; null for viewers (they never get leases). */
+  leases: OfficeLease[] | null;
+  documents: OfficeLeaseDocument[] | null;
+  today: string;
+}) {
   const router = useRouter();
   const { project, office } = model;
   const k = Number(office.site_m_per_px) || 1;
@@ -51,6 +71,9 @@ export default function OfficeEditor({ model, canEdit }: { model: OfficeModel; c
   const [msg, setMsg] = useState<Msg>(null);
   const [pending, setPending] = useState<PendingImport | null>(null);
   const [moveOffset, setMoveOffset] = useState<Pt>([0, 0]);
+  const [unitsTower, setUnitsTower] = useState<string | null>(null);
+  const [unitsFloor, setUnitsFloor] = useState<string | null>(null);
+  const [selectedUnit, setSelectedUnit] = useState<string | null>(null);
 
   const towers = useMemo(
     () => model.buildings.filter((b) => Array.isArray(b.footprint) && b.footprint.length >= 3),
@@ -74,12 +97,62 @@ export default function OfficeEditor({ model, canEdit }: { model: OfficeModel; c
   }, [traced]);
 
   // Moving away from a tower or tab drops an unsaved outline.
-  useEffect(() => { setEditing(null); setDrawFloors(false); }, [selected, tab]);
+  useEffect(() => { setEditing(null); setDrawFloors(false); }, [selected, tab, selectedUnit, unitsFloor]);
+
+  // ── Units tab (Phase 4): the chosen floor's plan, its units and their leases ──
+  const officeUnits = useMemo(() => new Map(model.officeUnits.map((o) => [o.unit_id, o])), [model.officeUnits]);
+  const codeOf = useMemo(() => new Map(model.officeBuildings.map((o) => [o.building_id, o.code])), [model.officeBuildings]);
+  const leasesByUnit = useMemo(() => {
+    const m = new Map<string, OfficeLease[]>();
+    for (const l of leases ?? []) m.set(l.unit_id, [...(m.get(l.unit_id) ?? []), l]);
+    return m;
+  }, [leases]);
+  const adviceFor = (u: Unit): Advice => {
+    const o = officeUnits.get(u.id);
+    return leases && o ? statusAdvice(o.office_status, o.seat_capacity, leasesByUnit.get(u.id) ?? [], today) : null;
+  };
+  const mismatch = useMemo(() => {
+    if (!leases) return null;
+    const byFloor = new Map<string, number>();
+    const byTower = new Map<string, number>();
+    let total = 0;
+    for (const u of model.units) {
+      const o = officeUnits.get(u.id);
+      if (!o || !statusAdvice(o.office_status, o.seat_capacity, leasesByUnit.get(u.id) ?? [], today)?.mismatch) continue;
+      total++;
+      if (u.floor_id) byFloor.set(u.floor_id, (byFloor.get(u.floor_id) ?? 0) + 1);
+      if (u.building_id) byTower.set(u.building_id, (byTower.get(u.building_id) ?? 0) + 1);
+    }
+    return { byFloor, byTower, total };
+  }, [leases, model.units, officeUnits, leasesByUnit, today]);
+
+  const plan = useMemo(() => {
+    const f = model.floors.find((x) => x.id === unitsFloor);
+    const b = f && model.buildings.find((x) => x.id === f.building_id);
+    if (!f || !b || !Array.isArray(b.footprint) || b.footprint.length < 3) return null;
+    const ring = (Array.isArray(f.outline) && f.outline.length >= 3 ? f.outline : b.footprint) as Pt[];
+    const bb = bbox(ring);
+    const w = f.plan_width ?? Math.max(1, Math.ceil((bb.x1 - bb.x0) * k * 10));
+    const h = f.plan_height ?? Math.max(1, Math.ceil((bb.y1 - bb.y0) * k * 10));
+    return {
+      floor: f, w, h, ring: outlineToPlan(ring, w, h),
+      mx: ((bb.x1 - bb.x0) * k) / w, my: ((bb.y1 - bb.y0) * k) / h,
+    };
+  }, [model.floors, model.buildings, unitsFloor, k]);
+  const shapeOf = useMemo(() => {
+    const m = new Map<string, Pt[]>();
+    for (const s of model.shapes) if (s.floor_id && (s.is_primary || !m.has(s.unit_id))) m.set(s.unit_id, s.polygon as Pt[]);
+    return m;
+  }, [model.shapes]);
+  const floorUnits = useMemo(() => model.units.filter((u) => u.floor_id === unitsFloor), [model.units, unitsFloor]);
+  const unit = floorUnits.find((u) => u.id === selectedUnit) ?? null;
+  const inUnits = tab === 'units' && !!plan;
 
   // Without a saved site size the pad's space follows the towers, but it only
   // ever grows: otherwise each save would refit the pad and lose the zoom.
   const grown = useRef<{ w: number; h: number } | null>(null);
   const space = useMemo(() => {
+    if (inUnits && plan) return { w: plan.w, h: plan.h };
     if (pending) return { w: pending.width, h: pending.height };
     if (project.site_plan_width && project.site_plan_height) return { w: project.site_plan_width, h: project.site_plan_height };
     let next = { w: Math.round(300 / k), h: Math.round(200 / k) };
@@ -89,7 +162,7 @@ export default function OfficeEditor({ model, canEdit }: { model: OfficeModel; c
     }
     grown.current = growSpace(grown.current, next);
     return grown.current;
-  }, [pending, project.site_plan_width, project.site_plan_height, towers, k]);
+  }, [inUnits, plan, pending, project.site_plan_width, project.site_plan_height, towers, k]);
 
   const show = (ring: Pt[]): Pt[] => {
     if (pending) {
@@ -121,7 +194,7 @@ export default function OfficeEditor({ model, canEdit }: { model: OfficeModel; c
     }
   }
 
-  const drawing = canEdit && ((tab === 'tower' && (creating || !!tower)) || (tab === 'floors' && drawFloors));
+  const drawing = canEdit && ((tab === 'tower' && (creating || !!tower)) || (tab === 'floors' && drawFloors) || inUnits);
   const enabled = new Set<Tool>(
     !canEdit ? ['select'] : drawing ? ['select', 'rectangle', 'lshape', 'trace'] : tab === 'site' ? ['select', 'moveAll', 'scale'] : ['select'],
   );
@@ -143,6 +216,11 @@ export default function OfficeEditor({ model, canEdit }: { model: OfficeModel; c
   function select(hit: string | null) {
     // While a site plan is being brought in, nothing else may change (design D12).
     if (pending) return;
+    if (tab === 'units') {
+      const id = tapSelection({ editing: !!editing, hit, selected: selectedUnit });
+      if (id !== 'keep') setSelectedUnit(id);
+      return;
+    }
     const id = tapSelection({ editing: !!editing || (creating && hit === null), hit, selected });
     if (id === 'keep') return;
     setSelected(id);
@@ -155,6 +233,7 @@ export default function OfficeEditor({ model, canEdit }: { model: OfficeModel; c
     { id: 'buildings', label: 'Buildings', disabled: !!pending },
     { id: 'tower', label: 'Tower', disabled: !!pending },
     { id: 'floors', label: 'Floors', disabled: !tower || !!pending },
+    { id: 'units', label: 'Units', disabled: !!pending },
   ];
 
   return (
@@ -175,9 +254,15 @@ export default function OfficeEditor({ model, canEdit }: { model: OfficeModel; c
         <ShapePad
           width={space.w}
           height={space.h}
-          imageUrl={pending?.url ?? project.site_plan_image_url}
-          mPerPx={pending?.mPerPx ?? k}
-          outlines={outlines}
+          imageUrl={inUnits ? plan!.floor.plan_image_url : pending?.url ?? project.site_plan_image_url}
+          mPerPx={inUnits ? plan!.mx : pending?.mPerPx ?? k}
+          outlines={inUnits ? [
+            { id: 'floor-ring', name: '', ring: plan!.ring, selected: false, ghost: true },
+            ...floorUnits.filter((u) => shapeOf.has(u.id) && !(editing && u.id === selectedUnit)).map((u) => ({
+              id: u.id, name: u.identifier, ring: shapeOf.get(u.id)!, selected: u.id === selectedUnit,
+              fill: OFFICE_STATUS_COLOR[officeUnits.get(u.id)?.office_status ?? 'available'],
+            })),
+          ] : outlines}
           editing={editing}
           state={editor}
           readOnly={!canEdit}
@@ -188,7 +273,7 @@ export default function OfficeEditor({ model, canEdit }: { model: OfficeModel; c
           onPlace={(at) => {
             const p = parsePreset(preset);
             if (typeof p === 'string') { failed(p); return; }
-            setEditing(presetRing(p, at, k));
+            setEditing(presetRing(p, at, inUnits ? plan!.mx : k));
           }}
           onMoveBy={(dx, dy) => setMoveOffset(([x, y]) => [x + dx, y + dy])}
         />
@@ -275,6 +360,76 @@ export default function OfficeEditor({ model, canEdit }: { model: OfficeModel; c
                 />
               ) : (
                 !canEdit && <p className="pj-micro px-4 py-3">Click a tower on the pad.</p>
+              )}
+            </>
+          )}
+
+          {tab === 'units' && (
+            <>
+              <UnitsPanel
+                projectId={project.id}
+                towers={towers}
+                towerId={unitsTower}
+                setTowerId={(id) => { setUnitsTower(id); setUnitsFloor(null); setSelectedUnit(null); }}
+                floors={model.floors.filter((f) => f.building_id === unitsTower)}
+                floorId={unitsFloor}
+                setFloorId={(id) => { setUnitsFloor(id); setSelectedUnit(null); }}
+                code={unitsTower ? codeOf.get(unitsTower) ?? null : null}
+                level={plan?.floor.level ?? null}
+                planRing={plan?.ring ?? null}
+                units={floorUnits}
+                officeUnits={officeUnits}
+                selectedUnit={selectedUnit}
+                setSelectedUnit={setSelectedUnit}
+                editing={editing}
+                canEdit={canEdit}
+                tool={editor.tool}
+                onTool={setTool}
+                preset={preset}
+                setPreset={setPreset}
+                mismatchByFloor={mismatch?.byFloor ?? new Map()}
+                mismatchByTower={mismatch?.byTower ?? new Map()}
+                mismatchTotal={mismatch ? mismatch.total : null}
+                adviceFor={adviceFor}
+                onClearEditing={() => setEditing(null)}
+                onSaved={(text, id) => { setMsg({ text, ok: true }); setTool('select'); if (id !== undefined) setSelectedUnit(id); router.refresh(); }}
+                onError={failed}
+              />
+              {unit && plan && (
+                <UnitEditor
+                  key={`${unit.id}:${unit.updated_at}`}
+                  projectId={project.id}
+                  unit={unit}
+                  office={officeUnits.get(unit.id)}
+                  nn={unit.number.slice(unit.number.indexOf('-') + 3)}
+                  drawnAreaSqft={polygonArea(shapeOf.get(unit.id) ?? []) * plan.mx * plan.my * 10.7639}
+                  shapeEdited={!!editing}
+                  advice={adviceFor(unit)}
+                  canEdit={canEdit}
+                  canSetStatus={canSetStatus}
+                  onStartEdit={() => { const s = shapeOf.get(unit.id); if (s) { setEditing(s); setTool('select'); } }}
+                  onSaveShape={async () => {
+                    if (!editing) return;
+                    const r = await safeAction(updateUnitShapeAction({ projectId: project.id, unitId: unit.id, polygon: editing }));
+                    if (r.ok) { setEditing(null); saved('Shape saved.'); } else failed(r.error);
+                  }}
+                  onSaved={(text, deleted) => { if (deleted) setSelectedUnit(null); saved(text); }}
+                  onError={failed}
+                />
+              )}
+              {unit && leases && documents && (
+                <LeasePanel
+                  key={unit.id}
+                  projectId={project.id}
+                  companyId={project.company_id}
+                  unitId={unit.id}
+                  seatCapacity={officeUnits.get(unit.id)?.seat_capacity ?? null}
+                  leases={leasesByUnit.get(unit.id) ?? []}
+                  documents={documents}
+                  today={today}
+                  onSaved={saved}
+                  onError={failed}
+                />
               )}
             </>
           )}

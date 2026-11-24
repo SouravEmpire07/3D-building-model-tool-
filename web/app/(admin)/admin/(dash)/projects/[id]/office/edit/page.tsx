@@ -3,6 +3,7 @@ import { CAN_WRITE_RANK, projectRank, requireMember } from '@/lib/admin';
 import { createServerClient } from '@/lib/supabase/server';
 import { officeModelRepository } from '@/server/office/repositories/office-model.repository';
 import { getOfficeModel } from '@/server/office/services/office-model.service';
+import { officeLeasesRepository } from '@/server/office/repositories/office-leases.repository';
 import OfficeEditor from '@/components/admin/office/editor/OfficeEditor';
 import type { Project } from '@/types/db';
 import '@/components/admin/project/project.css';
@@ -26,8 +27,18 @@ export default async function OfficeEditorPage({ params }: { params: Promise<{ i
   const rank = await projectRank(ctx, project);
   if (rank === 0) notFound();
 
-  const loaded = await getOfficeModel(officeModelRepository(db), project.id, { withPrivate: false });
+  const modelRepo = officeModelRepository(db);
+  const loaded = await getOfficeModel(modelRepo, project.id, { withPrivate: false });
   if (!loaded) notFound();
+  const canEdit = rank >= CAN_WRITE_RANK;
+  // Leases and their documents only for editors and above (decision 13); RLS refuses them to viewers anyway.
+  const [leases, documents] = canEdit
+    ? await Promise.all([modelRepo.listLeases(project.id), officeLeasesRepository(db).listLeaseDocuments(project.id)])
+    : [null, null];
+  const today = new Date().toISOString().slice(0, 10);
 
-  return <OfficeEditor model={loaded.model} canEdit={rank >= CAN_WRITE_RANK} />;
+  return (
+    <OfficeEditor model={loaded.model} canEdit={canEdit} canSetStatus={rank >= 1}
+      leases={leases} documents={documents} today={today} />
+  );
 }

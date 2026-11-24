@@ -18,7 +18,11 @@ import type { EditorEvent, EditorState } from '@/lib/office/editor-state';
  * events. Phase 4 reuses this pad on floor plans.
  */
 
-export type PadOutline = { id: string; name: string; ring: Pt[]; selected: boolean; ghost?: boolean };
+export type PadOutline = {
+  id: string; name: string; ring: Pt[]; selected: boolean; ghost?: boolean;
+  /** Fill colour (units use their status colour); towers default to the massing grey. */
+  fill?: string;
+};
 
 type Props = {
   width: number;
@@ -208,7 +212,7 @@ export default function ShapePad(p: Props) {
               key={o.id}
               points={pts(o.ring)}
               data-outline={o.ghost ? undefined : o.id}
-              fill={o.ghost ? 'none' : o.selected ? SELECT : '#9aa3b1'}
+              fill={o.ghost ? 'none' : o.selected ? SELECT : o.fill ?? '#9aa3b1'}
               fillOpacity={o.ghost ? 0 : o.selected ? 0.22 : 0.45}
               stroke={o.selected ? SELECT : '#6e7787'}
               strokeWidth={o.selected ? 2 : 1}

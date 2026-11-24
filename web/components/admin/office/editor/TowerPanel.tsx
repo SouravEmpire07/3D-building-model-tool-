@@ -8,6 +8,7 @@ import type { Tool } from '@/lib/office/editor-state';
 import {
   createTowerAction, deleteTowerAction, setFloorCountAction, updateTowerAction,
 } from '@/server/office/actions/office-editor.actions';
+import { setTowerCodeAction } from '@/server/office/actions/office-units.actions';
 import type { Block, Building, Floor } from '@/types/db';
 import type { OfficeBuilding } from '@/types/office';
 import type { Preset, PresetText } from '@/lib/office/editor-rules';
@@ -96,6 +97,7 @@ export default function TowerPanel(p: Props) {
   const [above, setAbove] = useState(String(t ? Math.max(0, ...levels.filter((l) => l >= 0).map((l) => l + 1)) : 8));
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState(p.details?.code ?? '');
 
   const outline = p.editing ?? ((t?.footprint as Pt[] | null) ?? null);
   const area = outline ? polygonArea(toMetres(outline, p.mPerPx)) : 0;
@@ -176,6 +178,26 @@ export default function TowerPanel(p: Props) {
           </div>
         )}
       </section>
+
+      {t && (
+        <section className="oe-section">
+          <h3 className="pj-h3">Code</h3>
+          <p className="pj-micro">Units are named CODE-FFNN, so floor 3, unit 01 of C4 is C4-0301. Changing the code renames this tower&apos;s units.</p>
+          <div className="oe-row">
+            <label><span className="pj-label">Code</span>
+              <input className="pj-field oe-num" disabled={!p.canEdit} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} /></label>
+            {p.canEdit && (
+              <button type="button" className="pj-btn" disabled={busy || !code.trim() || code === (p.details?.code ?? '')}
+                onClick={async () => {
+                  const r = await go(setTowerCodeAction({ projectId: p.projectId, buildingId: t.id, code }));
+                  if (r.ok) p.onSaved('Code saved.');
+                }}>
+                Save code
+              </button>
+            )}
+          </div>
+        </section>
+      )}
 
       {t && (
         <section className="oe-section">
