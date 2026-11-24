@@ -48,6 +48,8 @@ export type OfficeBuilding = {
   total_area_sqft: number | null;
   year_built: number | null;
   amenities: string[] | null;
+  /** Short tower code used in unit names CODE-FFNN (Phase 4). */
+  code: string | null;
   updated_at: string;
 };
 
@@ -83,6 +85,8 @@ export type OfficeUnit = {
   asking_rent: number | null;
   asking_rent_basis: OfficeRentBasis | null;
   asking_deposit: number | null;
+  /** True when units.area_sqft was typed and must not follow the drawn shape (Phase 4). */
+  area_is_typed: boolean;
   updated_at: string;
 };
 

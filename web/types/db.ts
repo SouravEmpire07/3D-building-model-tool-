@@ -424,6 +424,14 @@ export type Database = {
         };
         Returns: number;
       };
+      office_create_units: {
+        Args: { p_floor: string; p_units: { nn: string; polygon: Polygon; unit_type: string; seat_capacity: number | null }[] };
+        Returns: string[];
+      };
+      office_update_unit_shape: { Args: { p_unit: string; p_polygon: Polygon }; Returns: undefined };
+      office_rename_unit: { Args: { p_unit: string; p_nn: string }; Returns: undefined };
+      office_delete_unit: { Args: { p_unit: string }; Returns: undefined };
+      office_set_tower_code: { Args: { p_building: string; p_code: string }; Returns: undefined };
       office_set_floor_plan: {
         Args: { p_floor: string; p_url: string | null; p_width: number | null; p_height: number | null };
         Returns: undefined;
