@@ -41,17 +41,17 @@ export default function OfficeViewer({
     const tower = v.kind === 'compound' ? null : scene.towers.find((t) => t.id === v.towerId);
     if (!tower) {
       const pts: P3[] = scene.site.map(([x, y]) => [x, y, 0]);
-      for (const t of scene.towers) for (const [x, y] of t.ring) pts.push([x, y, 0], [x, y, t.height]);
+      for (const t of scene.towers) for (const f of t.floors) for (const [x, y] of f.ring) pts.push([x, y, f.z0], [x, y, f.z]);
       return pts;
     }
-    if (v.kind === 'tower') return tower.ring.flatMap(([x, y]) => [[x, y, 0], [x, y, tower.height]] as P3[]);
+    if (v.kind === 'tower') return tower.floors.flatMap((f) => f.ring.flatMap(([x, y]) => [[x, y, f.z0], [x, y, f.z]] as P3[]));
     const floor = tower.floors.find((f) => f.id === (v.kind === 'compound' ? '' : (v as { floorId: string }).floorId));
     if (!floor) return tower.ring.map(([x, y]) => [x, y, 0]);
     if (v.kind === 'unit') {
       const unit = floor.units.find((u) => u.id === v.unitId);
       if (unit) return unit.poly.map(([x, y]) => [x, y, floor.z]);
     }
-    return tower.ring.map(([x, y]) => [x, y, floor.z]);
+    return floor.ring.map(([x, y]) => [x, y, floor.z]);
   }, [scene]);
 
   const go = useCallback((v: View, instant = false) => {

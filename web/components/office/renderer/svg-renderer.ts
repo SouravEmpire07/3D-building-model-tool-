@@ -1,6 +1,7 @@
 import { centroid, type Pt } from '@/lib/office/geometry';
 import { orderBackToFront, visibleWalls } from '@/lib/office/massing';
 import { project, toScreen, type Camera, type Viewport } from '@/lib/office/projection';
+import { slabsOf } from '@/lib/office/slabs';
 import { OFFICE_STATUS_COLOR } from '@/lib/office/status';
 import { plateFill } from './plate-fill';
 import type { RenderInput } from './types';
@@ -90,36 +91,43 @@ export class SvgRenderer {
       const isFocus = t.id === focus;
       if (alpha < 0.02 && !(isFocus && planMix > 0)) continue;
 
-      if (alpha >= 0.02) {
-        let strong = '';
-        let weak = '';
-        for (const w of visibleWalls(t.ring, cam.yaw)) {
-          const d = this.quad(cam, w.a, w.b, 0, t.height);
-          if (w.strong) strong += d; else weak += d;
+      // One block of walls per run of identical floors (a podium and the tower
+      // above it are two), bottom to top, each followed by its own plates, so
+      // an upper slab paints over the roof of the one below.
+      const byId = new Map(t.floors.map((f, idx) => [f.id, { f, idx }]));
+      for (const slab of slabsOf(t)) {
+        if (alpha >= 0.02) {
+          let strong = '';
+          let weak = '';
+          for (const w of visibleWalls(slab.ring, cam.yaw)) {
+            const d = this.quad(cam, w.a, w.b, slab.z0, slab.z1);
+            if (w.strong) strong += d; else weak += d;
+          }
+          if (strong) this.attrs(this.take('mass', 'path'), { d: strong, fill: C.wall, stroke: 'none', opacity: alpha.toFixed(3), 'data-tower': t.id, 'data-floor': '' });
+          if (weak) this.attrs(this.take('mass', 'path'), { d: weak, fill: C.wall2, stroke: 'none', opacity: alpha.toFixed(3), 'data-tower': t.id, 'data-floor': '' });
         }
-        if (strong) this.attrs(this.take('mass', 'path'), { d: strong, fill: C.wall, stroke: 'none', opacity: alpha.toFixed(3), 'data-tower': t.id, 'data-floor': '' });
-        if (weak) this.attrs(this.take('mass', 'path'), { d: weak, fill: C.wall2, stroke: 'none', opacity: alpha.toFixed(3), 'data-tower': t.id, 'data-floor': '' });
-      }
 
-      t.floors.forEach((f, idx) => {
-        const isSel = f.id === selFloor && isFocus;
-        const isTop = idx === t.floors.length - 1;
-        let pa = alpha;
-        if (planMix > 0 && isFocus && selFloor) pa = isSel ? Math.max(alpha, planMix) : alpha * (1 - planMix);
-        if (pa < 0.02) return;
-        const fill = plateFill({ isSel, isTop, planMix, tint, tally: f.tally });
-        this.attrs(this.take('mass', 'path'), {
-          d: this.ring(cam, t.ring, f.z),
-          fill,
-          opacity: (isSel ? pa : pa * (isTop ? 1 : 0.96)).toFixed(3),
-          stroke: isSel ? C.select : C.edge,
-          'stroke-width': isSel ? '1.4' : '0.5',
-          'stroke-opacity': isSel ? '1' : (0.5 * pa).toFixed(3),
-          'data-tower': t.id,
-          'data-floor': f.id,
-          style: 'cursor:pointer',
-        });
-      });
+        for (const id of slab.floorIds) {
+          const { f, idx } = byId.get(id)!;
+          const isSel = f.id === selFloor && isFocus;
+          const isTop = idx === t.floors.length - 1;
+          let pa = alpha;
+          if (planMix > 0 && isFocus && selFloor) pa = isSel ? Math.max(alpha, planMix) : alpha * (1 - planMix);
+          if (pa < 0.02) continue;
+          const fill = plateFill({ isSel, isTop, planMix, tint, tally: f.tally });
+          this.attrs(this.take('mass', 'path'), {
+            d: this.ring(cam, f.ring, f.z),
+            fill,
+            opacity: (isSel ? pa : pa * (isTop ? 1 : 0.96)).toFixed(3),
+            stroke: isSel ? C.select : C.edge,
+            'stroke-width': isSel ? '1.4' : '0.5',
+            'stroke-opacity': isSel ? '1' : (0.5 * pa).toFixed(3),
+            'data-tower': t.id,
+            'data-floor': f.id,
+            style: 'cursor:pointer',
+          });
+        }
+      }
 
       if (view.kind === 'compound' && massAlpha > 0.4) {
         const c = centroid(t.ring);
