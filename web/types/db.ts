@@ -401,6 +401,33 @@ export type Database = {
         Returns: undefined;
       };
       office_move_all: { Args: { p_project: string; p_dx: number; p_dy: number }; Returns: undefined };
+      office_create_tower: {
+        Args: {
+          p_project: string; p_block: string | null; p_name: string; p_kind: BuildingKind; p_footprint: Polygon;
+          p_floor_height_m: number; p_basements: number; p_above: number;
+        };
+        Returns: string;
+      };
+      office_update_tower: {
+        Args: {
+          p_building: string; p_name: string; p_block: string | null; p_kind: BuildingKind;
+          p_footprint: Polygon; p_floor_height_m: number;
+        };
+        Returns: undefined;
+      };
+      office_set_floor_count: { Args: { p_building: string; p_basements: number; p_above: number }; Returns: undefined };
+      office_delete_tower: { Args: { p_building: string }; Returns: undefined };
+      office_apply_floor_range: {
+        Args: {
+          p_building: string; p_from: number; p_to: number; p_outline: Polygon | null; p_clear_outline: boolean;
+          p_height: number | null; p_clear_height: boolean;
+        };
+        Returns: number;
+      };
+      office_set_floor_plan: {
+        Args: { p_floor: string; p_url: string | null; p_width: number | null; p_height: number | null };
+        Returns: undefined;
+      };
     };
     Enums: {
       unit_status: UnitStatus; project_kind: ProjectKind; building_kind: BuildingKind;
