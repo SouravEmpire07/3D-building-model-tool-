@@ -17,6 +17,8 @@ import json
 import math
 import os
 import sys
+from decimal import Decimal, ROUND_HALF_UP
+from fractions import Fraction
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', 'office_demo_manyata.sql')
@@ -68,6 +70,120 @@ def split_x(p, fractions):
 
 def r1(p):
     return [[round(x, 1), round(y, 1)] for x, y in p]
+
+
+# ── modelled unit split (docs/superpowers/specs/2026-11-24-manyata-unit-split.md) ──
+# Every tower without a curated `split` gets n parts per floor by floor-plate size.
+# All three implementations (this seed, the live transform, the checks) must agree,
+# so the arithmetic is exact: rationals for areas/shares, half-away-from-zero rounding.
+
+SPLIT_RULE = 'manyata-unit-split v1 (docs/superpowers/specs/2026-11-24-manyata-unit-split.md)'
+EXPECTED = os.path.join(HERE, 'split_expected.json')
+
+
+def parts_for(plate):
+    return 1 if plate <= 40000 else 2 if plate <= 60000 else 3
+
+
+def half_up(v, places=1):
+    """round(v, places) with ties away from zero, as a Decimal. A float goes through 15
+    significant digits first (what Postgres does casting float8 to numeric)."""
+    if isinstance(v, float):
+        v = Decimal(format(v, '.15g'))
+    elif isinstance(v, Fraction):
+        v = Decimal(v.numerator) / Decimal(v.denominator)
+    return Decimal(v).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
+
+
+def exact_area(p):
+    """Shoelace area of a polygon of 1-decimal coordinates, as an exact Fraction."""
+    q = [(Fraction(str(x)), Fraction(str(y))) for x, y in p]
+    s = Fraction(0)
+    for i in range(len(q)):
+        (ax, ay), (bx, by) = q[i], q[(i + 1) % len(q)]
+        s += ax * by - bx * ay
+    return abs(s) / 2
+
+
+def floor_polygon(ring, pw, ph):
+    """The whole-floor unit polygon exactly as the SQL below computes it from the outline
+    (numeric arithmetic, round half away from zero) — the polygon the split starts from."""
+    q = [(Fraction(str(x)), Fraction(str(y))) for x, y in ring]
+    x0, x1 = min(p[0] for p in q), max(p[0] for p in q)
+    y0, y1 = min(p[1] for p in q), max(p[1] for p in q)
+    return [[float(half_up((x - x0) * pw / (x1 - x0))), float(half_up((y - y0) * ph / (y1 - y0)))] for x, y in q]
+
+
+def clip(p, axis, c, keep_high):
+    """Sutherland–Hodgman against the half-plane coord[axis] >= c (keep_high) or <= c."""
+    inside = (lambda q: q[axis] >= c) if keep_high else (lambda q: q[axis] <= c)
+    out = []
+    for i in range(len(p)):
+        cur, prev = p[i], p[i - 1]
+        if inside(cur) != inside(prev):
+            t = (c - prev[axis]) / (cur[axis] - prev[axis])
+            pt = [0.0, 0.0]
+            pt[axis] = c
+            pt[1 - axis] = prev[1 - axis] + t * (cur[1 - axis] - prev[1 - axis])
+            out.append(pt)
+        if inside(cur):
+            out.append(list(cur))
+    return out
+
+
+def split_floor(poly, n, tag):
+    """n pieces of the floor polygon: vertical cuts if its bbox is at least as wide as
+    tall (pieces left → right), else horizontal (top → bottom); 1-decimal coordinates."""
+    xs, ys = [q[0] for q in poly], [q[1] for q in poly]
+    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+    axis, lo, hi = (0, x0, x1) if (x1 - x0) >= (y1 - y0) else (1, y0, y1)
+    cuts = [lo] + [lo + k * (hi - lo) / n for k in range(1, n)] + [hi]
+    pieces = []
+    for a, b in zip(cuts, cuts[1:]):
+        raw = clip(clip(poly, axis, a, True), axis, b, False)
+        piece = []
+        for q in raw:
+            if not piece or abs(q[0] - piece[-1][0]) >= 1e-9 or abs(q[1] - piece[-1][1]) >= 1e-9:
+                piece.append(q)
+        piece = [[float(half_up(x)) + 0.0, float(half_up(y)) + 0.0] for x, y in piece]
+        # the spec drops consecutive duplicates (raw, before rounding) only; refuse the
+        # cases it leaves open rather than guess: a wrap-around or post-rounding duplicate
+        for i in range(len(piece)):
+            if piece[i] == piece[i - 1]:
+                raise SystemExit(f'{tag}: piece {len(pieces) + 1} has a repeated vertex {piece[i]} — rule is silent')
+        if len(piece) < 3 or exact_area(piece) < Fraction(1, 10 ** 6):
+            raise SystemExit(f'{tag}: degenerate piece {len(pieces) + 1}: {piece}')
+        pieces.append(piece)
+    return pieces
+
+
+def allocate(total, shares):
+    """Largest remainder of an integer total over exact shares; ties to the lower index."""
+    if total is None:
+        return [None] * len(shares)
+    raw = [total * s for s in shares]
+    base = [math.floor(r) for r in raw]
+    order = sorted(range(len(shares)), key=lambda i: (-(raw[i] - base[i]), i))
+    for i in order[:total - sum(base)]:
+        base[i] += 1
+    return base
+
+
+def fit_seats(seats, caps):
+    """Move seats above a part's capacity, one at a time, to the lowest-index part with room."""
+    seats = list(seats)
+    for i in range(len(seats)):
+        while seats[i] is not None and caps[i] is not None and seats[i] > caps[i]:
+            j = next(j for j in range(len(seats)) if seats[j] < caps[j])
+            seats[i] -= 1
+            seats[j] += 1
+    return seats
+
+
+def split_shares(pieces):
+    """Area share of each (rounded) piece, exact."""
+    areas = [exact_area(p) for p in pieces]
+    return [a / sum(areas) for a in areas]
 
 
 # ── inputs ───────────────────────────────────────────────────────────────────
@@ -133,8 +249,9 @@ def main():
 
     # Compact payload: per tower the outline, the floor plate and (for split
     # towers) the cut pieces ONCE; per unit only what differs. Area, seats,
-    # unit type and lease dates are derived in SQL from these.
-    parcels, out_towers, units = [], [], []
+    # unit type and lease dates are derived in SQL from these. Towers with the
+    # modelled split also carry their part areas / capacities / lease seats.
+    parcels, out_towers, units, expected = [], [], [], []
     leases = occupied_n = available_n = 0
     counts = {}
     for order, t in enumerate(towers):
@@ -154,19 +271,41 @@ def main():
         pieces = split_x(floor_poly, SPLITS[r['split']]) if r['split'] else None
         total = sum(area(p) for p in pieces) if pieces else 1
         tenants = [x for x in r['tenants'].split('|') if x]
-        out_towers.append({
+        tw = {
             'c': r['code'], 'n': r['name'], 'p': r['parcel'], 'k': r['kind'], 'fp': ring,
             'pw': pw, 'ph': ph,
             'l': levels, 'pl': plate, 'y': int(r['year']), 'o': order,
             'pc': [r1(p) for p in pieces] if pieces else None,
             'sh': [round(area(p) / total, 6) for p in pieces] if pieces else [1],
             'cl': tenants,
-        })
+        }
+        out_towers.append(tw)
         if r['kind'] != 'tower' or plate == 0:
             continue
 
+        modelled = not r['split']                       # the modelled split (spec) applies
+        if modelled:
+            # the whole-floor unit as the seed has always made it (area = plate, seats =
+            # area / 100, one lease per let floor for all its seats), cut into n parts
+            n = parts_for(plate)
+            whole = floor_polygon(ring, pw, ph)
+            capacity = max(1, int(half_up(Decimal(plate) / 100, 0)))
+            parts = split_floor(whole, n, r['code']) if n > 1 else [whole]
+            shares = split_shares(parts)
+            p_area, p_cap = allocate(plate, shares), allocate(capacity, shares)
+            p_seats = fit_seats(allocate(capacity, shares), p_cap)
+            if n > 1:
+                tw.update({'pc': parts, 'ar': p_area, 'se': p_cap, 'ls': p_seats})
+
         for level in range(levels):
-            for idx in range(1, (len(pieces) if pieces else 1) + 1):
+            n_units = n if modelled else (len(pieces) if pieces else 1)
+            for idx in range(1, n_units + 1):
+                if modelled and idx > 1:                # new parts copy part 1 (the floor's old unit)
+                    u = [level, idx] + u[2:]
+                    counts[u[2]] = counts.get(u[2], 0) + 1
+                    units.append([r['code']] + u)
+                    leases += u[6] >= 0
+                    continue
                 a = avail_map.get((r['code'], level, None)) or avail_map.get((r['code'], level, idx))
                 blocked = r['code'] == 'H1' or (r['code'] == 'L6' and level == 10 and idx == 1)
                 if blocked:
@@ -183,6 +322,16 @@ def main():
                     u = [level, idx, 'n' if occupied_n % 9 == 0 else 'o', 'f', 0, None, ci]
                 counts[u[2]] = counts.get(u[2], 0) + 1
                 units.append([r['code']] + u)
+            if modelled:
+                ci = u[6]
+                for k in range(n):
+                    expected.append({
+                        'number': f"{r['code']}-{level:02d}{k + 1:02d}", 'code': r['code'], 'level': level,
+                        'part': k + 1, 'parts': n, 'polygon': parts[k],
+                        'area_sqft': p_area[k], 'seat_capacity': p_cap[k],
+                        'office_status': STATUS[u[2]], 'unit_type': 'part_floor' if n > 1 else 'whole_floor',
+                        'leases': [{'client_name': tenants[ci], 'seats': p_seats[k]}] if ci >= 0 else [],
+                    })
 
     payload = {
         'sw': site_w, 'sh': site_h, 'parcels': parcels, 'towers': out_towers, 'units': units,
@@ -192,13 +341,31 @@ def main():
     sql = TEMPLATE.replace('__PAYLOAD__', js)
     with open(OUT, 'w', encoding='utf-8', newline='\n') as f:
         f.write(sql)
+    write_expected(expected)
 
-    names = {'a': 'available', 'r': 'reserved', 'o': 'occupied', 'n': 'notice', 'b': 'blocked'}
     floors = sum(t['l'] for t in out_towers)
     print(f'wrote {os.path.normpath(OUT)} ({os.path.getsize(OUT) // 1024} KB)')
     print(f'towers={len(out_towers)} floors={floors} units={len(units)} leases={leases} parcels={len(parcels)}')
-    print('units by status:', json.dumps(dict(sorted((names[k], v) for k, v in counts.items()))))
+    print('units by status:', json.dumps(dict(sorted((STATUS[k], v) for k, v in counts.items()))))
+    print(f'modelled split: {len({u["code"] for u in expected})} towers, {len(expected)} units, '
+          f'{sum(len(u["leases"]) for u in expected)} leases -> {os.path.normpath(EXPECTED)}')
     print('site', site_w, 'x', site_h, 'm;', 'skipped (no OSM outline):', skipped or 'none', '; outline from bounds:', bounds_used or 'none')
+
+
+STATUS = {'a': 'available', 'r': 'reserved', 'o': 'occupied', 'n': 'notice', 'b': 'blocked'}
+
+
+def write_expected(expected):
+    """split_expected.json: every unit of the modelled-split towers, sorted by number,
+    leases by client then seats: what the live transform must produce (spec)."""
+    expected = sorted(expected, key=lambda u: u['number'])
+    for u in expected:
+        u['leases'].sort(key=lambda l: (l['client_name'], l['seats']))
+    lines = [json.dumps(u, ensure_ascii=False) for u in expected]
+    towers = len({u['code'] for u in expected})
+    with open(EXPECTED, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('{\n  "rule": ' + json.dumps(SPLIT_RULE) + ',\n  "towers": ' + str(towers)
+                + ',\n  "units": [\n    ' + ',\n    '.join(lines) + '\n  ]\n}\n')
 
 
 TEMPLATE = r"""-- ============================================================================
@@ -216,9 +383,17 @@ TEMPLATE = r"""-- ==============================================================
 -- Tenant names are public associations with the park; every lease's terms are
 -- ILLUSTRATIVE (decision 31) and each lease note says so.
 --
+-- Units: only C4, D4, G3 and L6 have curated unit layouts. Units in every other
+-- tower are a MODELLED split by floor-plate size, not a survey: each floor is cut
+-- into 1 part (plate <= 40,000 sq ft), 2 (<= 60,000) or 3 (larger), area, seats
+-- and the floor's lease shared by the parts' areas; the floor's tenant keeps every
+-- part. Rule: docs/superpowers/specs/2026-11-24-manyata-unit-split.md; expected
+-- result: supabase/seed/manyata/split_expected.json.
+--
 -- Payload: towers {c code, n name, p parcel, k kind, fp outline (site m = px),
 -- pw/ph plan size, l levels, pl floor plate sq ft, y year, o order, pc cut
--- pieces (floor px) or null, sh piece shares, cl client names};
+-- pieces (floor px) or null, sh piece shares, cl client names; modelled split
+-- only: ar part areas, se part seat capacities, ls part lease seats};
 -- units [code, level, piece, status a|r|o|n|b, fit-out w|f, asking rent or 0,
 -- available_from, client index or -1].
 -- ============================================================================
@@ -239,6 +414,8 @@ declare
   i        int := 0;
   v_area   numeric;
   v_seats  int;
+  v_lseats int;
+  v_whole  numeric;
   v_status text;
   v_year   int;
   v_fp     jsonb;
@@ -305,8 +482,13 @@ begin
   for u in select * from jsonb_array_elements(j->'units') loop
     select tw.id, tw.t, tw.floor_poly into v_bld, t, v_fp from _twr tw where tw.code = u->>0;
     select id into v_floor from _flr where code = u->>0 and level = (u->>1)::int;
-    v_area  := round((t->>'pl')::numeric * (t->'sh'->>((u->>2)::int - 1))::numeric);
-    v_seats := greatest(1, round(v_area / 100)::int);
+    -- modelled split: the parts' areas / capacities / lease seats come precomputed;
+    -- the lease terms (deposit included) stay those of the whole floor
+    v_area  := coalesce((t->'ar'->>((u->>2)::int - 1))::numeric,
+                        round((t->>'pl')::numeric * (t->'sh'->>((u->>2)::int - 1))::numeric));
+    v_seats := coalesce((t->'se'->>((u->>2)::int - 1))::int, greatest(1, round(v_area / 100)::int));
+    v_lseats := coalesce((t->'ls'->>((u->>2)::int - 1))::int, v_seats);
+    v_whole := case when t ? 'ar' then (t->>'pl')::numeric else v_area end;
     v_status := case u->>3 when 'a' then 'available' when 'r' then 'reserved' when 'o' then 'occupied'
                            when 'n' then 'notice' else 'blocked' end;
     -- demo leases start no earlier than 2019 so every 9-year term is still running today
@@ -334,12 +516,12 @@ begin
       insert into public.office_leases (unit_id, client_name, seats, start_date, end_date, lock_in_until,
                                         notice_period_days, notice_given_on, rent_amount, rent_basis,
                                         deposit_amount, notes)
-      values (v_unit, t->'cl'->>((u->>7)::int), v_seats,
+      values (v_unit, t->'cl'->>((u->>7)::int), v_lseats,
               make_date(v_year, 1, 1),
               case when v_status = 'notice' then date '2027-02-28' else make_date(v_year + 9, 12, 31) end,
               make_date(v_year + 3, 1, 1), 90,
               case when v_status = 'notice' then date '2026-09-01' end,
-              __RENT__, 'per_sqft_month', __RENT__ * v_area * 12,
+              __RENT__, 'per_sqft_month', __RENT__ * v_whole * 12,
               '__NOTE__');
     end if;
   end loop;

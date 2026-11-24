@@ -1,0 +1,114 @@
+{
+ "rule": "manyata-unit-split v1 (synthetic fixture)",
+ "towers": 1,
+ "units": [
+  {
+   "number": "X1-0101",
+   "code": "X1",
+   "level": 1,
+   "part": 1,
+   "parts": 2,
+   "polygon": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     50.3,
+     0.0
+    ],
+    [
+     50.0,
+     100.0
+    ],
+    [
+     0.0,
+     100.0
+    ]
+   ],
+   "area_sqft": 20000,
+   "seat_capacity": 200,
+   "office_status": "occupied",
+   "unit_type": "part_floor",
+   "leases": [
+    {
+     "client_name": "Acme",
+     "seats": 120
+    },
+    {
+     "client_name": "Beta",
+     "seats": 40
+    }
+   ]
+  },
+  {
+   "number": "X1-0102",
+   "code": "X1",
+   "level": 1,
+   "part": 2,
+   "parts": 2,
+   "polygon": [
+    [
+     50.0,
+     0.0
+    ],
+    [
+     100.0,
+     0.0
+    ],
+    [
+     100.0,
+     100.0
+    ],
+    [
+     50.0,
+     100.0
+    ]
+   ],
+   "area_sqft": 20000,
+   "seat_capacity": 200,
+   "office_status": "occupied",
+   "unit_type": "part_floor",
+   "leases": [
+    {
+     "client_name": "Acme",
+     "seats": 120
+    },
+    {
+     "client_name": "Beta",
+     "seats": 40
+    }
+   ]
+  },
+  {
+   "number": "X1-0201",
+   "code": "X1",
+   "level": 2,
+   "part": 1,
+   "parts": 1,
+   "polygon": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     100.0,
+     0.0
+    ],
+    [
+     100.0,
+     100.0
+    ],
+    [
+     0.0,
+     100.0
+    ]
+   ],
+   "area_sqft": 40000,
+   "seat_capacity": 400,
+   "office_status": "available",
+   "unit_type": "whole_floor",
+   "leases": []
+  }
+ ]
+}

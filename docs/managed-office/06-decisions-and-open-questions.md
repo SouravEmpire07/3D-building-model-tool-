@@ -36,6 +36,7 @@
 | 30 | How much of Manyata is filled in down to units? | **Whole park in 3D, full unit detail in about four buildings** (Elm C4 wings A/B, Teak G3 half floors, Cypress D4 part floors, Silver Fir L6). Every other building: one whole-floor unit per floor, available/occupied per the Oct-2026 list |
 | 31 | Tenant names in demo leases | **Real tenant names from public reports** (owner's choice; the risk of pairing real names with invented terms was raised). Safeguard: every demo lease's notes say the terms are illustrative demo data, not the actual lease; leases stay staff-only |
 | 32 | Which company owns the Manyata demo? | **A new neutral demo company, "Office Demo" (slug `office-demo`)**, created on the live database. The project stays an unpublished draft until the public view (Phase 5) |
+| 33 | Unit detail in the rest of Manyata (24 Nov 2026) | **Every lettable tower is split into units, modelled by floor-plate size**: up to 40,000 sq ft per floor stays one unit, over 40,000 up to 60,000 becomes 2 parts, over 60,000 becomes 3 parts, cut across the longer side. The current tenant keeps every part (leases split by seats), so occupancy and lease history are unchanged. Rule: `docs/superpowers/specs/2026-11-24-manyata-unit-split.md`. Not a survey — no source has these layouts |
 
 ## Status colours
 
