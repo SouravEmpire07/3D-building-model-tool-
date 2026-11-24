@@ -23,6 +23,8 @@ export type OfficeProject = {
   company_id: string;
   /** Metres per drawn pixel on the site plan or blank grid. */
   site_m_per_px: number;
+  /** True once the scale was set from two points on the plan, or typed as a blank grid. */
+  site_scale_calibrated: boolean;
   amenities: string[] | null;
   updated_at: string;
 };
@@ -56,6 +58,8 @@ export type OfficeFloor = {
   company_id: string;
   description: string | null;
   lettable_area_sqft: number | null;
+  /** This floor's height in metres; null = the tower's `buildings.floor_height_m`. */
+  floor_height_m: number | null;
   updated_at: string;
 };
 

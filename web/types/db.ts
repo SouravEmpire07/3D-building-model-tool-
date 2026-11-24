@@ -387,6 +387,20 @@ export type Database = {
         };
         Returns: string;
       };
+      office_set_grid: { Args: { p_project: string; p_width_m: number; p_height_m: number }; Returns: undefined };
+      office_set_scale: { Args: { p_project: string; p_m_per_px: number }; Returns: undefined };
+      office_replace_site_image: {
+        Args: { p_project: string; p_url: string; p_width: number; p_height: number };
+        Returns: undefined;
+      };
+      office_import_site_image: {
+        Args: {
+          p_project: string; p_url: string; p_width: number; p_height: number;
+          p_m_per_px: number; p_dx: number; p_dy: number;
+        };
+        Returns: undefined;
+      };
+      office_move_all: { Args: { p_project: string; p_dx: number; p_dy: number }; Returns: undefined };
     };
     Enums: {
       unit_status: UnitStatus; project_kind: ProjectKind; building_kind: BuildingKind;
