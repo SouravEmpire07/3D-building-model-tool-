@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Building, Floor, Project, Unit, UnitShape } from '@/types/db';
-import type { OfficeModel, OfficeProject, OfficeUnit } from '@/types/office';
-import { isCCW, polygonArea } from './geometry';
+import type { OfficeFloor, OfficeModel, OfficeProject, OfficeUnit } from '@/types/office';
+import { bbox, isCCW, polygonArea } from './geometry';
 import { buildScene } from './scene';
+import { slabsOf } from './slabs';
 
 const floor = (id: string, level: number): Floor => ({
   id, building_id: 'b1', project_id: 'p1', company_id: 'c1', level, label: level === 0 ? 'G' : String(level),
@@ -25,6 +26,7 @@ function model(over: Partial<OfficeModel> = {}): OfficeModel {
     units: [unit('u1', 'f1', '101'), unit('u2', 'f2', '201')],
     shapes: [{ id: 's1', unit_id: 'u1', floor_id: 'f1', company_id: 'c1', polygon: [[0, 0], [10, 0], [10, 10], [0, 10]], is_primary: true, created_at: '', updated_at: '' } as UnitShape],
     officeUnits: [{ unit_id: 'u1', office_status: 'notice', unit_type: 'suite' } as unknown as OfficeUnit],
+    officeFloors: [],
     ...over,
   };
 }
@@ -73,5 +75,41 @@ describe('buildScene', () => {
     const noFootprint = model({ buildings: [{ ...model().buildings[0], footprint: null }] });
     expect(buildScene(noFootprint).towers).toHaveLength(0);
     expect(buildScene(model({ floors: [] })).towers).toHaveLength(0);
+  });
+});
+
+const ofl = (floorId: string, h: number | null): OfficeFloor =>
+  ({ floor_id: floorId, project_id: 'p1', company_id: 'c1', description: null, lettable_area_sqft: null, floor_height_m: h, updated_at: '' });
+
+describe('per-floor outlines and heights', () => {
+  it('leaves a tower without overrides as one slab at the old heights', () => {
+    const t = buildScene(model()).towers[0];
+    expect(t.floors.map((f) => [f.z0, f.z])).toEqual([[0, 4], [4, 8], [8, 12]]);
+    expect(t.height).toBe(12);
+    const slabs = slabsOf(t);
+    expect(slabs).toHaveLength(1);
+    expect([slabs[0].z0, slabs[0].z1]).toEqual([0, 12]);
+  });
+
+  it('stacks own floor heights', () => {
+    const t = buildScene(model({ officeFloors: [ofl('f0', 5), ofl('f1', 5)] })).towers[0];
+    expect(t.floors.map((f) => f.z)).toEqual([5, 10, 14]);
+    expect(t.height).toBe(14);
+  });
+
+  it("uses a floor's own outline", () => {
+    const floors = [floor('f0', 0), floor('f1', 1), { ...floor('f2', 2), outline: [[0, 0], [5, 0], [5, 5], [0, 5]] } as Floor];
+    const t = buildScene(model({ floors })).towers[0];
+    const b = bbox(t.floors[2].ring);
+    expect([b.x1 - b.x0, b.y1 - b.y0]).toEqual([10, 10]);
+    expect(isCCW(t.floors[2].ring)).toBe(true);
+    expect(slabsOf(t)).toHaveLength(2);
+  });
+
+  it("maps units onto their floor's own outline", () => {
+    const floors = [floor('f0', 0), floor('f1', 1), { ...floor('f2', 2), outline: [[0, 0], [5, 0], [5, 5], [0, 5]] } as Floor];
+    const shapes = [{ id: 's2', unit_id: 'u2', floor_id: 'f2', company_id: 'c1', polygon: [[0, 0], [20, 0], [20, 10], [0, 10]], is_primary: true, created_at: '', updated_at: '' } as UnitShape];
+    const f2 = buildScene(model({ floors, shapes })).towers[0].floors[2];
+    expect(bbox(f2.units[0].poly)).toEqual(bbox(f2.ring));
   });
 });

@@ -8,7 +8,11 @@ import { floorTally, type Tally } from './status';
  *
  * Rules (docs/managed-office/05, "Scale and blank grids"):
  * - site-plan pixels × office_projects.site_m_per_px = metres; y points down.
- * - a floor plan's pixel space maps onto its building footprint's bounding box.
+ * - every floor has its own ring: its own outline (floors.outline) or, when it
+ *   has none, the tower footprint; its plan's pixel space maps onto that ring's
+ *   bounding box.
+ * - floors stack at their own heights (office_floors.floor_height_m, else the
+ *   tower's floor height), bottom to top from the ground.
  * - only levels ≥ 0 are drawn: basements are below the ground plate.
  * - a tower with no footprint or no drawable floor is left out, not an error.
  */
@@ -27,7 +31,18 @@ export type SceneUnit = {
   fitOut: OfficeFitOut | null;
 };
 
-export type SceneFloor = { id: string; level: number; label: string; z: number; units: SceneUnit[]; tally: Tally };
+export type SceneFloor = {
+  id: string;
+  level: number;
+  label: string;
+  /** This floor's outline in metres (own outline, else the tower's base). */
+  ring: Pt[];
+  /** Bottom and top altitude in metres. */
+  z0: number;
+  z: number;
+  units: SceneUnit[];
+  tally: Tally;
+};
 
 export type SceneTower = {
   id: string;
@@ -48,6 +63,7 @@ export function buildScene(m: OfficeModel): Scene {
   const k = Number(m.office.site_m_per_px) || 1;
   const blockName = new Map(m.blocks.map((b) => [b.id, b.name]));
   const officeUnit = new Map(m.officeUnits.map((o) => [o.unit_id, o]));
+  const ownHeight = new Map((m.officeFloors ?? []).map((o) => [o.floor_id, Number(o.floor_height_m) || 0]));
   const unitsByFloor = new Map<string, typeof m.units>();
   for (const u of m.units) {
     if (!u.floor_id) continue;
@@ -65,14 +81,19 @@ export function buildScene(m: OfficeModel): Scene {
   for (const b of m.buildings) {
     if (!b.footprint || b.footprint.length < 3) continue;
     const footprintPx = b.footprint as Pt[];
-    const box = bbox(footprintPx);
     const floorH = Number(b.floor_height_m) || DEFAULT_FLOOR_H;
     const levels = m.floors
       .filter((f) => f.building_id === b.id && f.level >= 0)
       .sort((x, y) => x.level - y.level);
     if (levels.length === 0) continue;
 
+    let top = 0;
     const floors: SceneFloor[] = levels.map((f) => {
+      const own = f.outline as Pt[] | null;
+      const ringPx = own && own.length >= 3 ? own : footprintPx;
+      const box = bbox(ringPx);
+      const z0 = top;
+      top = z0 + (ownHeight.get(f.id) || floorH);
       const sx = f.plan_width ? (box.x1 - box.x0) / f.plan_width : 1;
       const sy = f.plan_height ? (box.y1 - box.y0) / f.plan_height : 1;
       const units: SceneUnit[] = [];
@@ -98,7 +119,9 @@ export function buildScene(m: OfficeModel): Scene {
         id: f.id,
         level: f.level,
         label: f.label,
-        z: (f.level + 1) * floorH,
+        ring: ensureCCW(scalePoly(ringPx, k)),
+        z0,
+        z: top,
         units,
         tally: floorTally(units.map((u) => u.status)),
       };
@@ -109,7 +132,7 @@ export function buildScene(m: OfficeModel): Scene {
       name: b.name,
       blockName: b.block_id ? blockName.get(b.block_id) ?? null : null,
       ring: ensureCCW(scalePoly(footprintPx, k)),
-      height: (levels[levels.length - 1].level + 1) * floorH,
+      height: top,
       floorH,
       floors,
     });
@@ -129,7 +152,7 @@ export function buildScene(m: OfficeModel): Scene {
     towers: towers.map((t) => ({
       ...t,
       ring: shift(t.ring),
-      floors: t.floors.map((f) => ({ ...f, units: f.units.map((u) => ({ ...u, poly: shift(u.poly) })) })),
+      floors: t.floors.map((f) => ({ ...f, ring: shift(f.ring), units: f.units.map((u) => ({ ...u, poly: shift(u.poly) })) })),
     })),
   };
 }

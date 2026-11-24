@@ -137,4 +137,6 @@ export type OfficeModel = {
   units: import('./db').Unit[];
   shapes: import('./db').UnitShape[];
   officeUnits: OfficeUnit[];
+  /** Floor side rows: per-floor height overrides and placeholder details. */
+  officeFloors: OfficeFloor[];
 };

@@ -23,7 +23,7 @@ function fakeDb() {
 
 const UNIQUE_LAST: Record<string, string> = {
   blocks: 'id', buildings: 'id', office_buildings: 'building_id', floors: 'id',
-  units: 'id', office_units: 'unit_id', unit_shapes: 'id', office_leases: 'id',
+  units: 'id', office_units: 'unit_id', unit_shapes: 'id', office_leases: 'id', office_floors: 'floor_id',
 };
 
 describe('officeModelRepository paging', () => {
