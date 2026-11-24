@@ -109,6 +109,9 @@ export default function OfficeEditor({ model, canEdit }: { model: OfficeModel; c
 
   function saved(text: string, selectId?: string | null) {
     setMsg({ text, ok: true });
+    // A placing or tracing tool left on after a save would turn the next pad
+    // click into a new shape; every save ends back on Select.
+    dispatch({ type: 'tool', tool: 'select' });
     if (selectId !== undefined) { setSelected(selectId); setCreating(false); }
     router.refresh();
   }
