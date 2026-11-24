@@ -1,0 +1,109 @@
+/*
+ * Managed-office editor workspace (Phase 3). Scoped under .oe-root, which sits
+ * inside .pj-page and so inherits the ivory admin tokens (--pj-*). Selection is
+ * azure #38b6ff (never a status colour). Desktop-only by decision.
+ */
+.oe-root {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  height: 100%;
+  min-height: 600px;
+}
+.oe-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  padding: 12px 20px;
+}
+.oe-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 20px 10px;
+}
+.oe-tool[aria-pressed='true'] {
+  outline: 2px solid #38b6ff;
+  outline-offset: -2px;
+}
+.oe-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  min-height: 0;
+  border-top: 1px solid var(--pj-line, #ddd3c4);
+}
+.oe-pad {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  background: #f6efe4;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+}
+.oe-pad:focus-visible {
+  box-shadow: inset 0 0 0 2px #38b6ff;
+}
+.oe-pad svg { display: block; }
+.oe-pad text { pointer-events: none; }
+.oe-panel {
+  min-height: 0;
+  overflow-y: auto;
+  border-left: 1px solid var(--pj-line, #ddd3c4);
+  background: var(--pj-ground, #fffaf5);
+}
+.oe-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  gap: 2px;
+  padding: 10px 14px 0;
+  background: var(--pj-ground, #fffaf5);
+  border-bottom: 1px solid var(--pj-line, #ddd3c4);
+}
+.oe-tab {
+  padding: 6px 10px;
+  border-bottom: 2px solid transparent;
+  font-weight: 600;
+  font-size: 13px;
+}
+.oe-tab[aria-selected='true'] { border-bottom-color: #098169; }
+.oe-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--pj-line, #ddd3c4);
+}
+.oe-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+.oe-row > label { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.oe-num { width: 92px; }
+.oe-msg { font-size: 12.5px; font-weight: 500; }
+.oe-msg-ok { color: #098169; }
+.oe-list { display: flex; flex-direction: column; }
+.oe-list-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--pj-line, #ddd3c4);
+}
+.oe-list-row[aria-current='true'] { box-shadow: inset 3px 0 0 #38b6ff; padding-left: 8px; }
+.oe-pad-hint {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  max-width: 60%;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(255, 250, 245, 0.92);
+  font-size: 12px;
+  color: #5c5c5c;
+  pointer-events: none;
+}

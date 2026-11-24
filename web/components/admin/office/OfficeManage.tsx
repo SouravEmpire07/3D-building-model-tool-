@@ -5,20 +5,20 @@ import type { OfficeProject } from '@/types/office';
 import '@/components/admin/project/project.css';
 
 /**
- * The manage screen for a managed-office project (Phase 1: an empty shell).
+ * The manage screen for a managed-office project. Steps 1–4 open the editor
+ * workspace (Phase 3); units and leases arrive in Phase 4.
  *
  * The residential manage page hands over to this as soon as it knows the
  * project is a managed office, so none of the residential layers (phases,
  * flats by bedroom count, possession dates) ever render for an office.
- * The steps fill in from Phase 3 on; until then each one says so.
  */
 
-const STEPS: { title: string; note: string }[] = [
-  { title: 'Site', note: 'Blank grid or an uploaded site plan, and its scale' },
-  { title: 'Buildings', note: 'Group towers into buildings' },
-  { title: 'Towers', note: 'Outline, floor count and floor height' },
-  { title: 'Floors', note: 'Generate floors and add floor plans' },
-  { title: 'Units', note: 'Draw suites, part floors and open seating; status and leases' },
+const STEPS: { title: string; note: string; ready: boolean }[] = [
+  { title: 'Site', note: 'Blank grid or an uploaded site plan, and its scale', ready: true },
+  { title: 'Buildings', note: 'Group towers into buildings', ready: true },
+  { title: 'Towers', note: 'Outline, floor count and floor height', ready: true },
+  { title: 'Floors', note: 'Generate floors and add floor plans', ready: true },
+  { title: 'Units', note: 'Draw suites, part floors and open seating; status and leases', ready: false },
 ];
 
 export default function OfficeManage({
@@ -50,7 +50,10 @@ export default function OfficeManage({
         {officeProject ? (
           <>
             <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
-              <Link href={`/admin/projects/${project.id}/office`} className="pj-btn">
+              <Link href={`/admin/projects/${project.id}/office/edit`} className="pj-btn">
+                {canEdit ? 'Open editor' : 'Open editor (view only)'}
+              </Link>
+              <Link href={`/admin/projects/${project.id}/office`} className="pj-btn pj-btn-quiet">
                 Open 3D view
               </Link>
               <p className="pj-micro">
@@ -69,7 +72,13 @@ export default function OfficeManage({
                     <span className="font-semibold">{s.title}</span>
                     <span className="pj-micro ml-2">{s.note}</span>
                   </span>
-                  <span className="pj-micro shrink-0">Coming next</span>
+                  {s.ready ? (
+                    <Link href={`/admin/projects/${project.id}/office/edit`} className="pj-link pj-micro shrink-0">
+                      Open
+                    </Link>
+                  ) : (
+                    <span className="pj-micro shrink-0">Coming in Phase 4</span>
+                  )}
                 </li>
               ))}
             </ol>
