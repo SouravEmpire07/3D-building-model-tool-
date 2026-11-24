@@ -30,6 +30,10 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 380px;
   min-height: 0;
+  /* A fixed workspace height: the panel scrolls inside, the page never does
+     (the admin band + editor header + tools take about 150 px). Literal dvh,
+     never a variable (CLAUDE.md, mobile viewport heights). */
+  height: max(480px, calc(100dvh - 150px));
   border-top: 1px solid var(--pj-line, #ddd3c4);
 }
 .oe-pad {

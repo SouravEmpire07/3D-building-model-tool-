@@ -80,7 +80,7 @@ export default function UnitsPanel({
       <section className="oe-section">
         {mismatchTotal !== null && (
           <p className={mismatchTotal ? 'pj-alert-t oe-msg' : 'pj-micro'}>
-            {mismatchTotal ? `${mismatchTotal} unit${mismatchTotal === 1 ? '' : 's'} in this compound have a status that disagrees with their leases.` : 'Every unit\'s status agrees with its leases.'}
+            {mismatchTotal ? (mismatchTotal === 1 ? '1 unit in this compound has a status that disagrees with its leases.' : `${mismatchTotal} units in this compound have a status that disagrees with their leases.`) : 'Every unit\'s status agrees with its leases.'}
           </p>
         )}
         <div className="oe-row">

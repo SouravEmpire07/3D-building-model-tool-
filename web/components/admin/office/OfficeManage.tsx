@@ -6,7 +6,7 @@ import '@/components/admin/project/project.css';
 
 /**
  * The manage screen for a managed-office project. Steps 1–4 open the editor
- * workspace (Phase 3); units and leases arrive in Phase 4.
+ * workspace (Phase 3: site to floors; Phase 4: units, status and leases).
  *
  * The residential manage page hands over to this as soon as it knows the
  * project is a managed office, so none of the residential layers (phases,
@@ -18,7 +18,7 @@ const STEPS: { title: string; note: string; ready: boolean }[] = [
   { title: 'Buildings', note: 'Group towers into buildings', ready: true },
   { title: 'Towers', note: 'Outline, floor count and floor height', ready: true },
   { title: 'Floors', note: 'Generate floors and add floor plans', ready: true },
-  { title: 'Units', note: 'Draw suites, part floors and open seating; status and leases', ready: false },
+  { title: 'Units', note: 'Draw suites, part floors and open seating; status and leases', ready: true },
 ];
 
 export default function OfficeManage({

@@ -198,7 +198,12 @@ export default function OfficeEditor({
   const enabled = new Set<Tool>(
     !canEdit ? ['select'] : drawing ? ['select', 'rectangle', 'lshape', 'trace'] : tab === 'site' ? ['select', 'moveAll', 'scale'] : ['select'],
   );
-  const setTool = (t: Tool) => dispatch({ type: 'tool', tool: t });
+  const setTool = (t: Tool) => {
+    // On the Units tab a drawing tool always starts a NEW unit: drop the selection
+    // first, or the placed shape would be taken as a reshape of the selected unit.
+    if (tab === 'units' && (t === 'rectangle' || t === 'lshape' || t === 'trace')) setSelectedUnit(null);
+    dispatch({ type: 'tool', tool: t });
+  };
   // A tool that is not allowed here (after a tab change, say) falls back to Select.
   const allowedKey = [...enabled].join(',');
   useEffect(() => { dispatch({ type: 'restrict', allowed: allowedKey.split(',') as Tool[] }); }, [allowedKey]);
