@@ -166,6 +166,12 @@ create table public.office_lease_documents (
 - Editor functions (SECURITY INVOKER, explicit `can_write_project` check → 42501, refusals `OFFICE:<code>`): office_set_grid, office_set_scale, office_replace_site_image, office_import_site_image, office_move_all, office_create_tower, office_update_tower, office_set_floor_count, office_delete_tower, office_apply_floor_range, office_set_floor_plan. Helpers in `private`: `office_poly_map`, `office_require_write`, `office_refit_plan` (blank plan = 10 px per metre of the floor's outline; unit shapes rescaled), `office_floor_label`, `office_check_outline`, `office_add_floors`.
 - Removing floors or a tower with units is refused (`OFFICE:has_units`).
 
+## As built (Phase 4)
+
+- `office_buildings.code` (unique per project) and `office_units.area_is_typed`; office projects use identifier pattern `{number}` and store `CODE-FFNN` in `units.number`.
+- Functions: `office_create_units`, `office_update_unit_shape`, `office_rename_unit`, `office_delete_unit` (refused with leases), `office_set_tower_code`; helpers `private.office_unit_name`, `office_poly_area`, `office_recompute_area` (`office_refit_plan` now always recomputes drawn areas).
+- Private bucket `lease-documents` with policies `lease_docs_select/insert/delete` (editors of the project in the path only, via `private.lease_doc_project`).
+
 ## Ownership columns
 
 Every new table carries `project_id` and `company_id`. A BEFORE INSERT/UPDATE trigger copies both from the parent row and raises an error if the parent is not visible to the caller. This follows the existing `private.inherit_company_from_project()` and `inherit_company_from_unit()` pattern, and stops a client attaching a row to another company's unit by sending its own ids.

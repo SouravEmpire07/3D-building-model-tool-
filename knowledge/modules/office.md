@@ -2,7 +2,7 @@
 id: modules/office
 type: module
 title: Managed office (layered)
-summary: The managed-office project type — types, pure maths, the SVG model viewer, the editor workspace and the layered screen-to-action-to-service-to-repository code. Phase 1 created drafts; Phase 2 the 3D staff view and Manyata demo; Phase 3 the editor (site, buildings, towers, floors).
+summary: The managed-office project type — types, pure maths, the SVG model viewer, the editor workspace and the layered screen-to-action-to-service-to-repository code. Phase 1 created drafts; Phase 2 the 3D staff view and Manyata demo; Phase 3 the editor (site, buildings, towers, floors); Phase 4 units, status, leases and lease documents.
 pattern: layered
 files:
   - web/types/office.ts
@@ -16,6 +16,10 @@ files:
   - supabase/migrations/20261124120000_office_editor_site.sql
   - supabase/migrations/20261124121000_office_editor_towers.sql
   - supabase/tests/office_phase3_checks.sql
+  - supabase/migrations/20261124140000_office_units.sql
+  - supabase/migrations/20261124141000_office_lease_documents_storage.sql
+  - supabase/tests/office_phase4_checks.sql
+  - web/app/api/admin/office-docs/[id]/route.ts
   - supabase/seed/manyata/
   - supabase/seed/office_demo_manyata.sql
   - web/vitest.config.ts
@@ -23,7 +27,7 @@ files:
   - supabase/migrations/20261123112820_office_review_fixes.sql
 tables: [public.office_projects, public.office_blocks, public.office_buildings, public.office_floors, public.office_units, public.office_leases, public.office_lease_documents, public.projects]
 depends_on: [decisions/data-access-patterns, modules/db-functions, modules/lib-auth, modules/lib-supabase]
-used_by: [flows/create-and-publish-project, flows/office-model-view, flows/office-edit-model, modules/admin-projects]
+used_by: [flows/create-and-publish-project, flows/office-model-view, flows/office-edit-model, flows/office-units-leases, modules/admin-projects]
 updated: 2026-11-24
 ---
 
@@ -31,7 +35,7 @@ updated: 2026-11-24
 
 Plan and decisions: `docs/managed-office/` (phases 0–6). Phase 1 (23 Nov 2026) built the
 foundations; Phase 2 the model viewer and demo data; Phase 3 (24 Nov 2026) the editor for site, buildings,
-towers and floors; units and leases (4) and the public page (5) come later.
+towers and floors; Phase 4 units, status and leases; the public page (5) comes later.
 
 ## Key files
 - `web/types/office.ts` — enums and row types for the seven office tables (`type` aliases only).
@@ -82,6 +86,17 @@ towers and floors; units and leases (4) and the public page (5) come later.
   compounds with towers — D12), `BuildingsPanel`, `TowerPanel` (+ `PresetFields`, `OutlineTools`),
   `OfficeFloorList` (range overrides of outline/height, labels, plan per floor, D14 stretch warning), `LevelDetails`.
 - Viewers (rank 1) get the same workspace read-only; the page passes `canEdit` (lib/admin.ts is server-only).
+
+### Units, status, leases (Phase 4)
+- `lib/office/units.ts` (`unitName` CODE-FFNN, `nextUnitNumber`, `outlineToPlan`, `splitFloor`) and
+  `lib/office/status-advice.ts` (`statusAdvice`: suggestion + mismatch flag; partly let units stay quiet; a lease
+  without seats covers the whole unit).
+- Editor Units tab: `UnitsPanel` (pickers with mismatch counts, Whole floor / Split into N / drawn suites),
+  `UnitEditor` (details, drawn vs typed area, status + suggestion, shape, delete), `LeasePanel`, `LeaseDocuments`.
+  A drawing tool on this tab always starts a NEW unit (clears the selection).
+- 3D view: `UnitCard` shows a status menu when the page passes `projectId` + `canSetStatus` (staff pages, rank ≥ 1)
+  and the suggestion for editors; the public page passes neither.
+- Server: `office-units.*` and `office-leases.*` (repository / service / actions).
 
 ### Viewer (`web/components/office/`)
 - `renderer/svg-renderer.ts` — imperative, pooled SVG (no per-frame React render); notice = hatch pattern.

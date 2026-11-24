@@ -3,11 +3,11 @@ id: tables/public.office_units
 type: table
 title: office_units
 summary: Office data for a unit: office status, type, seats, fit-out and asking terms. Public once the project is published, so it holds no occupancy or client data.
-files: [supabase/migrations/20261123111232_office_tables.sql, web/types/office.ts]
+files: [supabase/migrations/20261123111232_office_tables.sql, supabase/migrations/20261124140000_office_units.sql, web/types/office.ts]
 tables: [public.office_units]
 depends_on: [modules/db-functions, modules/office, tables/public.units]
 used_by: [modules/office]
-updated: 2026-11-23
+updated: 2026-11-24
 ---
 
 # office_units
@@ -16,7 +16,10 @@ updated: 2026-11-23
 Side table of `units` for office projects. The office status lives here, separate from residential status (decision 5); the old `units.status` is kept in step by a trigger.
 
 ## Notable columns
-- `office_status` (`available, reserved, occupied, notice, blocked`), `status_changed_at`.
+- `office_status` (`available, reserved, occupied, notice, blocked`), `status_changed_at`. Set by people (design E1);
+  the editor and the 3D card only SUGGEST from leases (`lib/office/status-advice.ts`).
+- `area_is_typed` (Phase 4) — true: `units.area_sqft` is a typed chargeable area and nothing overwrites it; false: it is
+  the drawn area, recomputed by `private.office_recompute_area` (Manyata demo: all true).
 - `unit_type` (`whole_floor, part_floor, suite, open_seating`), `seat_capacity` (>= 0), `cabins`, `meeting_rooms`, `fit_out`.
 - `asking_rent` (null = not shown), `asking_rent_basis` (`per_seat_month, per_sqft_month`), `asking_deposit`, `available_from`.
 - No seats-occupied column on purpose: occupancy is derived from current leases and is staff-only (decision 12).
@@ -36,4 +39,6 @@ Side table of `units` for office projects. The office status lives here, separat
 - `office_units_sync_unit_status` (AFTER INSERT/UPDATE OF office_status) → sets `units.status`: available→available, reserved→negotiation, occupied→booked, notice→booked, blocked→blocked.
 
 ## Written by / read by
-- Nothing writes it yet (Phase 4 unit editor). Not in the realtime publication (owner decision pending).
+- Write: `office_create_units` (with `units` and `unit_shapes`); details, typed area and status via
+  `office-units.repository.ts` (status also from the 3D unit card, viewers and up; zero rows = no permission).
+- Read: `office-model.repository.ts` → scene, editor, `statusAdvice`. Not in the realtime publication (Phase 5).

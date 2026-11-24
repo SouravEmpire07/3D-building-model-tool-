@@ -23,7 +23,8 @@ Row type `Unit` in `web/types/db.ts`.
   (`{block}`, `{building}`, `{floor}`, `{number}`, stray separators trimmed). Unique per project;
   CHECK `units_identifier_not_reserved` forbids `plan`, `map`, `documents` (mirrors
   `RESERVED_UNIT_SLUGS` in `web/lib/tenant.ts`).
-- `number` — the human input the identifier is built from.
+- `number` — the human input the identifier is built from. Managed office projects use pattern `{number}`
+  and their functions write the full name `CODE-FFNN` here (`private.office_unit_name`).
 - `status` (enum `unit_status`), `status_changed_at` (stamped by trigger on a status change),
   `status_changed_by` (FK to members — **nothing writes it**: no trigger, no app code).
 - `area_sqft` (> 0) — THE pricing area (super built-up for a flat, plot area for a plot).

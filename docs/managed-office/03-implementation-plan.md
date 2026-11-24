@@ -67,6 +67,8 @@ Seven phases. Each ships on its own and is checked by hand before the next begin
 - A viewer can change status only, and sees no lease panel.
 - A lease document opens for an editor, and fails for a viewer and when logged out.
 
+**Done 24 Nov 2026** (design `docs/superpowers/specs/2026-11-24-phase-4-units-leases-design.md`, plan `docs/superpowers/plans/2026-11-24-phase-4-units-leases.md`). Owner choices: status set by people with lease-based suggestions; status menu on the 3D card and in the editor; lease documents in a private bucket for editors only; a Units tab; tower codes (units named CODE-FFNN); a typed chargeable area is never overwritten. Browser check in `phase4_office_units.gif`: every check above passed (the viewer cases through the database and storage checks). Live SQL checks: 19 (rolled back). Vitest: 120.
+
 ## Phase 5 — Public view
 
 - Office branch on the public plan page; office wording on the landing page.

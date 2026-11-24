@@ -7,7 +7,7 @@ files: [supabase/migrations/20261123111232_office_tables.sql, web/types/office.t
 tables: [public.office_leases]
 depends_on: [modules/db-functions, modules/office, tables/public.units]
 used_by: [modules/office]
-updated: 2026-11-23
+updated: 2026-11-24
 ---
 
 # office_leases
@@ -32,4 +32,7 @@ Lease history per unit (several clients may share open seating). Never readable 
 - `office_leases_c_touch` (BEFORE UPDATE) → `updated_at`.
 
 ## Written by / read by
-- Nothing writes it yet (Phase 4 lease panel).
+- Write: `office-leases.repository.ts` (save / end = set end date / delete) from the editor's lease panel, editors
+  only. The seat trigger's sentence ("This lease needs N seat(s)…") reaches the user unchanged.
+- Read: `listLeases` → seats occupied and `statusAdvice` (editor, 3D staff card); never for viewers or the public.
+- `office_delete_unit` refuses a unit that has leases (decision 25).
