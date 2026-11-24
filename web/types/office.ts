@@ -139,4 +139,6 @@ export type OfficeModel = {
   officeUnits: OfficeUnit[];
   /** Floor side rows: per-floor height overrides and placeholder details. */
   officeFloors: OfficeFloor[];
+  /** Building (block) side rows: placeholder details. */
+  officeBlocks: OfficeBlock[];
 };

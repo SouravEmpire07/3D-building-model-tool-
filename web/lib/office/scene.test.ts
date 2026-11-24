@@ -27,6 +27,7 @@ function model(over: Partial<OfficeModel> = {}): OfficeModel {
     shapes: [{ id: 's1', unit_id: 'u1', floor_id: 'f1', company_id: 'c1', polygon: [[0, 0], [10, 0], [10, 10], [0, 10]], is_primary: true, created_at: '', updated_at: '' } as UnitShape],
     officeUnits: [{ unit_id: 'u1', office_status: 'notice', unit_type: 'suite' } as unknown as OfficeUnit],
     officeFloors: [],
+    officeBlocks: [],
     ...over,
   };
 }

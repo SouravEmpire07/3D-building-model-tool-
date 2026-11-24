@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Block, Building, Database, Floor, Project, Unit, UnitShape } from '@/types/db';
-import type { OfficeBuilding, OfficeFloor, OfficeLease, OfficeModel, OfficeProject, OfficeUnit } from '@/types/office';
+import type { OfficeBlock, OfficeBuilding, OfficeFloor, OfficeLease, OfficeModel, OfficeProject, OfficeUnit } from '@/types/office';
 
 /**
  * Loads one managed-office project's model. Everything is read BY PROJECT —
@@ -41,7 +41,7 @@ export function officeModelRepository(db: Db): OfficeModelRepository {
       ]);
       if (!project || !office) return null;
 
-      const [blocks, buildings, officeBuildings, floors, units, officeUnits, officeFloors] = await Promise.all([
+      const [blocks, buildings, officeBuildings, floors, units, officeUnits, officeFloors, officeBlocks] = await Promise.all([
         all<Block>((a, b) => db.from('blocks').select('*').eq('project_id', projectId).order('display_order').order('id').range(a, b)),
         all<Building>((a, b) => db.from('buildings').select('*').eq('project_id', projectId).order('display_order').order('id').range(a, b)),
         all<OfficeBuilding>((a, b) => db.from('office_buildings').select('*').eq('project_id', projectId).order('building_id').range(a, b)),
@@ -49,6 +49,7 @@ export function officeModelRepository(db: Db): OfficeModelRepository {
         all<Unit>((a, b) => db.from('units').select('*').eq('project_id', projectId).order('identifier').order('id').range(a, b)),
         all<OfficeUnit>((a, b) => db.from('office_units').select('*').eq('project_id', projectId).order('unit_id').range(a, b)),
         all<OfficeFloor>((a, b) => db.from('office_floors').select('*').eq('project_id', projectId).order('floor_id').range(a, b)),
+        all<OfficeBlock>((a, b) => db.from('office_blocks').select('*').eq('project_id', projectId).order('block_id').range(a, b)),
       ]);
 
       const shapes: UnitShape[] = [];
@@ -60,7 +61,7 @@ export function officeModelRepository(db: Db): OfficeModelRepository {
       return {
         project: project as Project,
         office: office as OfficeProject,
-        blocks, buildings, officeBuildings, floors, units, shapes, officeUnits, officeFloors,
+        blocks, buildings, officeBuildings, floors, units, shapes, officeUnits, officeFloors, officeBlocks,
       };
     },
 
