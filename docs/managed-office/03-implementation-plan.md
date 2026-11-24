@@ -43,6 +43,8 @@ Seven phases. Each ships on its own and is checked by hand before the next begin
 
 **Check:** orbit, zoom, click tower → floor → unit, Escape steps back, breadcrumb jumps work, towers overlap correctly from every angle, pinch zoom works on a phone, ivory brand palette only (no dark mode), "Notice given" shows as hatched red and the legend matches, `pnpm test` passes.
 
+**Done 24 Nov 2026** (plan: `docs/superpowers/plans/2026-11-23-phase-2-model-viewer.md`). Browser check recorded in `phase2_office_viewer.gif`: every item above passed except pinch zoom and the phone layout, which cannot be driven from the Chrome extension and are left for the owner. Vitest: 48 tests. Demo: Manyata Tech Park under company `office-demo` (34 buildings, 378 units, 336 illustrative leases).
+
 ## Phase 3 — Editor: compound, buildings, towers, floors
 
 - `SiteSetup`, `ShapePad`, `TowerPanel`, `OfficeFloorList`, `LevelDetails`.

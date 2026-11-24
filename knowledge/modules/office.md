@@ -2,7 +2,7 @@
 id: modules/office
 type: module
 title: Managed office (layered)
-summary: The managed-office project type — types, status helpers, and the first screen-to-action-to-service-to-repository code in the app. Phase 1: create a draft and an empty manage screen.
+summary: The managed-office project type — types, pure maths, the SVG model viewer and the layered screen-to-action-to-service-to-repository code. Phase 1 created drafts; Phase 2 added the 3D staff view and the Manyata demo.
 pattern: layered
 files:
   - web/types/office.ts
@@ -10,19 +10,23 @@ files:
   - web/lib/slug.ts
   - web/server/office/
   - web/components/admin/office/
+  - web/components/office/
+  - web/app/(admin)/admin/(dash)/projects/[id]/office/page.tsx
+  - supabase/seed/manyata/
+  - supabase/seed/office_demo_manyata.sql
   - web/vitest.config.ts
   - supabase/tests/office_phase1_checks.sql
   - supabase/migrations/20261123112820_office_review_fixes.sql
 tables: [public.office_projects, public.office_blocks, public.office_buildings, public.office_floors, public.office_units, public.office_leases, public.office_lease_documents, public.projects]
 depends_on: [decisions/data-access-patterns, modules/db-functions, modules/lib-auth, modules/lib-supabase]
-used_by: [flows/create-and-publish-project, modules/admin-projects]
-updated: 2026-11-23
+used_by: [flows/create-and-publish-project, flows/office-model-view, modules/admin-projects]
+updated: 2026-11-24
 ---
 
 # Managed office
 
 Plan and decisions: `docs/managed-office/` (phases 0–6). Phase 1 (23 Nov 2026) built the
-foundations; the viewer, editor and public page come in later phases.
+foundations; Phase 2 the model viewer and demo data; the editor (3–4) and public page (5) come later.
 
 ## Key files
 - `web/types/office.ts` — enums and row types for the seven office tables (`type` aliases only).
@@ -46,10 +50,37 @@ foundations; the viewer, editor and public page come in later phases.
   project (Phase 1: header, site scale, list of upcoming steps).
 - `supabase/tests/office_phase1_checks.sql` — 18 database checks; safe on live (always rolls back).
 
+### Maths (`web/lib/office/`, pure, Vitest)
+- `geometry.ts` — area, winding (`isCCW` uses the reference renderer's rule), centroid, `splitPolygonX` (wings/parts).
+- `projection.ts` — orthographic yaw/elevation camera; `toScreen`.
+- `massing.ts` — wall culling (`visibleWalls`) and painter's order (`orderBackToFront`): SVG has no depth buffer.
+- `camera.ts` — `ELEV` per view, `fitCamera`, `nearestAngle` (yaw is unbounded), easing.
+- `scene.ts` — `buildScene(OfficeModel)` → `Scene` in metres, **centred on the site** (the camera orbits the origin);
+  basements and towers without footprint/floors are skipped; floor-plan px map onto the footprint bbox.
+- `view-state.ts` — compound → tower → floor → unit, `back` (Escape), `crumbs`.
+- `status.ts` — also `floorTally` / `floorTint` (all-blocked floors tint grey).
+
+### Viewer (`web/components/office/`)
+- `renderer/svg-renderer.ts` — imperative, pooled SVG (no per-frame React render); notice = hatch pattern.
+- `renderer/plate-fill.ts` — plate colours; a NEUTRAL base under a flattened plan (azure would tint every status).
+- `renderer/use-camera.ts` — drag orbit, wheel/pinch zoom, taps, eased `goTo` (reduced motion → jump). CLAUDE.md allows
+  this SVG camera easing in office viewers only (decision 28).
+- `viewer/OfficeViewer.tsx` + Breadcrumb, FloorSelector, UnitCard (staff-only block), Legend; `viewer.css` scoped to
+  `.ov-root`, ivory palette, no dark mode.
+- Picking uses `document.elementFromPoint` and `data-tower` / `data-floor` / `data-unit`; labels ignore pointer events.
+
+### Demo data
+- `supabase/seed/manyata/build_seed.py` turns `buildings.csv`, `availability.csv` and OSM outlines
+  (`osm_buildings.json`, © OpenStreetMap contributors, ODbL) into `supabase/seed/office_demo_manyata.sql` — company
+  `office-demo`, project `manyata-tech-park` (draft). Safe to re-run (deletes the project first). Every lease's notes say
+  the terms are illustrative (decision 31).
+
 ## Data access
 - Create: `CreateProject` (office tile) → `safeAction(createOfficeProjectAction)` → service →
   repository → `rpc('office_create_project')` → `projects` + `office_projects` atomically.
 - Read: `projects/[id]/page.tsx` → `getOfficeProject` → repository → `office_projects`.
+- Model: `projects/[id]/office/page.tsx` → `getOfficeModel` (`office-model.repository`, by project, paged) →
+  `buildScene` on the server → `OfficeViewer`. Lease facts (`privateByUnit`) only for rank ≥ 2, passed separately.
 - The browser never queries office tables (future exception: the realtime status subscription).
 
 ## Invariants

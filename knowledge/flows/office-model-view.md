@@ -1,0 +1,34 @@
+---
+id: flows/office-model-view
+type: flow
+title: Office 3D model view (staff)
+summary: Staff open a managed-office project's 3D view; the server loads the model by project, builds the scene, adds lease facts only for editors, and the client viewer drills compound → tower → floor → unit.
+files:
+  - web/app/(admin)/admin/(dash)/projects/[id]/office/page.tsx
+  - web/server/office/repositories/office-model.repository.ts
+  - web/server/office/services/office-model.service.ts
+  - web/lib/office/scene.ts
+  - web/components/office/viewer/OfficeViewer.tsx
+  - web/components/office/renderer/svg-renderer.ts
+tables: [public.projects, public.office_projects, public.buildings, public.floors, public.units, public.unit_shapes, public.office_units, public.office_leases]
+depends_on: [modules/office, modules/lib-auth]
+updated: 2026-11-24
+---
+
+# Office 3D model view
+
+## Steps
+1. **Open** — `OfficeManage` "Open 3D view" → `/admin/projects/{id}/office`. `requireMember()`; the project must be
+   `managed_office` and the member's `projectRank` > 0, else 404.
+2. **Load** — `getOfficeModel(officeModelRepository(db), id, { withPrivate: rank >= 2 })`. Every read is by project and
+   paged 1,000 rows at a time; `unit_shapes` by unit ids in chunks of 200. RLS applies to the caller.
+3. **Lease facts** — only when `withPrivate`: current leases (no start date counts as started) give each unit its client
+   names and seats occupied. Viewers never get them (and RLS returns no lease rows to them anyway).
+4. **Scene** — `buildScene` on the server: metres = px × `site_m_per_px`, rings CCW, levels ≥ 0, centred on the site.
+5. **Viewer** — `OfficeViewer` fits the camera to the compound; taps resolve through `elementFromPoint`:
+   tower → tower view (floor bars), plate or floor-list item → floor plan (yaw squares to the nearest 0°), unit → card.
+   Escape = `back`; breadcrumb jumps to any level.
+
+## Failure cases
+- No `office_projects` row → 404. No drawable towers → a "No towers have been drawn" message instead of an empty stage.
+- A tower without footprint or floors, a unit without a shape, basements → silently left out of the picture.

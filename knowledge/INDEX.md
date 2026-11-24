@@ -72,6 +72,7 @@ and towers share one model. Pricing: `charge_templates` / `charge_overrides`, to
 | Staff / members | [admin-sign-in](flows/admin-sign-in.md) · [create-and-publish-project](flows/create-and-publish-project.md) · [structure-editing](flows/structure-editing.md) · [polygon-mapping](flows/polygon-mapping.md) · [unit-status-change](flows/unit-status-change.md) · [team-and-roles](flows/team-and-roles.md) · [file-upload](flows/file-upload.md) |
 | Platform staff | [company-provisioning](flows/company-provisioning.md) · [act-as-company](flows/act-as-company.md) · [password-reset](flows/password-reset.md) · [subscription-lifecycle](flows/subscription-lifecycle.md) |
 | Public visitors | [public-page-render](flows/public-page-render.md) · [site-plan-live-status](flows/site-plan-live-status.md) · [unit-enquiry](flows/unit-enquiry.md) · [document-download](flows/document-download.md) |
+| Managed office | [office-model-view](flows/office-model-view.md) |
 
 ## Tables (`public`)
 
@@ -95,5 +96,5 @@ and towers share one model. Pricing: `charge_templates` / `charge_overrides`, to
 ## Work in progress
 
 Managed-office 3D model builder on branch `3d-office-view`: plan in `docs/managed-office/`
-(phases 0–6, one at a time with the owner's go-ahead; Phases 0–1 done 23 Nov 2026). Office code will appear as `layered`
+(phases 0–6, one at a time with the owner's go-ahead; Phases 0–2 done, Nov 2026). Office code will appear as `layered`
 modules under `web/server/office/`, `web/lib/office/`, `web/components/office/`.

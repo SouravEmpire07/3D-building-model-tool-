@@ -1,6 +1,6 @@
 # Managed-office 3D model builder — planning documents
 
-Status: **Phases 0 and 1 done** (23 Nov 2026, branch `3d-office-view`); **Phase 2 (model viewer) next**, which needs the real compound's details (decision 27). One phase at a time; each needs the owner's go-ahead.
+Status: **Phases 0–2 done** (Nov 2026, branch `3d-office-view`): foundations, the 3D staff viewer and the Manyata demo. **Phase 3 (editor: compound, buildings, towers, floors) next**, on the owner's go-ahead. One phase at a time; each needs the owner's go-ahead.
 
 This copy inside the repo is the canonical one (moved in from `V2 (updated)\managed-office-docs\` during Phase 0). Paths are relative to the repository root; app code is under `web/`. The project-wide map for coding agents is [`knowledge/INDEX.md`](../../knowledge/INDEX.md).
 
