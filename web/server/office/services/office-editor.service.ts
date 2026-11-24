@@ -24,6 +24,12 @@ const SENTENCES: Record<string, string> = {
   bad_image: 'That image could not be measured. Try another file.',
   bad_block: 'That building belongs to another project.',
   not_office: 'This is not a managed-office project.',
+  needs_code: 'Give this tower a code first (Tower tab → Code), so its units can be named.',
+  duplicate_unit: 'A unit with that name already exists in this project.',
+  duplicate_code: 'Another tower in this project already uses that code.',
+  has_leases: 'This unit has leases. Delete its leases first; lease history is kept on purpose.',
+  bad_unit_number: 'A unit number is 1 to 4 letters or digits, like 01.',
+  bad_code: 'A tower code is 1 to 8 letters or digits, like C4.',
 };
 
 /** A database or network error as a sentence a person can act on. */
