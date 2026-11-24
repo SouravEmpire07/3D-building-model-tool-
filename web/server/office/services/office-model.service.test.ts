@@ -32,7 +32,20 @@ describe('getOfficeModel', () => {
       lease('Former', 9, '2020-01-01', '2025-12-31'),
     ]);
     const r = await getOfficeModel(repo, 'p1', { withPrivate: true, today: '2026-11-23' });
-    expect(r?.privateByUnit?.u1).toEqual({ clients: ['Acme', 'Bluepeak'], seatsOccupied: 10 });
+    expect(r?.privateByUnit?.u1).toMatchObject({ clients: ['Acme', 'Bluepeak'], seatsOccupied: 10 });
+  });
+
+  it('adds status advice for editors', async () => {
+    const withUnits = {
+      ...model,
+      units: [{ id: 'u1' }],
+      officeUnits: [{ unit_id: 'u1', office_status: 'available', seat_capacity: 10 }],
+    } as unknown as OfficeModel;
+    const { repo } = fakeRepo(withUnits, [lease('Acme', 10, '2025-01-01', null)]);
+    const r = await getOfficeModel(repo, 'p1', { withPrivate: true, today: '2026-11-23' });
+    expect(r?.privateByUnit?.u1.advice?.suggest).toBe('occupied');
+    const viewer = await getOfficeModel(repo, 'p1', { withPrivate: false, today: '2026-11-23' });
+    expect(viewer?.privateByUnit).toBeNull();
   });
 
   it('returns null for a missing project', async () => {

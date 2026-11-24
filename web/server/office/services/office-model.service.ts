@@ -1,18 +1,15 @@
+import { isCurrentLease, statusAdvice, type Advice } from '@/lib/office/status-advice';
 import type { OfficeLease, OfficeModel } from '@/types/office';
 import type { OfficeModelRepository } from '../repositories/office-model.repository';
 
 /**
- * What the viewer gets. Lease-derived facts (clients, seats occupied) are kept
- * OUT of the model and returned separately, only when the caller is allowed to
- * see leases, so the public page can never carry them by accident.
+ * What the viewer gets. Lease-derived facts (clients, seats occupied, the status
+ * suggestion) are kept OUT of the model and returned separately, only when the
+ * caller is allowed to see leases, so the public page can never carry them by
+ * accident.
  */
 
-export type UnitPrivate = { clients: string[]; seatsOccupied: number };
-
-/** Same rule as the database seat check: no start date counts as started. */
-function isCurrent(l: OfficeLease, today: string): boolean {
-  return (!l.start_date || l.start_date <= today) && (!l.end_date || l.end_date >= today);
-}
+export type UnitPrivate = { clients: string[]; seatsOccupied: number; advice: Advice };
 
 export async function getOfficeModel(
   repo: OfficeModelRepository,
@@ -24,12 +21,23 @@ export async function getOfficeModel(
   if (!opts.withPrivate) return { model, privateByUnit: null };
 
   const today = opts.today ?? new Date().toISOString().slice(0, 10);
+  const leases = await repo.listLeases(projectId);
+  const byUnit = new Map<string, OfficeLease[]>();
+  for (const l of leases) byUnit.set(l.unit_id, [...(byUnit.get(l.unit_id) ?? []), l]);
+
   const privateByUnit: Record<string, UnitPrivate> = {};
-  for (const l of await repo.listLeases(projectId)) {
-    if (!isCurrent(l, today)) continue;
-    const p = (privateByUnit[l.unit_id] ??= { clients: [], seatsOccupied: 0 });
+  const facts = (unitId: string) => (privateByUnit[unitId] ??= { clients: [], seatsOccupied: 0, advice: null });
+  for (const l of leases) {
+    if (!isCurrentLease(l, today)) continue;
+    const p = facts(l.unit_id);
     p.clients.push(l.client_name);
     p.seatsOccupied += l.seats ?? 0;
+  }
+  // Every office unit gets its suggestion, including units with no lease at all
+  // (an "occupied" unit with no lease is exactly what should be flagged).
+  for (const o of model.officeUnits ?? []) {
+    const advice = statusAdvice(o.office_status, o.seat_capacity, byUnit.get(o.unit_id) ?? [], today);
+    if (advice || privateByUnit[o.unit_id]) facts(o.unit_id).advice = advice;
   }
   return { model, privateByUnit };
 }

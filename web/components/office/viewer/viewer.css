@@ -93,3 +93,9 @@
   .ov-card { left: 14px; right: 14px; width: auto; bottom: 70px; }
   .ov-legend { display: none; }
 }
+
+/* Staff status menu and lease-based suggestion on the unit card (Phase 4). */
+.ov-status { display: flex; flex-direction: column; gap: 4px; margin: 8px 0 4px; font-size: 12px; color: var(--ov-muted, #5c5c5c); }
+.ov-status select { font: inherit; color: var(--ov-ink, #242424); padding: 4px 6px; border: 1px solid var(--ov-line, #ddd3c4); border-radius: 6px; background: #fff; }
+.ov-advice { margin: 4px 0 8px; font-size: 12px; color: #b42318; }
+.ov-advice button { font: inherit; color: #098169; text-decoration: underline; background: none; border: 0; padding: 0; cursor: pointer; }

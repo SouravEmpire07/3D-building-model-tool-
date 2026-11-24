@@ -1,9 +1,13 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { safeAction } from '@/lib/office/safe-action';
+import { setUnitStatusAction } from '@/server/office/actions/office-units.actions';
 import type { SceneFloor, SceneTower, SceneUnit } from '@/lib/office/scene';
-import { OFFICE_STATUS_COLOR, OFFICE_STATUS_LABEL } from '@/lib/office/status';
+import { OFFICE_STATUS_COLOR, OFFICE_STATUS_LABEL, OFFICE_STATUSES } from '@/lib/office/status';
 import type { UnitPrivate } from '@/server/office/services/office-model.service';
-import type { OfficeFitOut, OfficeUnitType } from '@/types/office';
+import type { OfficeFitOut, OfficeStatus, OfficeUnitType } from '@/types/office';
 
 const TYPE_LABEL: Record<OfficeUnitType, string> = {
   whole_floor: 'Whole floor', part_floor: 'Part floor', suite: 'Suite', open_seating: 'Open seating',
@@ -23,16 +27,34 @@ function rent(u: SceneUnit): string | null {
 /**
  * The selected unit. Public facts first; the "Staff only" block renders only
  * when the page passed lease-derived data for this unit (editors and above).
+ * On staff pages a status menu lets viewers and up change the status (design
+ * E2); editors also see the lease-based suggestion. The public page passes no
+ * projectId, so it never shows either.
  */
 export default function UnitCard({
-  unit, floor, tower, staff,
+  unit, floor, tower, staff, projectId = null, canSetStatus = false,
 }: {
   unit: SceneUnit;
   floor: SceneFloor;
   tower: SceneTower;
   staff: UnitPrivate | null;
+  projectId?: string | null;
+  canSetStatus?: boolean;
 }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const r = rent(unit);
+  const canChange = canSetStatus && !!projectId;
+
+  async function setStatus(status: OfficeStatus) {
+    if (!projectId) return;
+    setBusy(true);
+    setError(null);
+    const res = await safeAction(setUnitStatusAction({ projectId, unitId: unit.id, status }));
+    setBusy(false);
+    if (res.ok) router.refresh(); else setError(res.error);
+  }
   const dot = unit.status === 'notice' ? 'var(--ov-notice)' : OFFICE_STATUS_COLOR[unit.status];
   return (
     <aside className="ov-panel ov-card" aria-live="polite">
@@ -41,6 +63,23 @@ export default function UnitCard({
         <i className="ov-dot" style={{ background: dot }} />
         {OFFICE_STATUS_LABEL[unit.status]}
       </div>
+      {canChange && (
+        <label className="ov-status">
+          <span>Change status</span>
+          <select value={unit.status} disabled={busy} onChange={(e) => void setStatus(e.target.value as OfficeStatus)}>
+            {OFFICE_STATUSES.map((s) => <option key={s} value={s}>{OFFICE_STATUS_LABEL[s]}</option>)}
+          </select>
+        </label>
+      )}
+      {canChange && staff?.advice && (
+        <p className="ov-advice">
+          {staff.advice.reason}{' '}
+          <button type="button" disabled={busy} onClick={() => void setStatus(staff.advice!.suggest)}>
+            Mark {OFFICE_STATUS_LABEL[staff.advice.suggest].toLowerCase()}
+          </button>
+        </p>
+      )}
+      {error && <p className="ov-advice" role="alert">{error}</p>}
       <dl>
         <dt>Type</dt><dd>{TYPE_LABEL[unit.unitType]}</dd>
         <dt>Area</dt><dd>{num(Math.round(unit.areaSqft))} sq ft</dd>

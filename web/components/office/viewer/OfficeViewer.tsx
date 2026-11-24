@@ -23,10 +23,13 @@ type P3 = [number, number, number];
  * arrive separately (`privateByUnit`) and only on staff pages.
  */
 export default function OfficeViewer({
-  scene, privateByUnit = null, className = '',
+  scene, privateByUnit = null, className = '', projectId = null, canSetStatus = false,
 }: {
   scene: Scene;
   privateByUnit?: Record<string, UnitPrivate> | null;
+  /** Staff pages only: lets viewers and up change a unit's status from its card. */
+  projectId?: string | null;
+  canSetStatus?: boolean;
   className?: string;
 }) {
   const camera = useCamera({ yaw: -0.42, elev: ELEV.compound, zoom: 1, tx: 0, ty: 0 });
@@ -131,7 +134,7 @@ export default function OfficeViewer({
           onHover={(id) => { if (viewRef.current.kind === 'tower') setHover(id); }}
         />
       )}
-      {unit && floor && tower && <UnitCard unit={unit} floor={floor} tower={tower} staff={privateByUnit?.[unit.id] ?? null} />}
+      {unit && floor && tower && <UnitCard unit={unit} floor={floor} tower={tower} staff={privateByUnit?.[unit.id] ?? null} projectId={projectId} canSetStatus={canSetStatus} />}
       {floor && <Legend />}
       <div className="ov-panel ov-rail">
         <button type="button" className="ov-tgl" aria-pressed={tint} onClick={() => setTint((t) => !t)}>
