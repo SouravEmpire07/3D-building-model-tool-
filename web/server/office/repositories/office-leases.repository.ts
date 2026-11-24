@@ -24,6 +24,10 @@ export type OfficeLeasesRepository = {
   saveLease(row: LeaseRow, leaseId?: string): Promise<{ id: string } | RepoError>;
   endLease(leaseId: string, endDate: string): Promise<Done>;
   deleteLease(leaseId: string): Promise<Done>;
+  /** Storage paths of a lease's documents (their rows cascade with the lease; the files do not). */
+  listLeaseFilePaths(leaseId: string): Promise<string[]>;
+  /** Removes files from lease-documents with the caller's session; refuses when fewer were removed than asked. */
+  removeFiles(paths: string[]): Promise<Done>;
   signUpload(path: string): Promise<{ path: string; token: string } | RepoError>;
   addDocument(leaseId: string, path: string, displayName: string): Promise<{ id: string } | RepoError>;
   deleteDocument(documentId: string): Promise<Done>;
@@ -54,6 +58,16 @@ export function officeLeasesRepository(db: SupabaseClient<Database>): OfficeLeas
       const { data, error } = await db.from('office_leases').delete().eq('id', leaseId).select('id');
       if (error) return err(error, 'Could not delete the lease.');
       if (!data || data.length === 0) return NO_ROWS;
+    },
+    async listLeaseFilePaths(leaseId) {
+      const { data } = await db.from('office_lease_documents').select('file_path').eq('lease_id', leaseId);
+      return ((data as { file_path: string }[] | null) ?? []).map((d) => d.file_path);
+    },
+    async removeFiles(paths) {
+      if (paths.length === 0) return;
+      const { data, error } = await db.storage.from(LEASE_DOCS_BUCKET).remove(paths);
+      if (error) return err(error as { message: string }, 'Could not delete the lease files.');
+      if (!data || data.length < paths.length) return NO_ROWS;
     },
     async signUpload(path) {
       const { data, error } = await db.storage.from(LEASE_DOCS_BUCKET).createSignedUploadUrl(path);

@@ -60,7 +60,18 @@ export async function endLease(repo: OfficeLeasesRepository, i: { projectId: str
   return run(repo.endLease(i.leaseId, i.endDate));
 }
 
+/**
+ * Deleting a lease removes its document FILES first: the document rows cascade
+ * with the lease, but storage does not, and a file without a row could never be
+ * seen or deleted from the app again. If the files cannot be removed, the lease
+ * stays.
+ */
 export async function deleteLease(repo: OfficeLeasesRepository, i: { projectId: string; leaseId: string }) {
+  const paths = await repo.listLeaseFilePaths(i.leaseId);
+  if (paths.length > 0) {
+    const removed = await repo.removeFiles(paths);
+    if (isRepoError(removed)) return fail(readable(removed));
+  }
   return run(repo.deleteLease(i.leaseId));
 }
 

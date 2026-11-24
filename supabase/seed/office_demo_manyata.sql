@@ -75,8 +75,9 @@ begin
     values (v_proj, v_co, (select id from _blk where name = t->>'p'), t->>'n',
             (t->>'k')::public.building_kind, t->'fp', (j->>'fh')::numeric, t->>'k' = 'tower', (t->>'o')::int)
     returning id into v_bld;
-    insert into public.office_buildings (building_id, description, total_area_sqft, year_built)
-      values (v_bld, t->>'c', nullif((t->>'pl')::numeric * (t->>'l')::int, 0), (t->>'y')::int);
+    -- code: unit names are CODE-FFNN (Phase 4); without it no unit can be added in the editor
+    insert into public.office_buildings (building_id, code, description, total_area_sqft, year_built)
+      values (v_bld, t->>'c', t->>'c', nullif((t->>'pl')::numeric * (t->>'l')::int, 0), (t->>'y')::int);
     -- the outline in its own bounding box = the floor plan's pixel space
     insert into _twr
     select t->>'c', v_bld, t,
@@ -116,15 +117,16 @@ begin
     insert into public.unit_shapes (unit_id, floor_id, company_id, polygon, is_primary)
     values (v_unit, v_floor, v_co,
             case when t->'pc' = 'null'::jsonb then v_fp else t->'pc'->((u->>2)::int - 1) end, true);
+    -- area_is_typed: these areas are the owner's floor-plate figures, never drawn areas (Phase 4)
     insert into public.office_units (unit_id, office_status, unit_type, seat_capacity, fit_out,
-                                     asking_rent, asking_rent_basis, available_from)
+                                     asking_rent, asking_rent_basis, available_from, area_is_typed)
     values (v_unit, v_status::public.office_status,
             (case when t->'pc' = 'null'::jsonb then 'whole_floor' else 'part_floor' end)::public.office_unit_type,
             v_seats,
             (case u->>4 when 'f' then 'fitted' else 'warm_shell' end)::public.office_fit_out,
             nullif((u->>5)::numeric, 0),
             case when (u->>5)::numeric > 0 then 'per_sqft_month'::public.office_rent_basis end,
-            (u->>6)::date);
+            (u->>6)::date, true);
     if (u->>7)::int >= 0 then
       insert into public.office_leases (unit_id, client_name, seats, start_date, end_date, lock_in_until,
                                         notice_period_days, notice_given_on, rent_amount, rent_basis,

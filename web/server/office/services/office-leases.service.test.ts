@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OfficeLeasesRepository } from '../repositories/office-leases.repository';
-import { prepareDocumentUpload, saveLease } from './office-leases.service';
+import { deleteLease, prepareDocumentUpload, saveLease } from './office-leases.service';
 
 function fakeRepo(reply: unknown = undefined) {
   const calls: { name: string; args: unknown[] }[] = [];
@@ -48,5 +48,29 @@ describe('office leases service', () => {
       projectId: 'p1', companyId: 'c1', leaseId: 'l1', fileName: 'Agreement.pdf', contentType: 'application/pdf', size: 1000,
     });
     expect(String(calls[0].args[0])).toMatch(/^c1\/p1\/l1\/.+\.pdf$/);
+  });
+
+  it("removes a lease's files before deleting the lease", async () => {
+    const calls: string[] = [];
+    const repo = {
+      listLeaseFilePaths: async () => { calls.push('list'); return ['c1/p1/l1/a.pdf', 'c1/p1/l1/b.pdf']; },
+      removeFiles: async (paths: string[]) => { calls.push(`remove:${paths.length}`); },
+      deleteLease: async () => { calls.push('delete'); },
+    } as unknown as OfficeLeasesRepository;
+    const r = await deleteLease(repo, { projectId: 'p1', leaseId: 'l1' });
+    expect(r.ok).toBe(true);
+    expect(calls).toEqual(['list', 'remove:2', 'delete']);
+  });
+
+  it('keeps the lease when its files cannot be removed', async () => {
+    const calls: string[] = [];
+    const repo = {
+      listLeaseFilePaths: async () => ['c1/p1/l1/a.pdf'],
+      removeFiles: async () => ({ code: '42501', message: 'no rows changed' }),
+      deleteLease: async () => { calls.push('delete'); },
+    } as unknown as OfficeLeasesRepository;
+    const r = await deleteLease(repo, { projectId: 'p1', leaseId: 'l1' });
+    expect(r.ok).toBe(false);
+    expect(calls).toEqual([]);
   });
 });
