@@ -54,6 +54,8 @@ Seven phases. Each ships on its own and is checked by hand before the next begin
 - Trace a tower over an uploaded site plan.
 - Replace the site image; tower outlines stay in place.
 
+**Done 24 Nov 2026** (design `docs/superpowers/specs/2026-11-24-phase-3-editor-design.md`, plan `docs/superpowers/plans/2026-11-24-phase-3-editor.md`). Owner choices: one workspace; upper floors may have their own outline; floors may have their own height; a new SVG pad. Browser check in `phase3_office_editor.gif`: all three checks passed plus a podium tower, the refusal to cut floors with units, and Manyata unchanged. Uploads were not exercised locally (no service-role key in `.env.local`); the image steps were checked through the database functions. Live SQL checks: 21 (rolled back). Vitest: 92.
+
 ## Phase 4 — Units, status, leases
 
 - `UnitEditor`, `LeasePanel`, lease document upload and staff-only download.

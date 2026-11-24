@@ -2,7 +2,7 @@
 id: modules/office
 type: module
 title: Managed office (layered)
-summary: The managed-office project type — types, pure maths, the SVG model viewer and the layered screen-to-action-to-service-to-repository code. Phase 1 created drafts; Phase 2 added the 3D staff view and the Manyata demo.
+summary: The managed-office project type — types, pure maths, the SVG model viewer, the editor workspace and the layered screen-to-action-to-service-to-repository code. Phase 1 created drafts; Phase 2 the 3D staff view and Manyata demo; Phase 3 the editor (site, buildings, towers, floors).
 pattern: layered
 files:
   - web/types/office.ts
@@ -12,6 +12,10 @@ files:
   - web/components/admin/office/
   - web/components/office/
   - web/app/(admin)/admin/(dash)/projects/[id]/office/page.tsx
+  - web/app/(admin)/admin/(dash)/projects/[id]/office/edit/page.tsx
+  - supabase/migrations/20261124120000_office_editor_site.sql
+  - supabase/migrations/20261124121000_office_editor_towers.sql
+  - supabase/tests/office_phase3_checks.sql
   - supabase/seed/manyata/
   - supabase/seed/office_demo_manyata.sql
   - web/vitest.config.ts
@@ -19,14 +23,15 @@ files:
   - supabase/migrations/20261123112820_office_review_fixes.sql
 tables: [public.office_projects, public.office_blocks, public.office_buildings, public.office_floors, public.office_units, public.office_leases, public.office_lease_documents, public.projects]
 depends_on: [decisions/data-access-patterns, modules/db-functions, modules/lib-auth, modules/lib-supabase]
-used_by: [flows/create-and-publish-project, flows/office-model-view, modules/admin-projects]
+used_by: [flows/create-and-publish-project, flows/office-model-view, flows/office-edit-model, modules/admin-projects]
 updated: 2026-11-24
 ---
 
 # Managed office
 
 Plan and decisions: `docs/managed-office/` (phases 0–6). Phase 1 (23 Nov 2026) built the
-foundations; Phase 2 the model viewer and demo data; the editor (3–4) and public page (5) come later.
+foundations; Phase 2 the model viewer and demo data; Phase 3 (24 Nov 2026) the editor for site, buildings,
+towers and floors; units and leases (4) and the public page (5) come later.
 
 ## Key files
 - `web/types/office.ts` — enums and row types for the seven office tables (`type` aliases only).
@@ -60,6 +65,24 @@ foundations; Phase 2 the model viewer and demo data; the editor (3–4) and publ
 - `view-state.ts` — compound → tower → floor → unit, `back` (Escape), `crumbs`.
 - `status.ts` — also `floorTally` / `floorTint` (all-blocked floors tint grey).
 
+- `outline.ts` — presets in METRES (`rectangle`, `lShape`, rotated about their centre), `toPx`/`toMetres`,
+  `outlineProblem` (≥ 3 corners, no self-crossing, positive area), `scaleFromTwoPoints`, corner insert/remove.
+- `slabs.ts` — `slabsOf(tower)`: runs of floors with identical rings; the renderer draws one block of walls per slab.
+- `pad.ts` (flat pad view: fit, pan, zoom about a point) and `editor-state.ts` (tool state machine: trace closes on
+  the first corner or Enter, Backspace undoes, Escape cancels; two-point scale).
+- Scene rule since Phase 3: each floor has its own `ring` (own `floors.outline`, else the footprint) and `z0..z`
+  stacked from `office_floors.floor_height_m` (else the tower's height), counting the floors that exist.
+
+### Editor (`web/components/admin/office/editor/`, route `projects/[id]/office/edit`)
+- `OfficeEditor` — one workspace (design D1): pad + toolbar + tabs Site / Buildings / Tower / Floors. Holds the
+  outline being edited (`editing`, site px); every save → server action → `router.refresh()` → back to Select.
+- `ShapePad` — SVG in SITE PIXELS (no flips): plan image or 10 m grid, outlines, draggable corners (`data-corner`),
+  edges (`data-edge`, click inserts a corner), picking by `elementFromPoint`. Phase 4 reuses it on floor plans.
+- `SiteSetup` (grid, plan upload/replace, two-point scale, Move all, the one-step "bring in a site plan" flow for grid
+  compounds with towers — D12), `BuildingsPanel`, `TowerPanel` (+ `PresetFields`, `OutlineTools`),
+  `OfficeFloorList` (range overrides of outline/height, labels, plan per floor, D14 stretch warning), `LevelDetails`.
+- Viewers (rank 1) get the same workspace read-only; the page passes `canEdit` (lib/admin.ts is server-only).
+
 ### Viewer (`web/components/office/`)
 - `renderer/svg-renderer.ts` — imperative, pooled SVG (no per-frame React render); notice = hatch pattern.
 - `renderer/plate-fill.ts` — plate colours; a NEUTRAL base under a flattened plan (azure would tint every status).
@@ -78,6 +101,11 @@ foundations; Phase 2 the model viewer and demo data; the editor (3–4) and publ
   the terms are illustrative (decision 31).
 
 ## Data access
+
+- Edits: `office-editor.actions.ts` → `office-editor.service.ts` (validation; `OFFICE:*` refusals → sentences) →
+  `office-editor.repository.ts` → database functions office_set_grid, office_set_scale, office_replace_site_image, office_import_site_image, office_move_all, office_create_tower, office_update_tower, office_set_floor_count, office_delete_tower, office_apply_floor_range, office_set_floor_plan
+  (all SECURITY INVOKER with an explicit `can_write_project` check raising 42501), plus single-row writes for
+  building names/order, floor labels and placeholder details.
 - Create: `CreateProject` (office tile) → `safeAction(createOfficeProjectAction)` → service →
   repository → `rpc('office_create_project')` → `projects` + `office_projects` atomically.
 - Read: `projects/[id]/page.tsx` → `getOfficeProject` → repository → `office_projects`.
@@ -87,6 +115,10 @@ foundations; Phase 2 the model viewer and demo data; the editor (3–4) and publ
 - The browser never queries office tables (future exception: the realtime status subscription).
 
 ## Invariants
+
+- `floors → units` and `floors → unit_shapes` CASCADE: every editor path that removes floors or a tower refuses
+  while any unit exists (`OFFICE:has_units`). A blank floor plan is 10 px per metre of its own outline and is refitted
+  (unit shapes rescaled) when that outline changes; a floor with a plan image keeps the image size.
 - Residential code is not routed through this module and keeps the `old` pattern.
 - `office_leases` / `office_lease_documents` are staff-only: never add an anon policy, never select
   them from a public page.

@@ -23,7 +23,8 @@ A level inside a building. Row type `Floor`. Level 0 is ground, negative levels 
 - `plan_image_url`, `plan_width`, `plan_height` — natural pixel size of the plan = coordinate
   space of `unit_shapes` with this `floor_id`. Changing the size rescales existing shapes in app
   code (`setPlanDims` in `components/admin/structure/FloorList.tsx`), not in the database.
-- `outline` — optional polygon.
+- `outline` — optional polygon in SITE pixels. Managed office: this floor's own outline (null = the tower footprint);
+  the residential map only reads it when a building has no footprint.
 
 ## Relationships
 - `building_id` → buildings CASCADE; `project_id` → projects CASCADE; `company_id` → companies CASCADE.
@@ -44,3 +45,5 @@ A level inside a building. Row type `Floor`. Level 0 is ground, negative levels 
   (plan dims) — admin-mapping.
 - Read: nested in `lib/queries.ts` `getProjectBundle` (lib-supabase), the unit page (public-site),
   inventory page (admin-inventory).
+- Managed office (Phase 3): written only through the office database functions (`office_create_tower`,
+  `office_set_floor_count`, `office_apply_floor_range`, `office_set_floor_plan`, refits in `private.office_refit_plan`).

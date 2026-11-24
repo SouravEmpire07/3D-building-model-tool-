@@ -3,11 +3,11 @@ id: tables/public.office_projects
 type: table
 title: office_projects
 summary: Compound-level settings of a managed-office project (one row per project): the site scale and amenities.
-files: [supabase/migrations/20261123111232_office_tables.sql, web/types/office.ts]
+files: [supabase/migrations/20261123111232_office_tables.sql, supabase/migrations/20261124120000_office_editor_site.sql, web/types/office.ts]
 tables: [public.office_projects]
 depends_on: [modules/db-functions, modules/office, tables/public.projects]
 used_by: [modules/office, flows/create-and-publish-project]
-updated: 2026-11-23
+updated: 2026-11-24
 ---
 
 # office_projects
@@ -17,6 +17,8 @@ Side table of `projects` for `kind = managed_office`. Created together with the 
 
 ## Notable columns
 - `site_m_per_px` (numeric, default 0.1, > 0) — metres per drawn pixel; the one scale number for the whole compound.
+- `site_scale_calibrated` (boolean, default false) — true once the scale was set from two points or typed as a grid;
+  false shows "a guess" in the editor (Manyata demo: false).
 - `amenities` (text[]) — placeholder field (decision 26).
 
 ## Relationships
@@ -34,3 +36,5 @@ Side table of `projects` for `kind = managed_office`. Created together with the 
 ## Written by / read by
 - Write: `public.office_create_project` (called by `server/office/repositories/office-projects.repository.ts`), together with the `projects` row.
 - Read: same repository → `projects/[id]/page.tsx` → `OfficeManage`.
+- Write (Phase 3): `office_set_grid`, `office_set_scale`, `office_replace_site_image`, `office_import_site_image`
+  via `office-editor.repository.ts`.

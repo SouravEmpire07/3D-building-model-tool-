@@ -159,6 +159,13 @@ create table public.office_lease_documents (
 - The seat check never refuses an UPDATE that keeps the same unit, does not raise seats and was already current, so leases on an over-booked unit (capacity lowered, a future lease starting) stay editable.
 - Extra indexes on `project_id` of each side table, `office_leases(unit_id)` and `office_lease_documents(lease_id)`.
 
+## As built (Phase 3)
+
+- New columns: `office_floors.floor_height_m` (null = the tower's height) and `office_projects.site_scale_calibrated`.
+- `floors.outline` holds a floor's own outline (site pixels); null = the tower footprint.
+- Editor functions (SECURITY INVOKER, explicit `can_write_project` check → 42501, refusals `OFFICE:<code>`): office_set_grid, office_set_scale, office_replace_site_image, office_import_site_image, office_move_all, office_create_tower, office_update_tower, office_set_floor_count, office_delete_tower, office_apply_floor_range, office_set_floor_plan. Helpers in `private`: `office_poly_map`, `office_require_write`, `office_refit_plan` (blank plan = 10 px per metre of the floor's outline; unit shapes rescaled), `office_floor_label`, `office_check_outline`, `office_add_floors`.
+- Removing floors or a tower with units is refused (`OFFICE:has_units`).
+
 ## Ownership columns
 
 Every new table carries `project_id` and `company_id`. A BEFORE INSERT/UPDATE trigger copies both from the parent row and raises an error if the parent is not visible to the caller. This follows the existing `private.inherit_company_from_project()` and `inherit_company_from_unit()` pattern, and stops a client attaching a row to another company's unit by sending its own ids.
