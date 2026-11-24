@@ -1,26 +1,24 @@
 'use client';
 
-import { useMemo, useRef } from 'react';
-import { clamp, easeInOutCubic, ELEV_MAX, ELEV_MIN, lerpCamera, ZOOM_MAX, ZOOM_MIN } from '@/lib/office/camera';
+import { useMemo } from 'react';
+import { clamp, ELEV_MAX, ELEV_MIN, ZOOM_MAX, ZOOM_MIN } from '@/lib/office/camera';
 import type { Camera } from '@/lib/office/projection';
+import { createCameraController, type CameraCore, type CameraTarget } from './camera-controller';
 
 /**
- * Camera state and input for the office viewer, outside React state so a drag
- * or glide re-renders the SVG, not the component tree.
+ * Camera input for the office viewer, outside React state so a drag or glide
+ * re-renders the SVG, not the component tree. The glide itself lives in
+ * `camera-controller.ts` (tested); this hook adds the browser clock and input:
  *
  * - drag orbits (yaw unbounded, elevation clamped); wheel and pinch zoom;
  * - a press that moves < 6 px is a tap, reported with its client point;
- * - goTo glides with a cubic ease (hand-written rAF, decision 28) and jumps
- *   instantly when the user prefers reduced motion.
+ * - any press or wheel during a glide interrupts it (the plan mix settles);
+ * - goTo jumps instantly when the user prefers reduced motion (decision 28).
  */
 
-export type CameraTarget = Partial<Camera> & { mix: number };
+export type { CameraTarget };
 
-export type CameraController = {
-  cam: { current: Camera };
-  mix: { current: number };
-  goTo(target: CameraTarget, durMs?: number): void;
-  subscribe(fn: () => void): () => void;
+export type CameraController = CameraCore & {
   bind(el: HTMLElement, onTap: (x: number, y: number) => void): () => void;
 };
 
@@ -29,47 +27,16 @@ function prefersReducedMotion(): boolean {
 }
 
 export function useCamera(initial: Camera): CameraController {
-  const cam = useRef<Camera>(initial);
-  const mix = useRef(0);
-  const raf = useRef<number | null>(null);
-  const subs = useRef(new Set<() => void>());
-
   return useMemo<CameraController>(() => {
-    const emit = () => subs.current.forEach((fn) => fn());
-    const stop = () => {
-      if (raf.current !== null) cancelAnimationFrame(raf.current);
-      raf.current = null;
-    };
+    const core = createCameraController(initial, {
+      now: () => performance.now(),
+      raf: (cb) => requestAnimationFrame(cb),
+      caf: (id) => cancelAnimationFrame(id),
+      reducedMotion: prefersReducedMotion,
+    });
 
     return {
-      cam,
-      mix,
-      subscribe(fn) {
-        subs.current.add(fn);
-        return () => { subs.current.delete(fn); };
-      },
-      goTo(target, durMs = 780) {
-        stop();
-        const from = { ...cam.current };
-        const fromMix = mix.current;
-        const to: Camera = { ...from, ...target };
-        if (durMs <= 0 || prefersReducedMotion()) {
-          cam.current = to;
-          mix.current = target.mix;
-          emit();
-          return;
-        }
-        const t0 = performance.now();
-        const step = (now: number) => {
-          const t = Math.min(1, (now - t0) / durMs);
-          const e = easeInOutCubic(t);
-          cam.current = lerpCamera(from, to, e);
-          mix.current = fromMix + (target.mix - fromMix) * e;
-          emit();
-          raf.current = t < 1 ? requestAnimationFrame(step) : null;
-        };
-        raf.current = requestAnimationFrame(step);
-      },
+      ...core,
       bind(el, onTap) {
         const pointers = new Map<number, { x: number; y: number }>();
         let drag: { x: number; y: number; yaw: number; elev: number; id: number; moved: number } | null = null;
@@ -84,33 +51,32 @@ export function useCamera(initial: Camera): CameraController {
         const down = (e: PointerEvent) => {
           if (onChrome(e.target)) return;
           pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-          stop();
+          core.interrupt();
           if (pointers.size === 2) {
             drag = null;
-            pinch = { d: dist(), zoom: cam.current.zoom };
+            pinch = { d: dist(), zoom: core.cam.current.zoom };
             return;
           }
-          drag = { x: e.clientX, y: e.clientY, yaw: cam.current.yaw, elev: cam.current.elev, id: e.pointerId, moved: 0 };
+          const c = core.cam.current;
+          drag = { x: e.clientX, y: e.clientY, yaw: c.yaw, elev: c.elev, id: e.pointerId, moved: 0 };
           try { el.setPointerCapture(e.pointerId); } catch { /* capture unsupported */ }
         };
         const move = (e: PointerEvent) => {
           if (!pointers.has(e.pointerId)) return;
           pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
           if (pinch && pointers.size === 2) {
-            cam.current = { ...cam.current, zoom: clamp(pinch.zoom * (dist() / pinch.d), ZOOM_MIN, ZOOM_MAX) };
-            emit();
+            core.set({ ...core.cam.current, zoom: clamp(pinch.zoom * (dist() / pinch.d), ZOOM_MIN, ZOOM_MAX) });
             return;
           }
           if (!drag || e.pointerId !== drag.id) return;
           const dx = e.clientX - drag.x;
           const dy = e.clientY - drag.y;
           drag.moved = Math.max(drag.moved, Math.abs(dx) + Math.abs(dy));
-          cam.current = {
-            ...cam.current,
+          core.set({
+            ...core.cam.current,
             yaw: drag.yaw + dx * 0.005,
             elev: clamp(drag.elev + dy * 0.004, ELEV_MIN, ELEV_MAX),
-          };
-          emit();
+          });
         };
         const up = (e: PointerEvent) => {
           pointers.delete(e.pointerId);
@@ -129,9 +95,9 @@ export function useCamera(initial: Camera): CameraController {
         const wheel = (e: WheelEvent) => {
           if (onChrome(e.target)) return;
           e.preventDefault();
-          stop();
-          cam.current = { ...cam.current, zoom: clamp(cam.current.zoom * Math.pow(1.0016, -e.deltaY), ZOOM_MIN, ZOOM_MAX) };
-          emit();
+          core.interrupt();
+          const c = core.cam.current;
+          core.set({ ...c, zoom: clamp(c.zoom * Math.pow(1.0016, -e.deltaY), ZOOM_MIN, ZOOM_MAX) });
         };
 
         el.addEventListener('pointerdown', down);
@@ -140,7 +106,7 @@ export function useCamera(initial: Camera): CameraController {
         el.addEventListener('pointercancel', cancel);
         el.addEventListener('wheel', wheel, { passive: false });
         return () => {
-          stop();
+          core.interrupt();
           el.removeEventListener('pointerdown', down);
           el.removeEventListener('pointermove', move);
           el.removeEventListener('pointerup', up);
@@ -149,5 +115,7 @@ export function useCamera(initial: Camera): CameraController {
         };
       },
     };
+    // The initial camera only seeds the controller once; later props are ignored on purpose.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 }

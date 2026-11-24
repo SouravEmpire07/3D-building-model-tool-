@@ -142,7 +142,11 @@ def main():
         ring = r1([[x + dx, y + dy] for x, y in t['ring']])
         xs, ys = [p[0] for p in ring], [p[1] for p in ring]
         x0, y0 = min(xs), min(ys)
-        floor_poly = r1([[x - x0, y - y0] for x, y in ring])
+        pw, ph = max(1, math.ceil(max(xs) - x0)), max(1, math.ceil(max(ys) - y0))
+        # plan size is an integer (floors.plan_width/height); stretch the shapes to it so
+        # units reach the plate edge once the viewer maps plan px onto the outline's bbox
+        kx, ky = pw / max(1e-9, max(xs) - x0), ph / max(1e-9, max(ys) - y0)
+        floor_poly = r1([[(x - x0) * kx, (y - y0) * ky] for x, y in ring])
         levels = int(r['levels'])
         plate = int(r['floor_plate_sqft'])
         if r['parcel'] not in parcels:
@@ -152,7 +156,7 @@ def main():
         tenants = [x for x in r['tenants'].split('|') if x]
         out_towers.append({
             'c': r['code'], 'n': r['name'], 'p': r['parcel'], 'k': r['kind'], 'fp': ring,
-            'pw': max(1, math.ceil(max(xs) - x0)), 'ph': max(1, math.ceil(max(ys) - y0)),
+            'pw': pw, 'ph': ph,
             'l': levels, 'pl': plate, 'y': int(r['year']), 'o': order,
             'pc': [r1(p) for p in pieces] if pieces else None,
             'sh': [round(area(p) / total, 6) for p in pieces] if pieces else [1],
@@ -279,9 +283,12 @@ begin
     -- the outline in its own bounding box = the floor plan's pixel space
     insert into _twr
     select t->>'c', v_bld, t,
-           (select jsonb_agg(jsonb_build_array(round((p->>0)::numeric - b.x0, 1), round((p->>1)::numeric - b.y0, 1)) order by n)
+           (select jsonb_agg(jsonb_build_array(
+                     round(((p->>0)::numeric - b.x0) * (t->>'pw')::numeric / nullif(b.x1 - b.x0, 0), 1),
+                     round(((p->>1)::numeric - b.y0) * (t->>'ph')::numeric / nullif(b.y1 - b.y0, 0), 1)) order by n)
               from jsonb_array_elements(t->'fp') with ordinality as q(p, n))
-      from (select min((p->>0)::numeric) x0, min((p->>1)::numeric) y0 from jsonb_array_elements(t->'fp') p) b;
+      from (select min((p->>0)::numeric) x0, min((p->>1)::numeric) y0,
+                   max((p->>0)::numeric) x1, max((p->>1)::numeric) y1 from jsonb_array_elements(t->'fp') p) b;
 
     for lvl in 0 .. (t->>'l')::int - 1 loop
       insert into public.floors (building_id, project_id, company_id, level, label, kind, plan_width, plan_height)

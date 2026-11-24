@@ -63,6 +63,8 @@ foundations; Phase 2 the model viewer and demo data; the editor (3–4) and publ
 ### Viewer (`web/components/office/`)
 - `renderer/svg-renderer.ts` — imperative, pooled SVG (no per-frame React render); notice = hatch pattern.
 - `renderer/plate-fill.ts` — plate colours; a NEUTRAL base under a flattened plan (azure would tint every status).
+- `renderer/camera-controller.ts` — the glide itself, clock-injected and tested: a user grab mid-glide snaps the plan
+  mix to its target (else the picture freezes half massing, half plan).
 - `renderer/use-camera.ts` — drag orbit, wheel/pinch zoom, taps, eased `goTo` (reduced motion → jump). CLAUDE.md allows
   this SVG camera easing in office viewers only (decision 28).
 - `viewer/OfficeViewer.tsx` + Breadcrumb, FloorSelector, UnitCard (staff-only block), Legend; `viewer.css` scoped to
@@ -80,7 +82,8 @@ foundations; Phase 2 the model viewer and demo data; the editor (3–4) and publ
   repository → `rpc('office_create_project')` → `projects` + `office_projects` atomically.
 - Read: `projects/[id]/page.tsx` → `getOfficeProject` → repository → `office_projects`.
 - Model: `projects/[id]/office/page.tsx` → `getOfficeModel` (`office-model.repository`, by project, paged) →
-  `buildScene` on the server → `OfficeViewer`. Lease facts (`privateByUnit`) only for rank ≥ 2, passed separately.
+  `buildScene` on the server → `OfficeViewer`. Every paged read ends its ORDER BY with a unique column (OFFSET paging
+  over ties repeats or skips rows). Lease facts (`privateByUnit`) only for rank ≥ 2, passed separately.
 - The browser never queries office tables (future exception: the realtime status subscription).
 
 ## Invariants

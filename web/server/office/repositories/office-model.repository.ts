@@ -16,6 +16,8 @@ export type OfficeModelRepository = {
 
 type Db = SupabaseClient<Database>;
 const PAGE = 1000; // PostgREST's default max rows per request
+// Every paged query ends its ORDER BY with a unique column: LIMIT/OFFSET over
+// tied sort keys may repeat or skip rows from one page to the next.
 const ID_CHUNK = 200;
 
 /** Reads every row of a query, a page at a time. */
@@ -40,18 +42,18 @@ export function officeModelRepository(db: Db): OfficeModelRepository {
       if (!project || !office) return null;
 
       const [blocks, buildings, officeBuildings, floors, units, officeUnits] = await Promise.all([
-        all<Block>((a, b) => db.from('blocks').select('*').eq('project_id', projectId).order('display_order').range(a, b)),
-        all<Building>((a, b) => db.from('buildings').select('*').eq('project_id', projectId).order('display_order').range(a, b)),
-        all<OfficeBuilding>((a, b) => db.from('office_buildings').select('*').eq('project_id', projectId).range(a, b)),
-        all<Floor>((a, b) => db.from('floors').select('*').eq('project_id', projectId).order('level').range(a, b)),
-        all<Unit>((a, b) => db.from('units').select('*').eq('project_id', projectId).order('identifier').range(a, b)),
-        all<OfficeUnit>((a, b) => db.from('office_units').select('*').eq('project_id', projectId).range(a, b)),
+        all<Block>((a, b) => db.from('blocks').select('*').eq('project_id', projectId).order('display_order').order('id').range(a, b)),
+        all<Building>((a, b) => db.from('buildings').select('*').eq('project_id', projectId).order('display_order').order('id').range(a, b)),
+        all<OfficeBuilding>((a, b) => db.from('office_buildings').select('*').eq('project_id', projectId).order('building_id').range(a, b)),
+        all<Floor>((a, b) => db.from('floors').select('*').eq('project_id', projectId).order('level').order('id').range(a, b)),
+        all<Unit>((a, b) => db.from('units').select('*').eq('project_id', projectId).order('identifier').order('id').range(a, b)),
+        all<OfficeUnit>((a, b) => db.from('office_units').select('*').eq('project_id', projectId).order('unit_id').range(a, b)),
       ]);
 
       const shapes: UnitShape[] = [];
       for (let i = 0; i < units.length; i += ID_CHUNK) {
         const ids = units.slice(i, i + ID_CHUNK).map((u) => u.id);
-        shapes.push(...await all<UnitShape>((a, b) => db.from('unit_shapes').select('*').in('unit_id', ids).range(a, b)));
+        shapes.push(...await all<UnitShape>((a, b) => db.from('unit_shapes').select('*').in('unit_id', ids).order('id').range(a, b)));
       }
 
       return {
@@ -62,7 +64,7 @@ export function officeModelRepository(db: Db): OfficeModelRepository {
     },
 
     async listLeases(projectId) {
-      return all<OfficeLease>((a, b) => db.from('office_leases').select('*').eq('project_id', projectId).range(a, b));
+      return all<OfficeLease>((a, b) => db.from('office_leases').select('*').eq('project_id', projectId).order('id').range(a, b));
     },
   };
 }
