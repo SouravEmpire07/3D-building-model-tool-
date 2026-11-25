@@ -2,7 +2,7 @@
 id: tables/public.office_leases
 type: table
 title: office_leases
-summary: STAFF-ONLY lease records: client, contacts, seats, dates, notice, rent and deposit. Many per unit; editors and above only.
+summary: "STAFF-ONLY lease records: client, contacts, seats, dates, notice, rent and deposit. Many per unit; editors and above only."
 files: [supabase/migrations/20261123111232_office_tables.sql, web/types/office.ts]
 tables: [public.office_leases]
 depends_on: [modules/db-functions, modules/office, tables/public.units]

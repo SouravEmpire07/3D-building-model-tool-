@@ -2,7 +2,7 @@
 id: tables/public.office_projects
 type: table
 title: office_projects
-summary: Compound-level settings of a managed-office project (one row per project): the site scale and amenities.
+summary: "Compound-level settings of a managed-office project (one row per project): the site scale and amenities."
 files: [supabase/migrations/20261123111232_office_tables.sql, supabase/migrations/20261124120000_office_editor_site.sql, web/types/office.ts]
 tables: [public.office_projects]
 depends_on: [modules/db-functions, modules/office, tables/public.projects]

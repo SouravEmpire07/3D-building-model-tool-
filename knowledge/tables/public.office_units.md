@@ -2,7 +2,7 @@
 id: tables/public.office_units
 type: table
 title: office_units
-summary: Office data for a unit: office status, type, seats, fit-out and asking terms. Public once the project is published, so it holds no occupancy or client data.
+summary: "Office data for a unit: office status, type, seats, fit-out and asking terms. Public once the project is published, so it holds no occupancy or client data."
 files: [supabase/migrations/20261123111232_office_tables.sql, supabase/migrations/20261124140000_office_units.sql, supabase/migrations/20261125100000_office_deposit_months.sql, web/types/office.ts]
 tables: [public.office_units]
 depends_on: [modules/db-functions, modules/office, tables/public.units]
