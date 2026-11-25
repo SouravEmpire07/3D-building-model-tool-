@@ -30,14 +30,14 @@ files:
 tables: [public.office_projects, public.office_blocks, public.office_buildings, public.office_floors, public.office_units, public.office_leases, public.office_lease_documents, public.projects]
 depends_on: [decisions/data-access-patterns, modules/db-functions, modules/lib-auth, modules/lib-supabase]
 used_by: [flows/create-and-publish-project, flows/office-model-view, flows/office-edit-model, flows/office-units-leases, modules/admin-projects]
-updated: 2026-11-24
+updated: 2026-11-25
 ---
 
 # Managed office
 
 Plan and decisions: `docs/managed-office/` (phases 0–6). Phase 1 (23 Nov 2026) built the
 foundations; Phase 2 the model viewer and demo data; Phase 3 (24 Nov 2026) the editor for site, buildings,
-towers and floors; Phase 4 units, status and leases; the public page (5) comes later.
+towers and floors; Phase 4 units, status and leases; Phase 5 (25 Nov 2026) the public view. Live status (6) comes later.
 
 ## Key files
 - `web/types/office.ts` — enums and row types for the seven office tables (`type` aliases only).
@@ -98,6 +98,15 @@ towers and floors; Phase 4 units, status and leases; the public page (5) comes l
   A drawing tool on this tab always starts a NEW unit (clears the selection).
 - 3D view: `UnitCard` shows a status menu when the page passes `projectId` + `canSetStatus` (staff pages, rank ≥ 1)
   and the suggestion for editors; the public page passes neither.
+- Public view (Phase 5): `app/(public)/[company]/[project]/plan/page.tsx` branches on `kind = managed_office`, builds
+  the scene with the anon static client (`getOfficeModel(…, { withPrivate: false })` → `buildScene`) and renders
+  `components/office/viewer/PublicOfficeShell.tsx` (client; reads `?unit=` inside Suspense → `viewForUnit`). It passes
+  only `enquiry` + `homeLink` to `OfficeViewer` — never `projectId`/`canSetStatus`/`privateByUnit`. The card shows the
+  deposit (`depositLabel`, months of rent, P8) and, for available/notice units (`isEnquiryOpen`, P7), the existing
+  `EnquiryForm`; Escape inside a form field does not close the card. Rules: `lib/office/public-unit.ts`.
+  Office unit URLs (`/{project}/{identifier}`) redirect to `/plan?unit=<id>`; the project landing page shows
+  Units / Available now / Becoming available (`lib/office/availability.ts`, P11) and "Explore the 3D model".
+- `office_units.asking_deposit` is whole months 0–36 (check `office_units_asking_deposit_months`, P8).
 - Server: `office-units.*` and `office-leases.*` (repository / service / actions).
 
 ### Viewer (`web/components/office/`)

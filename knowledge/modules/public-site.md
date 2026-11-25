@@ -39,7 +39,7 @@ used_by:
   - flows/public-page-render
   - flows/unit-enquiry
   - flows/document-download
-updated: 2026-11-23
+updated: 2026-11-25
 ---
 
 # Public tenant site
@@ -59,9 +59,11 @@ files see a `[company]` param (see [proxy-and-tenancy](proxy-and-tenancy.md)).
   available count and cheapest `total_price` computed from ALL company units (`limit 5000`).
 - `[company]/[project]/page.tsx` → project landing: hero, stats (`availability`, `cheapestPrice`),
   `Gallery` from `projects.tile_images`, `ExploreTiles` (Map tile only if `map_view_enabled`),
-  project-level `EnquiryForm` (kind `callback`).
+  project-level `EnquiryForm` (kind `callback`). A managed office instead shows Units / Available now /
+  Becoming available from public office rows, a "3D model" tile and an "Explore the 3D model" button
+  (see [office](office.md)); its `/plan` is the office 3D viewer, not the site-plan viewer.
 - `[project]/documents/page.tsx` → `getProjectDocuments` + `DocumentList`; every link is `/api/docs/{id}`.
-- `[project]/[identifier]/page.tsx` → unit detail: specs, `UnitPricing`, interior plan, 360 URL
+- `[project]/[identifier]/page.tsx` → unit detail (an office unit redirects to `/plan?unit=<id>`): specs, `UnitPricing`, interior plan, 360 URL
   (a link only — no viewer installed), unit `EnquiryForm` (only when status is `available`),
   unit documents, "See it on the site plan" link (only when a `unit_shapes` row exists).
 - `[company]/not-found.tsx` → tenant 404 page.
