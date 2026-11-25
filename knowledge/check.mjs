@@ -13,7 +13,7 @@ const TYPES = new Set(['module', 'table', 'flow', 'decision', 'guide']);
 const PATTERNS = new Set(['old', 'layered', 'server', 'none']);
 const REQUIRED = ['id', 'type', 'title', 'summary', 'updated'];
 const LISTS = ['files', 'tables', 'depends_on', 'used_by'];
-const SOURCE_DIRS = ['web/app', 'web/components', 'web/lib', 'web/types'];
+const SOURCE_DIRS = ['web/app', 'web/components', 'web/lib', 'web/types', 'web/server'];
 const SOURCE_FILES = ['web/proxy.ts', 'web/next.config.ts'];
 
 const errors = [];
@@ -130,6 +130,13 @@ const sources = [
 ].map((f) => posix(relative(ROOT, f)));
 const uncovered = sources.filter((s) => !covered.some((c) => (c.endsWith('/') ? s.startsWith(c) : s === c)));
 for (const s of uncovered) (STRICT ? errors : warnings).push(`not covered by any module: ${s}`);
+
+// Every migration after the baseline must be named in some page's `files`, so a schema change is never undocumented.
+const MIGRATIONS = 'supabase/migrations';
+for (const m of existsSync(join(ROOT, MIGRATIONS)) ? readdirSync(join(ROOT, MIGRATIONS)).filter((f) => f.endsWith('.sql')) : []) {
+  const rel = `${MIGRATIONS}/${m}`;
+  if (!covered.includes(rel) && !covered.includes(`${MIGRATIONS}/`)) (STRICT ? errors : warnings).push(`migration not in any page's files: ${rel}`);
+}
 
 for (const w of warnings) console.log(`warn  ${w}`);
 for (const e of errors) console.log(`error ${e}`);

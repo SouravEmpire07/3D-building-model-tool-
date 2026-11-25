@@ -54,7 +54,9 @@ The fields above (`id`, `summary`, `files`, …) are our own extension keys, whi
 - `index.md` (the root map, with the bundle header `okf_version: "0.3"`, `title`, `description`) and `log.md` are
   reserved names — never use them for a page.
 
-`node knowledge/check.mjs` enforces both.
+`node knowledge/check.mjs` enforces both. With `--strict` it also requires every file under `web/app`, `web/components`,
+`web/lib`, `web/types` and `web/server` to be covered by some page's `files`, and every migration in
+`supabase/migrations/` to be listed in some page's `files`.
 
 ## Body
 

@@ -3,7 +3,7 @@ id: tables/public.floors
 type: table
 title: floors
 summary: A level of a building, with its own plan image whose pixel size is the coordinate space of the unit shapes drawn on it.
-files: [supabase/migrations/20261123000000_baseline.sql, web/types/db.ts]
+files: [supabase/migrations/20261123000000_baseline.sql, supabase/migrations/20261123110808_office_enum_labels.sql, web/types/db.ts]
 tables: [public.floors]
 depends_on: [modules/db-functions, tables/public.buildings, tables/public.projects]
 used_by: [modules/admin-structure, modules/admin-mapping, modules/admin-inventory, modules/public-site, modules/site-plan-viewer, modules/project-map, modules/lib-supabase, flows/structure-editing, flows/polygon-mapping]
@@ -14,7 +14,7 @@ updated: 2026-11-23
 
 ## Purpose
 A level inside a building. Row type `Floor`. Level 0 is ground, negative levels are basements;
-`kind` says what the floor is FOR (residential, amenity, parking, refuge).
+`kind` says what the floor is FOR (residential, amenity, parking, refuge, and `office` since Phase 1).
 
 ## Notable columns
 - `level` — unique per building (`floors_building_id_level_key`); also drives floor rise in

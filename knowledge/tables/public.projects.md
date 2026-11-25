@@ -3,7 +3,7 @@ id: tables/public.projects
 type: table
 title: projects
 summary: A development (plotted, apartment, villa, mixed) — publish flag, pricing base, site-plan/map artwork and identifier pattern.
-files: [supabase/migrations/20261123000000_baseline.sql, web/types/db.ts]
+files: [supabase/migrations/20261123000000_baseline.sql, supabase/migrations/20261123110808_office_enum_labels.sql, web/types/db.ts]
 tables: [public.projects]
 depends_on: [modules/db-functions, tables/public.companies, tables/public.company_subscriptions]
 used_by: [modules/admin-projects, modules/admin-company, modules/admin-inventory, modules/admin-mapping, modules/platform-console, modules/public-site, modules/site-plan-viewer, modules/project-map, modules/seo, modules/proxy-and-tenancy, modules/lib-auth, modules/lib-supabase, flows/create-and-publish-project, flows/polygon-mapping, flows/public-page-render]
@@ -18,7 +18,7 @@ Root of the inventory tree and the unit of publishing and billing. Row type `Pro
 ## Notable columns
 - `slug` — unique per company (`projects_company_id_slug_key`), CHECK `projects_slug_format`
   (lowercase, up to 60 chars). It is the first path segment on the tenant host.
-- `kind` (enum `project_kind`) — counted by the per-type publish limit.
+- `kind` (enum `project_kind`; `managed_office` added in Phase 1) — counted by the per-type publish limit.
 - `is_published` — gates every anon read of the project and its children (`project_is_public`).
 - `identifier_pattern` (default `{number}`) — template for `units.identifier`.
 - `base_rate_per_sqft`, `floor_rise_per_sqft`, `floor_rise_from_level` — inputs of
