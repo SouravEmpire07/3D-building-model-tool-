@@ -16,7 +16,7 @@ status suggestions) ever reaches the public.
 2. Public unit card: type, area, floor, seats, fit-out, asking rent, **asking deposit** (added to the scene),
    available-from — and **Enquire about this unit**, which opens the existing `EnquiryForm` inside the card with
    `unitId` / `unitIdentifier` set (kind `unit_enquiry`).
-3. Office wording on the project landing page, an availability summary (units available, sq ft available) and the
+3. Office wording on the project landing page, an availability summary (available now and becoming available, P11) and the
    primary button **Explore the 3D model** → `/{project}/plan`.
 4. Office unit pages `/{project}/{identifier}` redirect to `/{project}/plan?unit={unitId}`; the viewer opens that unit's
    card (read on the client with `useSearchParams` inside `Suspense`, per CLAUDE.md).
@@ -79,12 +79,12 @@ status suggestions) ever reaches the public.
   `OfficeViewer` (no `privateByUnit`, no `projectId`, `canSetStatus=false`) plus the company/project header the page
   already has. Residential projects keep the existing `PlanShell` path byte-for-byte.
 - **Unit card:** shows the deposit; when `enquiry` props are passed (public page only) shows the Enquire button →
-  `EnquiryForm` with `companyId`, `projectId`, `unitId`, `unitIdentifier`. Available, reserved and notice units can be
-  enquired about only when the unit is available or notice given (P7); other statuses show "Not open for enquiries right
+  `EnquiryForm` with `companyId`, `projectId`, `unitId`, `unitIdentifier`. The button appears only when the unit is
+  available or notice given (P7); other statuses show "Not open for enquiries right
   now". The deposit reads "N months' rent" (P8).
 - **Deep link:** `OfficeViewer` accepts `initialUnitId` (from `?unit=`) and drills to tower → floor → unit once mounted.
-- **Landing page:** for office projects, the kind label and description read as office space; the stats show units
-  available and sq ft available (from `office_units` / `units`, public-safe) instead of the residential pricing summary.
+- **Landing page:** for office projects, the kind label and description read as office space; the stats show "available now"
+  and "becoming available" units and sq ft (P11; from `office_units` / `units`, public-safe) instead of the residential pricing summary.
 - **Unit page:** for office units, `redirect` to the plan deep link (permanent redirects are not used — a unit could move).
 - **Enquiry API:** before inserting, when `projectId` is given it must belong to `companyId` and `project_is_public`;
   when `unitId` is given it must belong to that project; for an office unit (`kind = managed_office`) its office status
