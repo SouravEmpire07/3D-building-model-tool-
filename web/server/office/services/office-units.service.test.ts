@@ -16,6 +16,24 @@ const details = {
 };
 
 describe('office units service', () => {
+  it('refuses a deposit that is not a whole number of months from 0 to 36', async () => {
+    for (const askingDeposit of [2.5, 37, -1]) {
+      const { repo, calls } = fakeRepo();
+      const r = await saveUnitDetails(repo, { ...details, askingDeposit, typedAreaSqft: null });
+      expect(r).toEqual({ ok: false, error: 'The deposit is a whole number of months, 0 to 36.' });
+      expect(calls).toHaveLength(0);
+    }
+  });
+
+  it('accepts a deposit of 36 months or none', async () => {
+    for (const askingDeposit of [36, null]) {
+      const { repo, calls } = fakeRepo();
+      const r = await saveUnitDetails(repo, { ...details, askingDeposit, typedAreaSqft: null });
+      expect(r.ok).toBe(true);
+      expect(calls.find((c) => c.name === 'saveUnitDetails')?.args[1]).toMatchObject({ asking_deposit: askingDeposit });
+    }
+  });
+
   it('explains a missing tower code', async () => {
     const { repo } = fakeRepo({ code: 'P0001', message: 'OFFICE:needs_code' });
     const r = await createUnits(repo, { projectId: 'p1', floorId: 'f1', units: [{ nn: '01', polygon: square, unitType: 'suite', seatCapacity: null }] });

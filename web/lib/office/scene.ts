@@ -27,6 +27,8 @@ export type SceneUnit = {
   seatCapacity: number | null;
   askingRent: number | null;
   askingRentBasis: OfficeRentBasis | null;
+  /** Months of rent (P8). */
+  askingDeposit: number | null;
   availableFrom: string | null;
   fitOut: OfficeFitOut | null;
 };
@@ -111,6 +113,7 @@ export function buildScene(m: OfficeModel): Scene {
           seatCapacity: o?.seat_capacity ?? null,
           askingRent: o?.asking_rent ?? null,
           askingRentBasis: o?.asking_rent_basis ?? null,
+          askingDeposit: o?.asking_deposit ?? null,
           availableFrom: o?.available_from ?? null,
           fitOut: o?.fit_out ?? null,
         });

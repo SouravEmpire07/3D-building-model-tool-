@@ -33,6 +33,16 @@ function model(over: Partial<OfficeModel> = {}): OfficeModel {
 }
 
 describe('buildScene', () => {
+  it('carries the asking deposit (months) onto the unit, null without an office row', () => {
+    const s = buildScene(model({ officeUnits: [{ unit_id: 'u1', office_status: 'available', unit_type: 'suite', asking_deposit: 6 } as unknown as OfficeUnit] }));
+    const units = s.towers[0].floors.flatMap((f) => f.units);
+    expect(units.find((u) => u.id === 'u1')?.askingDeposit).toBe(6);
+    const none = buildScene(model({ officeUnits: [] })).towers[0].floors.flatMap((f) => f.units);
+    const bare = none.find((u) => u.id === 'u1');
+    expect(bare).toBeDefined();
+    expect(bare!.askingDeposit).toBeNull();
+  });
+
   it('turns a footprint into a CCW ring in metres', () => {
     const t = buildScene(model()).towers[0];
     expect(polygonArea(t.ring)).toBeCloseTo(800, 9);

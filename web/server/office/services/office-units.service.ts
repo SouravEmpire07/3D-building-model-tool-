@@ -27,6 +27,8 @@ async function run(p: Promise<void | RepoError>): Promise<ActionResult<null>> {
 const round1 = (p: Pt[]): Pt[] => p.map(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10]);
 const count = (n: number | null) => n === null || (Number.isInteger(n) && n >= 0 && n <= 100000);
 const money = (n: number | null) => n === null || (Number.isFinite(n) && n >= 0);
+/** asking_deposit is whole months of rent, 0–36 (P8). */
+const months = (n: number | null) => n === null || (Number.isInteger(n) && n >= 0 && n <= 36);
 
 export async function createUnits(
   repo: OfficeUnitsRepository,
@@ -79,7 +81,8 @@ export async function saveUnitDetails(
     return fail('Seats, cabins and meeting rooms are whole numbers of 0 or more.');
   }
   if (i.fitOut !== null && !FIT_OUTS.includes(i.fitOut)) return fail('Choose a fit-out.');
-  if (!money(i.askingRent) || !money(i.askingDeposit)) return fail('Rent and deposit are amounts of 0 or more.');
+  if (!money(i.askingRent)) return fail('Rent is an amount of 0 or more.');
+  if (!months(i.askingDeposit)) return fail('The deposit is a whole number of months, 0 to 36.');
   if (i.askingRentBasis !== null && !BASES.includes(i.askingRentBasis)) return fail('Choose how the rent is quoted.');
   if (i.availableFrom !== null && !DATE.test(i.availableFrom)) return fail('Type the date as YYYY-MM-DD.');
   if (i.typedAreaSqft !== null && !(Number.isFinite(i.typedAreaSqft) && i.typedAreaSqft > 0)) {

@@ -80,10 +80,10 @@ export default function UnitEditor({
     }), 'Unit saved.');
   }
 
-  const input = (key: keyof typeof f, label: string, type = 'text') => (
+  const input = (key: keyof typeof f, label: string, type = 'text', inputMode?: 'numeric' | 'decimal') => (
     <label key={key} className="flex flex-col gap-1">
       <span className="pj-micro">{label}</span>
-      <input className="pj-field" type={type} disabled={!canEdit} value={f[key] as string}
+      <input className="pj-field" type={type} inputMode={inputMode} disabled={!canEdit} value={f[key] as string}
         onChange={(e) => setF({ ...f, [key]: e.target.value })} />
     </label>
   );
@@ -135,7 +135,7 @@ export default function UnitEditor({
                 <option value="per_seat_month">Per seat per month</option>
                 <option value="per_sqft_month">Per sq ft per month</option>
               </select></label>
-            {input('deposit', 'Asking deposit')}
+            {input('deposit', 'Asking deposit (months of rent)', 'text', 'numeric')}
             {input('from', 'Available from', 'date')}
           </div>
           <div className="oe-row">
