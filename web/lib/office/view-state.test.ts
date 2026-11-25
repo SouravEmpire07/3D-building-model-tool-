@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Scene } from './scene';
-import { back, COMPOUND, crumbs, selectFloor, selectTower, selectUnit, viewForUnit, type View } from './view-state';
+import { back, COMPOUND, crumbs, escapeKeepsCard, selectFloor, selectTower, selectUnit, viewForUnit, type View } from './view-state';
 
 const scene = {
   name: 'Manyata Tech Park',
@@ -53,4 +53,18 @@ describe('viewForUnit (deep link)', () => {
     expect(viewForUnit(scene, 'nope')).toBeNull());
   it('returns null for an empty id', () =>
     expect(viewForUnit(scene, '')).toBeNull());
+});
+
+describe('escapeKeepsCard', () => {
+  const el = (tagName: string, inForm = false) => ({ tagName, closest: (s: string) => (inForm && s === 'form' ? {} : null) });
+  it('keeps the card for typing fields', () => {
+    for (const t of ['INPUT', 'TEXTAREA', 'SELECT']) expect(escapeKeepsCard(el(t))).toBe(true);
+  });
+  it("keeps the card when focus is on a button inside the enquiry form", () =>
+    expect(escapeKeepsCard(el('BUTTON', true))).toBe(true));
+  it('goes back when focus is elsewhere', () => {
+    expect(escapeKeepsCard(el('BUTTON'))).toBe(false);
+    expect(escapeKeepsCard(el('BODY'))).toBe(false);
+    expect(escapeKeepsCard(null)).toBe(false);
+  });
 });

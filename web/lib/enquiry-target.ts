@@ -28,3 +28,13 @@ export function validateEnquiryTarget(
   if (p.kind === 'managed_office') return u.office_status !== null && isEnquiryOpen(u.office_status);
   return true;
 }
+
+/**
+ * True when one of the target lookups failed for a reason other than a
+ * malformed id (22P02, "not a UUID"). The route then answers "try again"
+ * (500) instead of refusing — a passing database hiccup must not turn a
+ * genuine lead into "Malformed request." and lose it.
+ */
+export function enquiryLookupFailed(errors: ({ code?: string; message?: string } | null | undefined)[]): boolean {
+  return errors.some((e) => !!e && e.code !== '22P02');
+}

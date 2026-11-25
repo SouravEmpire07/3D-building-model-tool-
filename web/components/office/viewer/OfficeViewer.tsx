@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ELEV, fitCamera, nearestAngle } from '@/lib/office/camera';
 import type { Viewport } from '@/lib/office/projection';
 import type { Scene } from '@/lib/office/scene';
-import { back, COMPOUND, selectFloor, selectTower, selectUnit, viewForUnit, type View } from '@/lib/office/view-state';
+import { back, COMPOUND, escapeKeepsCard, selectFloor, selectTower, selectUnit, viewForUnit, type View } from '@/lib/office/view-state';
 import type { UnitPrivate } from '@/server/office/services/office-model.service';
 import SvgScene from '../renderer/SvgScene';
 import { PICK_ATTR } from '../renderer/types';
@@ -109,9 +109,8 @@ export default function OfficeViewer({
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      // Escape in a form field (the card's enquiry form) must not close the card and lose the typing.
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
+      // Escape inside the card's enquiry form must not close the card and lose the typing.
+      if (escapeKeepsCard(e.target as HTMLElement | null)) return;
       const v = viewRef.current;
       if (v.kind !== 'compound') go(back(v));
     };

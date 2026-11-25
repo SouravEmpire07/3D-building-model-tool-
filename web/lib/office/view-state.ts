@@ -73,3 +73,16 @@ export function viewForUnit(scene: Scene, unitId: string): View | null {
   }
   return null;
 }
+
+/**
+ * Escape steps the viewer back — except while someone is filling in the
+ * card's enquiry form: in a field, or on one of the form's buttons, Escape
+ * must not close the card and lose what they typed.
+ */
+export function escapeKeepsCard(
+  target: { tagName?: string; closest?: (selector: string) => unknown } | null,
+): boolean {
+  if (!target) return false;
+  if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') return true;
+  return !!target.closest?.('form');
+}

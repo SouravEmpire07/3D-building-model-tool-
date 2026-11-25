@@ -1,7 +1,7 @@
 import { createHmac } from 'crypto';
 import { createClient } from '@supabase/supabase-js';
 import { type NextRequest, NextResponse } from 'next/server';
-import { validateEnquiryTarget, type EnquiryTargetRows } from '@/lib/enquiry-target';
+import { enquiryLookupFailed, validateEnquiryTarget, type EnquiryTargetRows } from '@/lib/enquiry-target';
 import type { Database, EnquiryKind, ProjectKind } from '@/types/db';
 import type { OfficeStatus } from '@/types/office';
 
@@ -97,6 +97,9 @@ export async function POST(req: NextRequest) {
     unitId ? db.from('units').select('id,project_id').eq('id', unitId).maybeSingle() : null,
     unitId ? db.from('office_units').select('office_status').eq('unit_id', unitId).maybeSingle() : null,
   ]);
+  if (enquiryLookupFailed([projectRes?.error, publicRes?.error, unitRes?.error, officeRes?.error])) {
+    return NextResponse.json({ error: 'Could not save that. Please try again.' }, { status: 500 });
+  }
   const p = projectRes?.data as { id: string; company_id: string; kind: ProjectKind } | null | undefined;
   const u = unitRes?.data as { id: string; project_id: string } | null | undefined;
   const o = officeRes?.data as { office_status: OfficeStatus } | null | undefined;

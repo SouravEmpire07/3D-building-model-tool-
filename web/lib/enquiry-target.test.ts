@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateEnquiryTarget, type EnquiryTargetRows } from './enquiry-target';
+import { enquiryLookupFailed, validateEnquiryTarget, type EnquiryTargetRows } from './enquiry-target';
 
 const C = 'company-1';
 const P = 'project-1';
@@ -41,4 +41,15 @@ describe('validateEnquiryTarget', () => {
     expect(validateEnquiryTarget(req(P, U), { project: project({ kind: 'managed_office' }), unit: unit() })).toBe(false));
   it('accepts a project-level enquiry on an office project', () =>
     expect(validateEnquiryTarget(req(P, null), { project: project({ kind: 'managed_office' }), unit: null })).toBe(true));
+});
+
+describe('enquiryLookupFailed', () => {
+  it('is false when every lookup succeeded or was skipped', () =>
+    expect(enquiryLookupFailed([null, undefined, null])).toBe(false));
+  it('is false for an id that is not a UUID (a malformed request, refused as before)', () =>
+    expect(enquiryLookupFailed([{ code: '22P02' }, null])).toBe(false));
+  it('is true for any other lookup error, so a valid lead is not lost as "malformed"', () => {
+    expect(enquiryLookupFailed([null, { code: 'PGRST301' }])).toBe(true);
+    expect(enquiryLookupFailed([{ message: 'fetch failed' }])).toBe(true);
+  });
 });
