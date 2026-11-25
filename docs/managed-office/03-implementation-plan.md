@@ -81,6 +81,8 @@ Seven phases. Each ships on its own and is checked by hand before the next begin
 - A production build lists the plan page as statically generated.
 - A residential project's plan page is unchanged.
 
+**Done 25 Nov 2026** (design `docs/superpowers/specs/2026-11-25-phase-5-public-view-design.md`, plan `docs/superpowers/plans/2026-11-25-phase-5-public-view.md`). Owner choices: Manyata stays a draft until deployment (decision 34); enquiries only for available / notice-given units (35); deposit in months of rent (36); a real enquiry tested with the owner's key. Browser check in `phase5_public_view.gif` on a throwaway project published only for the check, then deleted: every check above passed, plus the office landing page, `/{project}/{unit}` opening that unit's card, Escape while typing keeping the card open, and three crafted enquiries (another company's project or unit, an occupied office unit) refused with 400. The page HTML, its data payload and the live page carry no client name, seat occupancy or lease field. Production build: plan, landing and unit pages all static (●). Vitest: 149.
+
 ## Phase 6 — Hardening
 
 - Live status updates.
