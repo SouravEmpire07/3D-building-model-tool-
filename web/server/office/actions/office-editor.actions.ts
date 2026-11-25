@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { revalidateOfficePublic } from './revalidate-public';
 import { createServerClient } from '@/lib/supabase/server';
 import type { ActionResult } from '@/types/office';
 import { officeEditorRepository, type OfficeEditorRepository } from '../repositories/office-editor.repository';
@@ -21,7 +22,10 @@ async function act<I extends { projectId: string }, T>(
   const { data: { user } } = await db.auth.getUser();
   if (!user) return { ok: false, error: 'Sign in again.' };
   const result = await call(officeEditorRepository(db), input);
-  if (result.ok) revalidatePath(`/admin/projects/${input.projectId}`, 'layout');
+  if (result.ok) {
+    revalidatePath(`/admin/projects/${input.projectId}`, 'layout');
+    await revalidateOfficePublic(db, input.projectId);
+  }
   return result;
 }
 
