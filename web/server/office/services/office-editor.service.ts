@@ -30,6 +30,7 @@ const SENTENCES: Record<string, string> = {
   has_leases: 'This unit has leases. Delete its leases first; lease history is kept on purpose.',
   bad_unit_number: 'A unit number is 1 to 4 letters or digits, like 01.',
   bad_code: 'A tower code is 1 to 8 letters or digits, like C4.',
+  status_via_office: "Change an office unit's status from the office screens.",
 };
 
 /** A database or network error as a sentence a person can act on. */

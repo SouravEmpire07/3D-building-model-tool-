@@ -3,11 +3,11 @@ id: tables/public.units
 type: table
 title: units
 summary: The sellable thing (plot, flat, villa) — status, area, pricing inputs and the trigger-maintained identifier and total price.
-files: [supabase/migrations/20261123000000_baseline.sql, web/types/db.ts]
+files: [supabase/migrations/20261123000000_baseline.sql, supabase/migrations/20261125120000_office_realtime_and_status_guard.sql, web/types/db.ts]
 tables: [public.units]
 depends_on: [modules/db-functions, tables/public.projects, tables/public.buildings, tables/public.floors, tables/public.phases]
 used_by: [modules/admin-inventory, modules/admin-structure, modules/admin-mapping, modules/admin-projects, modules/platform-console, modules/public-site, modules/site-plan-viewer, modules/project-map, modules/seo, modules/api-public, modules/lib-supabase, flows/unit-status-change, flows/site-plan-live-status, flows/structure-editing, flows/polygon-mapping]
-updated: 2026-11-23
+updated: 2026-11-25
 ---
 
 # units
@@ -53,6 +53,10 @@ Row type `Unit` in `web/types/db.ts`.
 - `units_before_write` (BEFORE INSERT/UPDATE) → `private.units_before_write`: copies
   `company_id` from the project, recomposes `identifier`, stamps `status_changed_at`, sets
   `updated_at`.
+- `units_guard_office_status` (BEFORE UPDATE OF status, Phase 6) → `private.units_guard_office_status`: in a
+  `managed_office` project `status` may change only through `office_units_sync_unit_status` (trigger depth 2); any
+  direct change — residential inventory, bulk edit, mapping, a script, even as `postgres` — raises
+  `OFFICE:status_via_office`. Change the office status instead.
 - `units_guard_viewer` (BEFORE UPDATE) → `private.units_guard_viewer`: if the caller lacks
   `can_write_project`, any change besides `status`/`status_changed_at`/`status_changed_by`/
   `updated_at` raises 42501. Skipped when `pg_trigger_depth() > 1` (trigger-driven re-pricing).

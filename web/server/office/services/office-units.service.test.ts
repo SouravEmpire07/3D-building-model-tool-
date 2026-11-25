@@ -16,6 +16,12 @@ const details = {
 };
 
 describe('office units service', () => {
+  it("explains that an office unit's status is changed from the office screens", async () => {
+    const { repo } = fakeRepo({ code: 'P0001', message: 'OFFICE:status_via_office' });
+    const r = await setUnitStatus(repo, { projectId: 'p1', unitId: 'u1', status: 'occupied' });
+    expect(r).toEqual({ ok: false, error: "Change an office unit's status from the office screens." });
+  });
+
   it('refuses a deposit that is not a whole number of months from 0 to 36', async () => {
     for (const askingDeposit of [2.5, 37, -1]) {
       const { repo, calls } = fakeRepo();

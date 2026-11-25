@@ -3,7 +3,7 @@ id: tables/public.office_units
 type: table
 title: office_units
 summary: "Office data for a unit: office status, type, seats, fit-out and asking terms. Public once the project is published, so it holds no occupancy or client data."
-files: [supabase/migrations/20261123111232_office_tables.sql, supabase/migrations/20261124140000_office_units.sql, supabase/migrations/20261124150000_office_capacity_guard.sql, supabase/migrations/20261125100000_office_deposit_months.sql, web/types/office.ts]
+files: [supabase/migrations/20261123111232_office_tables.sql, supabase/migrations/20261124140000_office_units.sql, supabase/migrations/20261124150000_office_capacity_guard.sql, supabase/migrations/20261125100000_office_deposit_months.sql, supabase/migrations/20261125120000_office_realtime_and_status_guard.sql, web/types/office.ts]
 tables: [public.office_units]
 depends_on: [modules/db-functions, modules/office, tables/public.units]
 used_by: [modules/office]
@@ -32,6 +32,11 @@ Side table of `units` for office projects. The office status lives here, separat
 - anon: SELECT when `project_is_public(project_id)`.
 - authenticated: SELECT with `can_read_project`; UPDATE with `can_set_status` (viewers too — the guard trigger limits them); INSERT/DELETE with `can_write_project`.
 - Grants: anon SELECT only; authenticated SELECT/INSERT/UPDATE/DELETE; service_role ALL.
+
+## Realtime
+The ONLY table in the `supabase_realtime` publication (Phase 6, decision L1): office 3D views subscribe to its UPDATEs
+by `project_id`. RLS decides who receives each change (anon: published projects only). Publishing `units` too would
+switch on the residential site view's live status on production — deliberately not done.
 
 ## Triggers
 - `office_units_a_ownership` (BEFORE INSERT/UPDATE) → `private.office_inherit_ownership`: copies `project_id`/`company_id` from the parent; a parent hidden by RLS is refused (42501).
