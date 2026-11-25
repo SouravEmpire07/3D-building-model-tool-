@@ -6,6 +6,7 @@ summary: A buyer's callback / unit enquiry from EnquiryForm through POST /api/en
 files:
   - web/components/unit/EnquiryForm.tsx
   - web/app/api/enquiries/route.ts
+  - web/lib/enquiry-target.ts
   - web/app/(admin)/admin/(dash)/enquiries/page.tsx
   - web/components/admin/EnquiryList.tsx
   - web/app/api/admin/enquiries/[id]/route.ts
@@ -13,13 +14,16 @@ tables:
   - public.enquiries
   - public.submission_events
   - public.companies
+  - public.projects
+  - public.units
+  - public.office_units
 depends_on:
   - modules/public-site
   - modules/api-public
   - modules/admin-company
   - modules/api-admin
   - decisions/security-model
-updated: 2026-11-23
+updated: 2026-11-25
 ---
 
 # Unit enquiry
@@ -39,6 +43,11 @@ updated: 2026-11-23
    `public.submission_events` rows with that `ip_hash` in the last 60 min; ≥ 6 ⇒ 429.
    `submission_events` has RLS enabled and NO policies, so only the service role touches it.
 5. **Company check** — service-role read of `companies` by `companyId`; missing ⇒ 400 "Malformed".
+   **Target check** (Phase 5, decision P6) — reads the named project (`id, company_id, kind` +
+   `project_is_public`) and unit (`units.id, project_id` + `office_units.office_status`), then
+   `validateEnquiryTarget` (`lib/enquiry-target.ts`, pure, unit-tested): a unit needs its project;
+   the project must be this company's and published; the unit must belong to it; an office unit must
+   be `available` or `notice` (P7). Any refusal ⇒ the same 400 "Malformed".
 6. **Insert** — service-role insert into `public.enquiries` (`company_id, project_id, unit_id, kind,
    name, phone, note`). There is deliberately NO anon INSERT policy on `enquiries` (table grants
    alone would allow it; RLS blocks it), so this route is the only public write path. Insert error
@@ -58,9 +67,7 @@ updated: 2026-11-23
 ## Failure cases and gaps
 - Over the limit ⇒ 429 "Too many enquiries from this connection."
 - The count-then-insert is not atomic: parallel requests can exceed 6 per hour.
-- `projectId` / `unitId` are NOT checked against `companyId` (or against each other), and the company
-  is not checked for an active subscription. A crafted request can attach another tenant's project
-  id; such a row is then visible only to staff (company members of either side are filtered out by
-  RLS or by the page's `company_id` scope).
+- The company is not checked for an active subscription (a paused company's published project is
+  hidden by `project_is_public`, so its project enquiries are refused; company-wide ones are not).
 - No CRM push exists; the DB insert is the whole delivery. No email or notification is sent.
 - Turnstile is not verified anywhere (see [security-model](../decisions/security-model.md)).

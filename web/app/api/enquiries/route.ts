@@ -1,7 +1,9 @@
 import { createHmac } from 'crypto';
 import { createClient } from '@supabase/supabase-js';
 import { type NextRequest, NextResponse } from 'next/server';
-import type { Database, EnquiryKind } from '@/types/db';
+import { validateEnquiryTarget, type EnquiryTargetRows } from '@/lib/enquiry-target';
+import type { Database, EnquiryKind, ProjectKind } from '@/types/db';
+import type { OfficeStatus } from '@/types/office';
 
 /**
  * The ONLY way a public enquiry reaches the database.
@@ -84,6 +86,25 @@ export async function POST(req: NextRequest) {
   const { data: company } = await db
     .from('companies').select('id').eq('id', companyId).maybeSingle();
   if (!company) {
+    return NextResponse.json({ error: 'Malformed request.' }, { status: 400 });
+  }
+
+  // The project and unit too: published, this company's, and (for an office
+  // unit) open for enquiries. Rules in lib/enquiry-target.ts.
+  const [projectRes, publicRes, unitRes, officeRes] = await Promise.all([
+    projectId ? db.from('projects').select('id,company_id,kind').eq('id', projectId).maybeSingle() : null,
+    projectId ? db.rpc('project_is_public' as never, { p_project: projectId } as never) : null,
+    unitId ? db.from('units').select('id,project_id').eq('id', unitId).maybeSingle() : null,
+    unitId ? db.from('office_units').select('office_status').eq('unit_id', unitId).maybeSingle() : null,
+  ]);
+  const p = projectRes?.data as { id: string; company_id: string; kind: ProjectKind } | null | undefined;
+  const u = unitRes?.data as { id: string; project_id: string } | null | undefined;
+  const o = officeRes?.data as { office_status: OfficeStatus } | null | undefined;
+  const rows: EnquiryTargetRows = {
+    project: p ? { ...p, is_public: (publicRes?.data as unknown) === true } : null,
+    unit: u ? { ...u, office_status: o?.office_status ?? null } : null,
+  };
+  if (!validateEnquiryTarget({ companyId, projectId, unitId }, rows)) {
     return NextResponse.json({ error: 'Malformed request.' }, { status: 400 });
   }
 

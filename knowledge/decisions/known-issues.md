@@ -29,8 +29,9 @@ commit that fixes it.
    checks it; companies, members, invite and saas-leads routes do not (CLAUDE.md says all must).
 4. **Any active member, viewers included, can delete enquiries — reported.**
    `api/admin/enquiries/[id]/route.ts` has no rank check.
-5. **`/api/enquiries` does not check that `projectId`/`unitId` belong to `companyId`, nor the
-   subscription; the rate limit counts before inserting, so bursts can exceed it — reported.**
+5. **`/api/enquiries` does not check the subscription for company-wide enquiries, and the rate
+   limit counts before inserting, so bursts can exceed it — reported.** (Project/unit ownership is
+   checked since Phase 5 — `lib/enquiry-target.ts`.)
 6. **Turnstile is not verified server-side anywhere.** `LeadForm` sends `captcha_token`;
    `/api/saas/lead` ignores it (and never returns the `rate_limited` error the form expects).
 

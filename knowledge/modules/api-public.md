@@ -4,11 +4,11 @@ type: module
 title: Public and infrastructure API routes
 summary: Enquiry and SaaS-lead intake, private document signing, signed upload URLs and the daily lifecycle cron.
 pattern: server
-files: [web/app/api/enquiries/, web/app/api/saas/, web/app/api/docs/, web/app/api/storage/, web/app/api/cron/]
-tables: [public.enquiries, public.submission_events, public.saas_leads, public.companies, public.project_documents, public.unit_documents, public.units, public.projects, public.company_subscriptions, public.members, public.activity_log]
+files: [web/app/api/enquiries/, web/lib/enquiry-target.ts, web/lib/enquiry-target.test.ts, web/app/api/saas/, web/app/api/docs/, web/app/api/storage/, web/app/api/cron/]
+tables: [public.enquiries, public.submission_events, public.saas_leads, public.companies, public.office_units, public.project_documents, public.unit_documents, public.units, public.projects, public.company_subscriptions, public.members, public.activity_log]
 depends_on: [modules/lib-supabase, modules/uploads, modules/db-functions]
 used_by: [modules/public-site, modules/marketing, modules/uploads, flows/unit-enquiry, flows/document-download, flows/file-upload, flows/subscription-lifecycle]
-updated: 2026-11-23
+updated: 2026-11-25
 ---
 
 # Public and infrastructure API routes
