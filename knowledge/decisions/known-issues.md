@@ -6,7 +6,7 @@ summary: Problems found in the existing app (Phase 0 survey, 23 Nov 2026) that a
 files: [web/app/api/admin/invite/route.ts, web/components/site-plan/SitePlanViewer.tsx, supabase/seed/, web/app/api/enquiries/route.ts]
 tables: [public.members, public.units, public.enquiries, public.projects, public.company_subscriptions]
 depends_on: [modules/api-admin, modules/site-plan-viewer, decisions/migrations-baseline, decisions/security-model]
-updated: 2026-11-23
+updated: 2026-11-25
 ---
 
 # Known issues
@@ -37,9 +37,9 @@ commit that fixes it.
 
 ## Broken behaviour
 
-7. **Realtime publication is empty — verified.** `supabase_realtime` has no tables, yet
-   `SitePlanViewer` subscribes to `units`. Public plans never update live; with no
-   `revalidatePath` calls, public pages can be up to `revalidate` seconds stale.
+7. **Residential realtime is off — verified.** `supabase_realtime` holds only `office_units` (Phase 6, owner's
+   choice), yet `SitePlanViewer` subscribes to `units`. Residential public plans never update live and can be up to
+   `revalidate` seconds stale (office edits revalidate their public pages; residential edits do not).
 8. **"See it on the site plan" selects nothing — verified.** The unit page links to
    `/plan?unit=…` (`[identifier]/page.tsx:198`); `SitePlanViewer` never reads `unit`.
 9. **Invite password is lost — reported.** `TeamManager.tsx` ignores the one-time password the

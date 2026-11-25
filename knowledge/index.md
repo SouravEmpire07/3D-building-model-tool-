@@ -93,5 +93,5 @@ and towers share one model. Pricing: `charge_templates` / `charge_overrides`, to
 ## Work in progress
 
 Managed-office 3D model builder on branch `3d-office-view`: plan in `docs/managed-office/`
-(phases 0–6, one at a time with the owner's go-ahead; Phases 0–5 done, Nov 2026; Phase 6 — live status and hardening — next). Office code will appear as `layered`
+(phases 0–6, one at a time with the owner's go-ahead; Phases 0–6 done, Nov 2026). Office code will appear as `layered`
 modules under `web/server/office/`, `web/lib/office/`, `web/components/office/`.

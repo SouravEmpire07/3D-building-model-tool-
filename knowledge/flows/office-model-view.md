@@ -12,7 +12,7 @@ files:
   - web/components/office/renderer/svg-renderer.ts
 tables: [public.projects, public.office_projects, public.buildings, public.floors, public.units, public.unit_shapes, public.office_units, public.office_leases]
 depends_on: [modules/office, modules/lib-auth]
-updated: 2026-11-24
+updated: 2026-11-25
 ---
 
 # Office 3D model view
@@ -28,6 +28,10 @@ updated: 2026-11-24
 5. **Viewer** — `OfficeViewer` fits the camera to the compound; taps resolve through `elementFromPoint`:
    tower → tower view (floor bars), plate or floor-list item → floor plan (yaw squares to the nearest 0°), unit → card.
    Escape = `back`; breadcrumb jumps to any level.
+6. **Live status** (Phase 6) — the page passes `liveProjectId`; `useOfficeLiveStatus` applies office_units UPDATEs
+   from other people as they happen (see [office-public-view](office-public-view.md) step 7). The override map resets
+   when the server sends a new scene (e.g. after this user's own status change), so the server value wins. Lease
+   facts and suggestions are not live; they refresh on the next load.
 
 ## Failure cases
 - No `office_projects` row → 404. No drawable towers → a "No towers have been drawn" message instead of an empty stage.

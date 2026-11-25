@@ -43,9 +43,16 @@ Phase 5 (25 Nov 2026). Design: `docs/superpowers/specs/2026-11-25-phase-5-public
    closes the form. Escape anywhere inside the form (`escapeKeepsCard`) does not close the card.
 6. **Enquiry** — `POST /api/enquiries` re-checks the target server-side (`validateEnquiryTarget`; see
    [unit-enquiry](unit-enquiry.md)) and the admin list shows the unit's identifier.
+7. **Live status** (Phase 6) — `PublicOfficeShell` passes `liveProjectId`; `useOfficeLiveStatus` subscribes to
+   `office_units` UPDATEs (channel `office-{id}`, filter `project_id`), `parseLiveRow` keeps only valid statuses of
+   this project, `applyLiveStatus` recolours units and recounts floors. Anon receives changes only for published
+   projects (RLS). A unit that closes while its form is open keeps the form and typing, shows "This unit is no longer
+   open for enquiries." and disables Send (`cardEnquiryMode`).
+8. **Fresh load** — office editor/units actions call `revalidateOfficePublic` → `revalidatePath('/{company}/{project}',
+   'layout')`, so the landing, `/plan` and unit pages are rebuilt on each office edit.
 
 ## Failure cases
 - Project unpublished or company paused → anon reads return nothing → 404.
-- A unit that became reserved/occupied after the page was built (ISR, 5 min) still shows the form; the server refuses
-  it with the generic 400 "Malformed request." (deferred; live status is Phase 6).
+- A change made outside the office tools (direct SQL) is not pushed to the page cache: a fresh load can be up to 5
+  minutes old, though open views still update live. Live updates carry status only (not new units or asking terms).
 - `/map` stays 404 for offices (`map_view_enabled` is false at creation).

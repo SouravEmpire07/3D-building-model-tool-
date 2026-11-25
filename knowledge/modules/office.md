@@ -37,7 +37,7 @@ updated: 2026-11-25
 
 Plan and decisions: `docs/managed-office/` (phases 0–6). Phase 1 (23 Nov 2026) built the
 foundations; Phase 2 the model viewer and demo data; Phase 3 (24 Nov 2026) the editor for site, buildings,
-towers and floors; Phase 4 units, status and leases; Phase 5 (25 Nov 2026) the public view. Live status (6) comes later.
+towers and floors; Phase 4 units, status and leases; Phase 5 (25 Nov 2026) the public view; Phase 6 (25 Nov 2026) live status and the status guard.
 
 ## Key files
 - `web/types/office.ts` — enums and row types for the seven office tables (`type` aliases only).
@@ -107,6 +107,11 @@ towers and floors; Phase 4 units, status and leases; Phase 5 (25 Nov 2026) the p
   [office-public-view](../flows/office-public-view.md). Rules: `lib/office/public-unit.ts`.
   Office unit URLs (`/{project}/{identifier}`) redirect to `/plan?unit=<id>`; the project landing page shows
   Units / Available now / Becoming available (`lib/office/availability.ts`, P11) and "Explore the 3D model".
+- Live status (Phase 6): `components/office/viewer/useOfficeLiveStatus.ts` + `lib/office/live-status.ts`
+  (`parseLiveRow`, `applyLiveStatus`); both viewers pass `liveProjectId`. Office editor/units actions also rebuild
+  the public pages (`server/office/actions/revalidate-public.ts`, `lib/office/public-path.ts`,
+  `repositories/office-public.repository.ts`). The DB refuses direct `units.status` changes on office units
+  (`units_guard_office_status`); residential `/inventory` and `/mapping` redirect office projects.
 - `office_units.asking_deposit` is whole months 0–36 (check `office_units_asking_deposit_months`, P8).
 - Server: `office-units.*` and `office-leases.*` (repository / service / actions).
 

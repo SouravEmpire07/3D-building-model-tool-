@@ -20,13 +20,14 @@ depends_on:
 used_by:
   - modules/admin-projects
   - flows/polygon-mapping
-updated: 2026-11-23
+updated: 2026-11-25
 ---
 
 # Polygon mapping editor
 
 ## Key files
-- `projects/[id]/mapping/page.tsx` — server. `projectRank < 2` renders a "needs edit access"
+- `projects/[id]/mapping/page.tsx` — server. A `managed_office` project is redirected to `/admin/projects/{id}`
+  (Phase 6). `projectRank < 2` renders a "needs edit access"
   panel instead of the canvas. Otherwise `getProjectBundle()` (project, buildings+floors,
   units, shapes) -> `MappingShell`. Note the bundle reads `unit_shapes` by `company_id`
   with limit 10000 and narrows to the project in JS (no `project_id` on that table).

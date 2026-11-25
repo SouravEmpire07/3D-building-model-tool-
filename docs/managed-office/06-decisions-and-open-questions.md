@@ -40,6 +40,9 @@
 | 34 | Publishing an office project before this branch is deployed (25 Nov 2026) | **Manyata stays a draft until the branch is deployed** — production shares the database and does not understand office projects. Checks use a throwaway project published only for the check, then unpublished and deleted |
 | 35 | Which office units take public enquiries? (25 Nov 2026) | **Available and notice given only.** Reserved, occupied and blocked units say "Not open for enquiries right now", and the enquiry route refuses them |
 | 36 | What does the asking deposit mean? (25 Nov 2026) | **Whole months of rent, 0–36**, shown as "6 months' rent" (database check + editor label) |
+| 37 | Which tables get live updates? (25 Nov 2026) | **Office units only.** Publishing residential `units` would switch the residential site view's live status on in production at once; not done |
+| 38 | How is the residential status kept in step? (25 Nov 2026) | **A database rule plus closed screens**: only the office status may change an office unit's residential status (trigger `units_guard_office_status`); the residential Inventory and Mapping pages redirect office projects to their office screen |
+| 39 | Fresh public pages (25 Nov 2026) | **Rebuilt on every office edit**, so a new visitor opens the current status; live updates carry it from there |
 
 ## Status colours
 

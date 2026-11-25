@@ -24,13 +24,15 @@ used_by:
   - modules/admin-projects
   - modules/admin-structure
   - flows/unit-status-change
-updated: 2026-11-23
+updated: 2026-11-25
 ---
 
 # Admin inventory
 
 ## Key files
-- `projects/[id]/inventory/page.tsx` — server, `force-dynamic`. NOT gated on rank (viewers
+- `projects/[id]/inventory/page.tsx` — server, `force-dynamic`. A `managed_office` project is redirected to
+  `/admin/projects/{id}` (Phase 6): office units are edited only in the office screens, and the database refuses
+  direct `units.status` changes on them anyway (`units_guard_office_status`). NOT gated on rank (viewers
   use bulk status). Reads project (`PROJECT_COLUMNS`), `units` (`UNIT_COLUMNS`, limit 5000),
   `buildings id,name`, `floors id,building_id,level,label`; `canEdit = projectRank >= 2`.
   A project RLS hides returns `notFound()`.

@@ -19,6 +19,14 @@ Start Here — Knowledge Base
 - Managed-office work (branch `3d-office-view`): plan in `docs/managed-office/`, done one phase at a
   time, each phase only with the owner's go-ahead. Office code uses the layered pattern
   (`knowledge/decisions/data-access-patterns.md`).
+- Office status invariants (Phase 6): an office unit's `units.status` is DERIVED from `office_units.office_status` by
+  `office_units_sync_unit_status`; the DB trigger `units_guard_office_status` refuses every other change
+  (`OFFICE:status_via_office`), even as `postgres` — change `office_units.office_status`, never `units.status`. The
+  residential `/inventory` and `/mapping` pages redirect office projects to `/admin/projects/{id}`.
+- `office_units` is the ONLY table in the `supabase_realtime` publication (owner, Nov 2026). Never publish `units`
+  casually: production's SitePlanViewer already subscribes to it, so publishing turns residential live status on in
+  production at once. Never publish a lease table. Office write actions also `revalidatePath` the project's public
+  route (`/{company}/{project}`, layout) so public pages show office edits at once.
 
 Keeping This File Useful
 - When you fix a non-obvious bug caused by a subtle constraint, coordinate
@@ -396,7 +404,9 @@ Supabase Patterns
 - Public cacheable reads: `createStaticClient()`.
 - Auth-aware server reads/API routes: `createServerClient()`.
 - Client components/admin CRUD: `createBrowserClient()`.
-- Realtime unit status updates: subscribe to `units` scoped by `project_id` (see SitePlanViewer).
+- Realtime unit status updates: SitePlanViewer subscribes to `units` by `project_id`, but `units` is NOT in the
+  publication (only `office_units` is), so residential plans do not update live. Office views use
+  `useOfficeLiveStatus` (`components/office/viewer/`).
 - Do not write raw SQL in React components.
 
 Map view (per project) — ONE image + cutout
