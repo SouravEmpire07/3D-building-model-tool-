@@ -4,6 +4,10 @@ import { createStaticClient } from '@/lib/supabase/server';
 import { getCompanyBySlug, getProjectBySlug, getProjectBundle } from '@/lib/queries';
 import { buildSurfaces, defaultSurface } from '@/components/site-plan/types';
 import PlanShell from '@/components/site-plan/PlanShell';
+import PublicOfficeShell from '@/components/office/viewer/PublicOfficeShell';
+import { buildScene } from '@/lib/office/scene';
+import { officeModelRepository } from '@/server/office/repositories/office-model.repository';
+import { getOfficeModel } from '@/server/office/services/office-model.service';
 
 import { cleanText, tenantSeoFor } from '@/lib/seo/site';
 import { buildMetadata, notFoundMetadata } from '@/lib/seo/metadata';
@@ -51,6 +55,24 @@ export default async function PlanPage({
 
   const project = await getProjectBySlug(db, company.id, projectSlug);
   if (!project) notFound();
+
+  // Managed office (Phase 5): the 3D model, built here from public rows only.
+  // withPrivate:false — no lease-derived facts exist anywhere on this path.
+  if (project.kind === 'managed_office') {
+    const loaded = await getOfficeModel(officeModelRepository(db), project.id, { withPrivate: false });
+    if (!loaded) notFound();
+    return (
+      <main className="relative w-full overflow-hidden" style={{ height: '100dvh' }}>
+        <PublicOfficeShell
+          scene={buildScene(loaded.model)}
+          companyId={company.id}
+          projectId={project.id}
+          projectSlug={project.slug}
+          projectName={project.name}
+        />
+      </main>
+    );
+  }
 
   const bundle = await getProjectBundle(db, project);
 

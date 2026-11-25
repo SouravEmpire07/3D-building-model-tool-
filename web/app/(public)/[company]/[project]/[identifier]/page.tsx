@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { createStaticClient } from '@/lib/supabase/server';
 import {
   getProjectBySlug, getUnitDocuments, getUnitImages, UNIT_COLUMNS, type Db,
@@ -121,6 +121,10 @@ export default async function UnitPage({
 
   const unit = await loadUnit(db, project.id, identifier);
   if (!unit) notFound();
+
+  // An office unit has no sale page: its link opens the 3D view with this
+  // unit's card showing (Phase 5, P4). Temporary — a unit can move or be split.
+  if (project.kind === 'managed_office') redirect(`/${project.slug}/plan?unit=${unit.id}`);
 
   // Rate and charges are resolved by the database, not recomputed here — the
   // catalogue-plus-overrides logic lives in one place.

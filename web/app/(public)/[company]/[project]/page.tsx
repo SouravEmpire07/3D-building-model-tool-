@@ -1,4 +1,5 @@
 import Image from 'next/image';
+import Link from 'next/link';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { createStaticClient } from '@/lib/supabase/server';
@@ -15,6 +16,14 @@ import Gallery from '@/components/unit/Gallery';
 import ExploreTiles, { type ExploreTile } from '@/components/project/ExploreTiles';
 import EnquiryForm from '@/components/unit/EnquiryForm';
 import PublicShell from '@/components/public/PublicShell';
+import { officeAvailability, type OfficeAvailability } from '@/lib/office/availability';
+import { officeModelRepository } from '@/server/office/repositories/office-model.repository';
+import { getOfficeModel } from '@/server/office/services/office-model.service';
+
+/** Notice given is occupied red with hatching (decision 11), as in the 3D legend. */
+const NOTICE_SWATCH = 'repeating-linear-gradient(45deg, #ef4444 0 2px, rgba(239, 68, 68, 0.3) 2px 5px)';
+const sqftLabel = (n: number) => `${n.toLocaleString('en-IN')} sq ft`;
+const unitsLabel = (n: number) => `${n} unit${n === 1 ? '' : 's'}`;
 
 /**
  * The project landing page — the buyer's front door. Editorial and fast:
@@ -47,7 +56,9 @@ export async function generateMetadata(
     title: project.name,
     description:
       cleanText(project.description, 175) ||
-      `${kind}${where ? ` in ${where}` : ''} by ${tenant.legalName}. Live availability, pricing and plans for every unit.`,
+      `${kind}${where ? ` in ${where}` : ''} by ${tenant.legalName}. ${project.kind === 'managed_office'
+        ? 'Live availability and asking rents for every office unit.'
+        : 'Live availability, pricing and plans for every unit.'}`,
     path: `/${project.slug}`,
     keywords: [project.name, kind, ...(where ? [`${kind} in ${where}`] : []), tenant.name],
     ogProject: project.slug,
@@ -68,18 +79,31 @@ export default async function ProjectPage({
   const project = await getProjectBySlug(db, company.id, projectSlug);
   if (!project) notFound();
 
-  const units = await listUnitsForProject(db, project.id);
+  const isOffice = project.kind === 'managed_office';
+  // Office (Phase 5, P11): availability from public office rows; no sale prices.
+  let office: OfficeAvailability | null = null;
+  if (isOffice) {
+    const loaded = await getOfficeModel(officeModelRepository(db), project.id, { withPrivate: false });
+    office = loaded ? officeAvailability(loaded.model) : null;
+  }
+  const units = isOffice ? [] : await listUnitsForProject(db, project.id);
   const { available, total } = availability(units);
   const from = cheapestPrice(units);
   const gallery = projectGalleryImages(project);
   const locality = [company.locality, company.area].filter(Boolean).join(' · ');
 
   const tiles: ExploreTile[] = [
-    {
-      href: `/${project.slug}/plan`,
-      label: 'Site view',
-      description: 'Walk the plan and open any unit — plot, floor or flat.',
-    },
+    isOffice
+      ? {
+          href: `/${project.slug}/plan`,
+          label: '3D model',
+          description: 'Explore the towers in 3D and open any floor or unit.',
+        }
+      : {
+          href: `/${project.slug}/plan`,
+          label: 'Site view',
+          description: 'Walk the plan and open any unit — plot, floor or flat.',
+        },
     ...(project.map_view_enabled
       ? [{
           href: `/${project.slug}/map`,
@@ -122,6 +146,11 @@ export default async function ProjectPage({
           {project.rera_number && (
             <p className="mono mt-3 text-[11px] text-white/70">RERA {project.rera_number}</p>
           )}
+          {isOffice && (
+            <Link href={`/${project.slug}/plan`} className="btn mt-5 inline-flex bg-white text-[color:var(--color-ink)]">
+              Explore the 3D model
+            </Link>
+          )}
         </div>
       </section>
 
@@ -145,6 +174,23 @@ export default async function ProjectPage({
             )}
           </div>
 
+          {office && office.total > 0 && (
+            <dl className="flex shrink-0 flex-wrap items-stretch gap-6 border-t border-[color:var(--color-line)] pt-5 sm:border-t-0 sm:border-l sm:pl-8 sm:pt-0">
+              <Stat label="Units" value={String(office.total)} />
+              <Stat
+                label="Available now"
+                value={unitsLabel(office.availableUnits)}
+                note={office.availableUnits > 0 ? sqftLabel(office.availableSqft) : undefined}
+                dotColor={STATUS_COLOR.available}
+              />
+              <Stat
+                label="Becoming available"
+                value={unitsLabel(office.noticeUnits)}
+                note={office.noticeUnits > 0 ? sqftLabel(office.noticeSqft) : undefined}
+                dotColor={NOTICE_SWATCH}
+              />
+            </dl>
+          )}
           {total > 0 && (
             <dl className="flex shrink-0 items-stretch gap-6 border-t border-[color:var(--color-line)] pt-5 sm:border-t-0 sm:border-l sm:pl-8 sm:pt-0">
               <Stat label="Homes" value={String(total)} />
@@ -181,7 +227,7 @@ export default async function ProjectPage({
   );
 }
 
-function Stat({ label, value, dotColor }: { label: string; value: string; dotColor?: string }) {
+function Stat({ label, value, note, dotColor }: { label: string; value: string; note?: string; dotColor?: string }) {
   return (
     <div>
       <p className="hd">{label}</p>
@@ -189,6 +235,7 @@ function Stat({ label, value, dotColor }: { label: string; value: string; dotCol
         {dotColor && <i className="block h-2 w-2 rounded-full" style={{ background: dotColor }} />}
         {value}
       </p>
+      {note && <p className="mono mt-0.5 text-[12px] text-[color:var(--color-muted)]">{note}</p>}
     </div>
   );
 }
