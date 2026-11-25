@@ -1,0 +1,51 @@
+---
+id: flows/office-public-view
+type: flow
+title: Office 3D model view (public)
+summary: A visitor opens a published managed-office project's /plan; the server builds the scene from anon-readable rows only (no leases), the client viewer opens any ?unit= deep link, and open units offer an enquiry form that posts to /api/enquiries.
+files:
+  - web/app/(public)/[company]/[project]/plan/page.tsx
+  - web/app/(public)/[company]/[project]/[identifier]/page.tsx
+  - web/app/(public)/[company]/[project]/page.tsx
+  - web/components/office/viewer/PublicOfficeShell.tsx
+  - web/components/office/viewer/OfficeViewer.tsx
+  - web/components/office/viewer/UnitCard.tsx
+  - web/lib/office/public-unit.ts
+  - web/lib/office/availability.ts
+  - web/lib/office/view-state.ts
+  - web/lib/enquiry-target.ts
+tables: [public.projects, public.office_projects, public.buildings, public.floors, public.units, public.unit_shapes, public.office_units, public.enquiries]
+depends_on: [modules/office, modules/public-site, flows/unit-enquiry]
+updated: 2026-11-25
+---
+
+# Office 3D model view (public)
+
+Phase 5 (25 Nov 2026). Design: `docs/superpowers/specs/2026-11-25-phase-5-public-view-design.md`.
+
+## Steps
+1. **Landing** — `/{project}` for a `managed_office` project loads the public model and shows Units / Available now /
+   Becoming available (`officeAvailability`: `office_status` available vs notice, units and sq ft) plus an
+   "Explore the 3D model" button and a "3D model" tile → `/{project}/plan`. No residential price or "Homes" stats.
+2. **Plan page** — `/{project}/plan` (static `●`, `revalidate = 300`) branches on `project.kind`: for offices it calls
+   `getOfficeModel(officeModelRepository(createStaticClient()), id, { withPrivate: false })` — which returns before any
+   lease read — then `buildScene` on the server. Anon RLS (`project_is_public`) means only a published project of an
+   active company returns rows; `office_leases` has no anon policy at all.
+3. **Shell** — `PublicOfficeShell` (client) reads `?unit=` with `useSearchParams` inside `Suspense` (so the page stays
+   static) and renders `OfficeViewer` with `initialUnitId`, `enquiry {companyId, projectId}` and a `homeLink` back to
+   the landing page. It never passes `projectId`, `canSetStatus` or `privateByUnit`, so the card has no status menu,
+   no suggestion and no "Staff only" block.
+4. **Deep link** — `/{project}/{identifier}` for an office unit redirects (temporary) to `/plan?unit=<id>`; the viewer's
+   first fit goes to `viewForUnit(scene, id)`, or the compound when the unit is not drawn (no shape, basement, unknown).
+5. **Card** — public facts plus `Asking deposit` (`depositLabel`: months of rent). `isEnquiryOpen(status)` (available or
+   notice) shows "Enquire about this unit" → the existing `EnquiryForm` inside the card (kind `unit_enquiry`, with
+   `unitId`); other statuses show "Not open for enquiries right now." The card is keyed by unit, so switching units
+   closes the form. Escape anywhere inside the form (`escapeKeepsCard`) does not close the card.
+6. **Enquiry** — `POST /api/enquiries` re-checks the target server-side (`validateEnquiryTarget`; see
+   [unit-enquiry](unit-enquiry.md)) and the admin list shows the unit's identifier.
+
+## Failure cases
+- Project unpublished or company paused → anon reads return nothing → 404.
+- A unit that became reserved/occupied after the page was built (ISR, 5 min) still shows the form; the server refuses
+  it with the generic 400 "Malformed request." (deferred; live status is Phase 6).
+- `/map` stays 404 for offices (`map_view_enabled` is false at creation).

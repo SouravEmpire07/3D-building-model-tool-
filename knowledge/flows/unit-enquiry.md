@@ -47,7 +47,9 @@ updated: 2026-11-25
    `project_is_public`) and unit (`units.id, project_id` + `office_units.office_status`), then
    `validateEnquiryTarget` (`lib/enquiry-target.ts`, pure, unit-tested): a unit needs its project;
    the project must be this company's and published; the unit must belong to it; an office unit must
-   be `available` or `notice` (P7). Any refusal ⇒ the same 400 "Malformed".
+   be `available` or `notice` (P7). Any refusal ⇒ the same 400 "Malformed". A lookup that fails for any reason other
+   than a malformed id (22P02) ⇒ 500 "Could not save that. Please try again." (`enquiryLookupFailed`), so a database
+   hiccup never loses a genuine lead as "malformed".
 6. **Insert** — service-role insert into `public.enquiries` (`company_id, project_id, unit_id, kind,
    name, phone, note`). There is deliberately NO anon INSERT policy on `enquiries` (table grants
    alone would allow it; RLS blocks it), so this route is the only public write path. Insert error

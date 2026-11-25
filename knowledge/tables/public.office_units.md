@@ -3,11 +3,11 @@ id: tables/public.office_units
 type: table
 title: office_units
 summary: Office data for a unit: office status, type, seats, fit-out and asking terms. Public once the project is published, so it holds no occupancy or client data.
-files: [supabase/migrations/20261123111232_office_tables.sql, supabase/migrations/20261124140000_office_units.sql, web/types/office.ts]
+files: [supabase/migrations/20261123111232_office_tables.sql, supabase/migrations/20261124140000_office_units.sql, supabase/migrations/20261125100000_office_deposit_months.sql, web/types/office.ts]
 tables: [public.office_units]
 depends_on: [modules/db-functions, modules/office, tables/public.units]
 used_by: [modules/office]
-updated: 2026-11-24
+updated: 2026-11-25
 ---
 
 # office_units
@@ -21,7 +21,8 @@ Side table of `units` for office projects. The office status lives here, separat
 - `area_is_typed` (Phase 4) — true: `units.area_sqft` is a typed chargeable area and nothing overwrites it; false: it is
   the drawn area, recomputed by `private.office_recompute_area` (Manyata demo: all true).
 - `unit_type` (`whole_floor, part_floor, suite, open_seating`), `seat_capacity` (>= 0), `cabins`, `meeting_rooms`, `fit_out`.
-- `asking_rent` (null = not shown), `asking_rent_basis` (`per_seat_month, per_sqft_month`), `asking_deposit`, `available_from`.
+- `asking_rent` (null = not shown), `asking_rent_basis` (`per_seat_month, per_sqft_month`), `asking_deposit` (Phase 5, decision 36: whole MONTHS of rent 0–36, check
+  `office_units_asking_deposit_months`; shown publicly as "6 months' rent"), `available_from`.
 - No seats-occupied column on purpose: occupancy is derived from current leases and is staff-only (decision 12).
 
 ## Relationships

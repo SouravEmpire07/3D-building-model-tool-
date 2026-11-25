@@ -29,7 +29,7 @@ files:
   - supabase/migrations/20261123112820_office_review_fixes.sql
 tables: [public.office_projects, public.office_blocks, public.office_buildings, public.office_floors, public.office_units, public.office_leases, public.office_lease_documents, public.projects]
 depends_on: [decisions/data-access-patterns, modules/db-functions, modules/lib-auth, modules/lib-supabase]
-used_by: [flows/create-and-publish-project, flows/office-model-view, flows/office-edit-model, flows/office-units-leases, modules/admin-projects]
+used_by: [flows/create-and-publish-project, flows/office-model-view, flows/office-edit-model, flows/office-units-leases, flows/office-public-view, modules/admin-projects]
 updated: 2026-11-25
 ---
 
@@ -103,7 +103,8 @@ towers and floors; Phase 4 units, status and leases; Phase 5 (25 Nov 2026) the p
   `components/office/viewer/PublicOfficeShell.tsx` (client; reads `?unit=` inside Suspense → `viewForUnit`). It passes
   only `enquiry` + `homeLink` to `OfficeViewer` — never `projectId`/`canSetStatus`/`privateByUnit`. The card shows the
   deposit (`depositLabel`, months of rent, P8) and, for available/notice units (`isEnquiryOpen`, P7), the existing
-  `EnquiryForm`; Escape inside a form field does not close the card. Rules: `lib/office/public-unit.ts`.
+  `EnquiryForm`; Escape anywhere inside the form (`escapeKeepsCard`) does not close the card. Flow:
+  [office-public-view](../flows/office-public-view.md). Rules: `lib/office/public-unit.ts`.
   Office unit URLs (`/{project}/{identifier}`) redirect to `/plan?unit=<id>`; the project landing page shows
   Units / Available now / Becoming available (`lib/office/availability.ts`, P11) and "Explore the 3D model".
 - `office_units.asking_deposit` is whole months 0–36 (check `office_units_asking_deposit_months`, P8).
