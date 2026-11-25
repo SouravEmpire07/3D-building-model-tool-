@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { createServerClient } from '@/lib/supabase/server';
 import { CAN_WRITE_RANK, projectRank, requireMember } from '@/lib/admin';
 import { getProjectBundle, PROJECT_COLUMNS } from '@/lib/queries';
@@ -20,6 +20,9 @@ export default async function MappingPage({
   const { data } = await db.from('projects').select(PROJECT_COLUMNS).eq('id', id).maybeSingle();
   const project = data as Project | null;
   if (!project) notFound();
+  // Office units are edited only from the office screens (Phase 6, L2): this residential screen's status
+  // menu and bulk edit would only meet the database guard, and could edit area or price outside the office editor.
+  if (project.kind === 'managed_office') redirect(`/admin/projects/${project.id}`);
 
   // Drawing inventory is an editor action. RLS would refuse the writes anyway;
   // refusing here means a viewer never sees a canvas that cannot be saved.
