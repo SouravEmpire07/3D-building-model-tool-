@@ -10,9 +10,11 @@ interface Props {
   projectId?: string | null;
   unitId?: string | null;
   unitIdentifier?: string;
+  /** The unit stopped taking enquiries while the form was open: keep the typing, refuse to send. */
+  disabled?: boolean;
 }
 
-export default function EnquiryForm({ companyId, projectId, unitId, unitIdentifier }: Props) {
+export default function EnquiryForm({ companyId, projectId, unitId, unitIdentifier, disabled = false }: Props) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [note, setNote] = useState('');
@@ -21,6 +23,7 @@ export default function EnquiryForm({ companyId, projectId, unitId, unitIdentifi
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (disabled) return;
     setError(null);
 
     // Mirrors the server's own checks in app/api/enquiries/route.ts. Typing
@@ -85,7 +88,7 @@ export default function EnquiryForm({ companyId, projectId, unitId, unitIdentifi
         <textarea className="field" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
       {error && <p className="text-[13px] font-medium text-[color:var(--color-booked)]">{error}</p>}
-      <button className="btn self-start" type="submit" disabled={state === 'sending'}>
+      <button className="btn self-start" type="submit" disabled={disabled || state === 'sending'}>
         {state === 'sending' ? 'Sending…' : 'Request a callback'}
       </button>
     </form>

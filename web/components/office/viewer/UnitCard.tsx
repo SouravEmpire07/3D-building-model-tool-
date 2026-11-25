@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import EnquiryForm from '@/components/unit/EnquiryForm';
-import { depositLabel, isEnquiryOpen } from '@/lib/office/public-unit';
+import { cardEnquiryMode, depositLabel } from '@/lib/office/public-unit';
 import { safeAction } from '@/lib/office/safe-action';
 import { setUnitStatusAction } from '@/server/office/actions/office-units.actions';
 import type { SceneFloor, SceneTower, SceneUnit } from '@/lib/office/scene';
@@ -99,18 +99,18 @@ export default function UnitCard({
         {deposit && (<><dt>Asking deposit</dt><dd>{deposit}</dd></>)}
         {unit.availableFrom && (<><dt>Available from</dt><dd>{unit.availableFrom}</dd></>)}
       </dl>
-      {enquiry && (isEnquiryOpen(unit.status) ? (
-        asking ? (
+      {enquiry && (() => {
+        const mode = cardEnquiryMode(unit.status, asking);
+        if (mode === 'button') return <button type="button" className="ov-cta" onClick={() => setAsking(true)}>Enquire about this unit</button>;
+        if (mode === 'closed') return <p className="ov-closed">Not open for enquiries right now.</p>;
+        return (
           <div className="ov-enquiry">
-            <EnquiryForm companyId={enquiry.companyId} projectId={enquiry.projectId} unitId={unit.id} unitIdentifier={unit.identifier} />
+            {mode === 'form-closed' && <p className="ov-closed" role="status">This unit is no longer open for enquiries.</p>}
+            <EnquiryForm companyId={enquiry.companyId} projectId={enquiry.projectId} unitId={unit.id} unitIdentifier={unit.identifier} disabled={mode === 'form-closed'} />
             <button type="button" className="ov-link" onClick={() => setAsking(false)}>Close</button>
           </div>
-        ) : (
-          <button type="button" className="ov-cta" onClick={() => setAsking(true)}>Enquire about this unit</button>
-        )
-      ) : (
-        <p className="ov-closed">Not open for enquiries right now.</p>
-      ))}
+        );
+      })()}
       {staff && (
         <div className="ov-staff">
           <div className="ov-staff-cap">Staff only</div>

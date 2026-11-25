@@ -33,6 +33,7 @@ function Viewer({ scene, companyId, projectId, projectSlug, projectName, unitId 
       scene={scene}
       initialUnitId={unitId}
       enquiry={{ companyId, projectId }}
+      liveProjectId={projectId}
       homeLink={{ href: `/${projectSlug}`, label: projectName }}
     />
   );

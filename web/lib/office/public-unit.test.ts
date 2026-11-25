@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { depositLabel, isEnquiryOpen } from './public-unit';
+import { cardEnquiryMode, depositLabel, isEnquiryOpen } from './public-unit';
 
 describe('depositLabel', () => {
   it('shows nothing when no deposit is set', () => expect(depositLabel(null)).toBeNull());
@@ -18,4 +18,11 @@ describe('isEnquiryOpen', () => {
     expect(isEnquiryOpen('occupied')).toBe(false);
     expect(isEnquiryOpen('blocked')).toBe(false);
   });
+});
+
+describe('cardEnquiryMode', () => {
+  it('offers the button on an open unit with the form closed', () => expect(cardEnquiryMode('available', false)).toBe('button'));
+  it('shows the form on an open unit with the form open', () => expect(cardEnquiryMode('notice', true)).toBe('form'));
+  it('keeps the form (closed for sending) when the unit closes while it is open', () => expect(cardEnquiryMode('occupied', true)).toBe('form-closed'));
+  it('says closed on a closed unit with no form open', () => expect(cardEnquiryMode('reserved', false)).toBe('closed'));
 });

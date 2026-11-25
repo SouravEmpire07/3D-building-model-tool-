@@ -42,7 +42,7 @@ export default async function OfficeModelPage({ params }: { params: Promise<{ id
         <span className="pj-micro">3D view · {scene.towers.length} towers</span>
       </div>
       <div className="min-h-0 flex-1">
-        <OfficeViewer scene={scene} privateByUnit={loaded.privateByUnit} projectId={project.id} canSetStatus={rank >= 1} />
+        <OfficeViewer scene={scene} privateByUnit={loaded.privateByUnit} projectId={project.id} canSetStatus={rank >= 1} liveProjectId={project.id} />
       </div>
     </div>
   );

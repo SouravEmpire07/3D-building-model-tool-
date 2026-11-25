@@ -14,6 +14,7 @@ import Breadcrumb from './Breadcrumb';
 import FloorSelector from './FloorSelector';
 import Legend from './Legend';
 import UnitCard, { type CardEnquiry } from './UnitCard';
+import { useOfficeLiveStatus } from './useOfficeLiveStatus';
 import './viewer.css';
 
 type P3 = [number, number, number];
@@ -24,8 +25,8 @@ type P3 = [number, number, number];
  * arrive separately (`privateByUnit`) and only on staff pages.
  */
 export default function OfficeViewer({
-  scene, privateByUnit = null, className = '', projectId = null, canSetStatus = false,
-  initialUnitId = null, enquiry = null, homeLink = null,
+  scene: serverScene, privateByUnit = null, className = '', projectId = null, canSetStatus = false,
+  initialUnitId = null, enquiry = null, homeLink = null, liveProjectId = null,
 }: {
   scene: Scene;
   privateByUnit?: Record<string, UnitPrivate> | null;
@@ -38,8 +39,11 @@ export default function OfficeViewer({
   enquiry?: CardEnquiry | null;
   /** Public page: a way back to the project's landing page, shown in the rail. */
   homeLink?: { href: string; label: string } | null;
+  /** Live status (Phase 6): subscribe to this project's office-unit changes. */
+  liveProjectId?: string | null;
   className?: string;
 }) {
+  const scene = useOfficeLiveStatus(liveProjectId, serverScene);
   const camera = useCamera({ yaw: -0.42, elev: ELEV.compound, zoom: 1, tx: 0, ty: 0 });
   const [view, setView] = useState<View>(COMPOUND);
   const [tint, setTint] = useState(false);
