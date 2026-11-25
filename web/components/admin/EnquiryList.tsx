@@ -12,6 +12,8 @@ interface Props {
   enquiries: Enquiry[];
   /** id → name, for the projects this session is allowed to see. */
   projectName: Record<string, string>;
+  /** unit id → identifier (e.g. C4-0301) for the units these enquiries name. */
+  unitName: Record<string, string>;
 }
 
 /**
@@ -22,7 +24,7 @@ interface Props {
  * here would report success and change nothing. Two steps, like every other
  * destructive control in the admin.
  */
-export default function EnquiryList({ enquiries, projectName }: Props) {
+export default function EnquiryList({ enquiries, projectName, unitName }: Props) {
   const router = useRouter();
   const [confirming, setConfirming] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -71,6 +73,9 @@ export default function EnquiryList({ enquiries, projectName }: Props) {
                 {/* A deleted project leaves its enquiries behind with a null
                     project_id — say that, rather than printing an empty cell. */}
                 {project ?? (e.project_id ? 'Project removed' : 'No project')}
+                {e.unit_id && (
+                  <> · <span className="mono">{unitName[e.unit_id] ?? 'Unit removed'}</span></>
+                )}
               </span>
 
               <span className="mono ml-auto text-[11.5px] text-[color:var(--color-faint)]">

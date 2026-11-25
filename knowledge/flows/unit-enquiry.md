@@ -58,7 +58,8 @@ updated: 2026-11-25
    `requireMember()`, then `createServerClient()` select `enquiries` newest first (limit 300),
    additionally filtered `company_id = scope` because staff RLS sees all companies. RLS
    `enquiries_member_read`: staff, or `can_read_project(project_id)` when a project is set, or same
-   company when `project_id` is null. `EnquiryList.tsx` shows name, `tel:` link, kind, project name.
+   company when `project_id` is null. `EnquiryList.tsx` shows name, `tel:` link, kind, project name
+   and, when `unit_id` is set, the unit's identifier (page reads `units id,identifier` for those ids; P10).
 9. **Admin delete** — `EnquiryList` calls `DELETE /api/admin/enquiries/{id}` (there is no DELETE
    policy). The route checks an active `members` row and same company (or staff), then deletes with
    the service role. It does not check project rank or `must_change_password`, so any active member,

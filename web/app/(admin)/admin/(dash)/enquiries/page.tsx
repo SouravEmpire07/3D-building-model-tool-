@@ -27,6 +27,14 @@ export default async function EnquiriesPage() {
   const projectName: Record<string, string> = {};
   ((projectRows as Project[] | null) ?? []).forEach((p) => { projectName[p.id] = p.name; });
 
+  // The unit an enquiry names (e.g. C4-0301), so staff know which space it is about (P10).
+  const unitIds = [...new Set(enquiries.map((e) => e.unit_id).filter((id): id is string => !!id))];
+  const unitName: Record<string, string> = {};
+  if (unitIds.length > 0) {
+    const { data: unitRows } = await db.from('units').select('id,identifier').in('id', unitIds);
+    ((unitRows as { id: string; identifier: string }[] | null) ?? []).forEach((u) => { unitName[u.id] = u.identifier; });
+  }
+
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-7 sm:py-8">
       <header>
@@ -49,7 +57,7 @@ export default async function EnquiriesPage() {
           <Link href="/admin/projects" className="btn mt-5">Go to projects</Link>
         </div>
       ) : (
-        <EnquiryList enquiries={enquiries} projectName={projectName} />
+        <EnquiryList enquiries={enquiries} projectName={projectName} unitName={unitName} />
       )}
     </div>
   );
