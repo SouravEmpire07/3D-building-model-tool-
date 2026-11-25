@@ -1,10 +1,7 @@
 ---
-id: INDEX
-type: guide
-title: Knowledge base — start here
-summary: One-screen map of the whole app (architecture, request paths, data flow) with links to every module, flow, table and decision.
-files: [CLAUDE.md, knowledge/README.md, docs/managed-office/]
-updated: 2026-11-23
+okf_version: "0.3"
+title: "Xplore-PDIM / BookSFT knowledge base"
+description: "One-screen map of the whole app (architecture, request paths, data flow) with links to every module, flow, table and decision."
 ---
 
 # Xplore-PDIM / BookSFT — start here

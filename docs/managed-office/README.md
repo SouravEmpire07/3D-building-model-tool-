@@ -2,7 +2,7 @@
 
 Status: **Phases 0–4 done** (Nov 2026, branch `3d-office-view`): foundations, the 3D staff viewer, the Manyata demo, the editor (site to floors) and units, status and leases with private documents. **Phase 5 (public view, live status) next**, on the owner's go-ahead. One phase at a time; each needs the owner's go-ahead.
 
-This copy inside the repo is the canonical one (moved in from `V2 (updated)\managed-office-docs\` during Phase 0). Paths are relative to the repository root; app code is under `web/`. The project-wide map for coding agents is [`knowledge/INDEX.md`](../../knowledge/INDEX.md).
+This copy inside the repo is the canonical one (moved in from `V2 (updated)\managed-office-docs\` during Phase 0). Paths are relative to the repository root; app code is under `web/`. The project-wide map for coding agents is [`knowledge/index.md`](../../knowledge/index.md).
 
 ## What we are building
 

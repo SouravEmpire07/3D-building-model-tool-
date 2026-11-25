@@ -7,7 +7,7 @@ Use this file as a compact operating guide. For full detail, read only the
 specific docs/files needed for the task.
 
 Start Here — Knowledge Base
-- `knowledge/INDEX.md` is the map of the whole app: architecture, request paths, every module,
+- `knowledge/index.md` is the map of the whole app: architecture, request paths, every module,
   end-to-end flows, every table (purpose, access rules, triggers, who reads/writes it) and the
   decisions behind odd-looking code. Read it before exploring the code; follow its links instead
   of grepping.

@@ -44,8 +44,15 @@ function parseFrontMatter(text, file) {
     const kv = line.match(/^([A-Za-z_]+):\s*(.*)$/);
     if (!kv) { errors.push(`${file}: cannot parse header line "${raw}"`); continue; }
     const [, key, value] = kv;
+    if (key in data) errors.push(`${file}: duplicate header key "${key}"`);
     if (value === '') { data[key] = []; listKey = key; continue; }
     listKey = null;
+    // Strict YAML (and so OKF) rejects an unquoted value containing ": " — quote it.
+    if (!/^["'\[]/.test(value.trim()) && (/:\s/.test(value) || value.trim().endsWith(':'))) {
+      errors.push(`${file}: "${key}" contains ": " — wrap the value in double quotes (strict YAML / OKF)`);
+    }
+    const quoted = value.trim().match(/^"(.*)"$|^'(.*)'$/);
+    if (quoted) { data[key] = quoted[1] ?? quoted[2]; continue; }
     const inline = value.match(/^\[(.*)\]$/);
     data[key] = inline
       ? inline[1].split(',').map((s) => s.trim()).filter(Boolean)
@@ -63,6 +70,15 @@ for (const full of docs) {
   const text = readFileSync(full, 'utf8');
   const fm = parseFrontMatter(text, rel);
   if (!fm) continue;
+  // OKF v0.3: index.md and log.md are reserved. The root index.md is the bundle's index, not a
+  // concept: it carries okf_version / title / description instead of the page fields.
+  if (rel === 'index.md') {
+    for (const k of ['okf_version', 'title', 'description']) if (!fm[k]) errors.push(`index.md: missing "${k}" (OKF bundle header)`);
+    if (!/^okf_version: "/m.test(text)) errors.push('index.md: okf_version must be a quoted string, e.g. "0.3"');
+    parsed.push({ rel, full, text, fm: {} });
+    continue;
+  }
+  if (/(^|\/)(index|log)\.md$/i.test(rel)) errors.push(`${rel}: index.md / log.md are reserved names (OKF)`);
   for (const k of REQUIRED) if (!fm[k] || (Array.isArray(fm[k]) && !fm[k].length)) errors.push(`${rel}: missing "${k}"`);
   const expectedId = rel.replace(/\.md$/, '');
   if (fm.id && fm.id !== expectedId) errors.push(`${rel}: id "${fm.id}" should be "${expectedId}"`);

@@ -10,7 +10,7 @@ updated: 2026-11-23
 # How this knowledge base is written
 
 `knowledge/` is a map of the whole app for an AI coding agent (and people). Start at
-[INDEX.md](INDEX.md). Each file is small and describes one thing; the header links it to
+[index.md](index.md). Each file is small and describes one thing; the header links it to
 the code and to other files, so the base can be walked like a graph instead of grepping.
 
 ## File kinds and places
@@ -21,7 +21,7 @@ the code and to other files, so the base can be walked like a graph instead of g
 | `table` | `tables/` | a table in `public` (`archive` is one file) |
 | `flow` | `flows/` | an action traced end to end, screen → code → database → back |
 | `decision` | `decisions/` | a rule that is not obvious from the code, and why |
-| `guide` | root | INDEX and this file |
+| `guide` | root | this file |
 
 ## Header (YAML front matter, required)
 
@@ -43,6 +43,18 @@ updated: 2026-11-23
 ```
 
 Lists may be inline (`[a, b]`) or block (`- a`). Empty lists may be omitted.
+
+## Open Knowledge Format (OKF)
+
+This folder is an [OKF v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md)
+bundle: one Markdown file per concept, a YAML header with `type`, and plain relative Markdown links as the graph.
+The fields above (`id`, `summary`, `files`, …) are our own extension keys, which OKF allows. Two OKF rules matter:
+
+- Headers must be valid **YAML**: a value containing `: ` (or ending in `:`) must be wrapped in double quotes.
+- `index.md` (the root map, with the bundle header `okf_version: "0.3"`, `title`, `description`) and `log.md` are
+  reserved names — never use them for a page.
+
+`node knowledge/check.mjs` enforces both.
 
 ## Body
 
