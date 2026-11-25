@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Scene } from './scene';
-import { back, COMPOUND, crumbs, selectFloor, selectTower, selectUnit, type View } from './view-state';
+import { back, COMPOUND, crumbs, selectFloor, selectTower, selectUnit, viewForUnit, type View } from './view-state';
 
 const scene = {
   name: 'Manyata Tech Park',
@@ -44,4 +44,13 @@ describe('view state', () => {
   it('jump to compound clears tower floor and unit', () => {
     expect(crumbs(unitView, scene)[0].target).toEqual({ kind: 'compound' });
   });
+});
+
+describe('viewForUnit (deep link)', () => {
+  it('finds the tower and floor of a unit in the scene', () =>
+    expect(viewForUnit(scene, 'u1')).toEqual(unitView));
+  it('returns null for a unit that is not in the scene', () =>
+    expect(viewForUnit(scene, 'nope')).toBeNull());
+  it('returns null for an empty id', () =>
+    expect(viewForUnit(scene, '')).toBeNull());
 });

@@ -99,3 +99,16 @@
 .ov-status select { font: inherit; color: var(--ov-ink, #242424); padding: 4px 6px; border: 1px solid var(--ov-line, #ddd3c4); border-radius: 6px; background: #fff; }
 .ov-advice { margin: 4px 0 8px; font-size: 12px; color: #b42318; }
 .ov-advice button { font: inherit; color: #098169; text-decoration: underline; background: none; border: 0; padding: 0; cursor: pointer; }
+
+/* Public card: enquiry (Phase 5). The card widens and scrolls while the form is open. */
+.ov-card-wide { width: 340px; max-height: calc(100% - 28px); overflow-y: auto; }
+.ov-cta { margin-top: 12px; width: 100%; padding: 9px 12px; border: 0; border-radius: 8px; background: var(--ov-ink, #242424); color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.ov-cta:hover { opacity: 0.9; }
+.ov-closed { margin: 12px 0 0; font-size: 12.5px; color: var(--ov-muted, #5c5c5c); }
+.ov-enquiry { margin-top: 12px; }
+.ov-enquiry .panel { padding: 12px; box-shadow: none; }
+.ov-enquiry .grid { grid-template-columns: 1fr; }
+.ov-link { margin-top: 6px; border: 0; background: none; padding: 2px 0; font: inherit; font-size: 12px; color: var(--ov-muted, #5c5c5c); text-decoration: underline; cursor: pointer; }
+@media (max-width: 720px) { .ov-card-wide { width: auto; max-height: calc(100% - 84px); } }
+.ov-home { font-size: 12.5px; font-weight: 600; color: var(--ov-ink, #242424); text-decoration: none; }
+.ov-home:hover { text-decoration: underline; }

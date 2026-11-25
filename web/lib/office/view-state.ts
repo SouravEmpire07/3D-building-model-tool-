@@ -58,3 +58,18 @@ export function crumbs(v: View, scene: Scene): { label: string; target: View; cu
   out.push({ label: unit?.identifier ?? 'Unit', target: v, current: true });
   return out;
 }
+
+/**
+ * The view that shows one unit's card — for a `?unit=` deep link (Phase 5).
+ * Searches the built scene, so a unit with no shape or on a basement level
+ * (neither is in the scene) gives null and the viewer opens at the compound.
+ */
+export function viewForUnit(scene: Scene, unitId: string): View | null {
+  if (!unitId) return null;
+  for (const t of scene.towers) {
+    for (const f of t.floors) {
+      if (f.units.some((u) => u.id === unitId)) return { kind: 'unit', towerId: t.id, floorId: f.id, unitId };
+    }
+  }
+  return null;
+}

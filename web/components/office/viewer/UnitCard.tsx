@@ -2,6 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import EnquiryForm from '@/components/unit/EnquiryForm';
+import { depositLabel, isEnquiryOpen } from '@/lib/office/public-unit';
 import { safeAction } from '@/lib/office/safe-action';
 import { setUnitStatusAction } from '@/server/office/actions/office-units.actions';
 import type { SceneFloor, SceneTower, SceneUnit } from '@/lib/office/scene';
@@ -16,6 +18,9 @@ const FIT_OUT_LABEL: Record<OfficeFitOut, string> = {
   bare_shell: 'Bare shell', warm_shell: 'Warm shell', fitted: 'Fitted', managed: 'Managed',
 };
 
+/** Public page only: who an enquiry from this card is for. */
+export type CardEnquiry = { companyId: string; projectId: string };
+
 const num = (n: number) => n.toLocaleString('en-IN');
 
 function rent(u: SceneUnit): string | null {
@@ -29,10 +34,11 @@ function rent(u: SceneUnit): string | null {
  * when the page passed lease-derived data for this unit (editors and above).
  * On staff pages a status menu lets viewers and up change the status (design
  * E2); editors also see the lease-based suggestion. The public page passes no
- * projectId, so it never shows either.
+ * projectId, so it never shows either. The public page passes `enquiry`
+ * instead: open units (available / notice given, P7) get an enquiry form.
  */
 export default function UnitCard({
-  unit, floor, tower, staff, projectId = null, canSetStatus = false,
+  unit, floor, tower, staff, projectId = null, canSetStatus = false, enquiry = null,
 }: {
   unit: SceneUnit;
   floor: SceneFloor;
@@ -40,9 +46,12 @@ export default function UnitCard({
   staff: UnitPrivate | null;
   projectId?: string | null;
   canSetStatus?: boolean;
+  enquiry?: CardEnquiry | null;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const deposit = depositLabel(unit.askingDeposit);
   const [error, setError] = useState<string | null>(null);
   const r = rent(unit);
   const canChange = canSetStatus && !!projectId;
@@ -57,7 +66,7 @@ export default function UnitCard({
   }
   const dot = unit.status === 'notice' ? 'var(--ov-notice)' : OFFICE_STATUS_COLOR[unit.status];
   return (
-    <aside className="ov-panel ov-card" aria-live="polite">
+    <aside className={`ov-panel ov-card${asking ? ' ov-card-wide' : ''}`} aria-live="polite">
       <div className="ov-id">{unit.identifier}</div>
       <div className="ov-st" style={{ color: OFFICE_STATUS_COLOR[unit.status] }}>
         <i className="ov-dot" style={{ background: dot }} />
@@ -87,8 +96,21 @@ export default function UnitCard({
         {unit.seatCapacity != null && (<><dt>Seats</dt><dd>{num(unit.seatCapacity)}</dd></>)}
         {unit.fitOut && (<><dt>Fit-out</dt><dd>{FIT_OUT_LABEL[unit.fitOut]}</dd></>)}
         {r && (<><dt>Asking rent</dt><dd>{r}</dd></>)}
+        {deposit && (<><dt>Asking deposit</dt><dd>{deposit}</dd></>)}
         {unit.availableFrom && (<><dt>Available from</dt><dd>{unit.availableFrom}</dd></>)}
       </dl>
+      {enquiry && (isEnquiryOpen(unit.status) ? (
+        asking ? (
+          <div className="ov-enquiry">
+            <EnquiryForm companyId={enquiry.companyId} projectId={enquiry.projectId} unitId={unit.id} unitIdentifier={unit.identifier} />
+            <button type="button" className="ov-link" onClick={() => setAsking(false)}>Close</button>
+          </div>
+        ) : (
+          <button type="button" className="ov-cta" onClick={() => setAsking(true)}>Enquire about this unit</button>
+        )
+      ) : (
+        <p className="ov-closed">Not open for enquiries right now.</p>
+      ))}
       {staff && (
         <div className="ov-staff">
           <div className="ov-staff-cap">Staff only</div>

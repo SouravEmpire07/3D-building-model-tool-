@@ -1,10 +1,11 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ELEV, fitCamera, nearestAngle } from '@/lib/office/camera';
 import type { Viewport } from '@/lib/office/projection';
 import type { Scene } from '@/lib/office/scene';
-import { back, COMPOUND, selectFloor, selectTower, selectUnit, type View } from '@/lib/office/view-state';
+import { back, COMPOUND, selectFloor, selectTower, selectUnit, viewForUnit, type View } from '@/lib/office/view-state';
 import type { UnitPrivate } from '@/server/office/services/office-model.service';
 import SvgScene from '../renderer/SvgScene';
 import { PICK_ATTR } from '../renderer/types';
@@ -12,7 +13,7 @@ import { useCamera } from '../renderer/use-camera';
 import Breadcrumb from './Breadcrumb';
 import FloorSelector from './FloorSelector';
 import Legend from './Legend';
-import UnitCard from './UnitCard';
+import UnitCard, { type CardEnquiry } from './UnitCard';
 import './viewer.css';
 
 type P3 = [number, number, number];
@@ -24,12 +25,19 @@ type P3 = [number, number, number];
  */
 export default function OfficeViewer({
   scene, privateByUnit = null, className = '', projectId = null, canSetStatus = false,
+  initialUnitId = null, enquiry = null, homeLink = null,
 }: {
   scene: Scene;
   privateByUnit?: Record<string, UnitPrivate> | null;
   /** Staff pages only: lets viewers and up change a unit's status from its card. */
   projectId?: string | null;
   canSetStatus?: boolean;
+  /** Public page: open this unit's card first (`?unit=` deep link). */
+  initialUnitId?: string | null;
+  /** Public page only: lets visitors enquire about an open unit from its card. */
+  enquiry?: CardEnquiry | null;
+  /** Public page: a way back to the project's landing page, shown in the rail. */
+  homeLink?: { href: string; label: string } | null;
   className?: string;
 }) {
   const camera = useCamera({ yaw: -0.42, elev: ELEV.compound, zoom: 1, tx: 0, ty: 0 });
@@ -81,9 +89,9 @@ export default function OfficeViewer({
     vpRef.current = vp;
     if (!fitted.current && vp.w > 1 && vp.h > 1) {
       fitted.current = true;
-      go(COMPOUND, true);
+      go((initialUnitId && viewForUnit(scene, initialUnitId)) || COMPOUND, true);
     }
-  }, [go]);
+  }, [go, initialUnitId, scene]);
 
   const onTap = useCallback((x: number, y: number) => {
     const hit = document.elementFromPoint(x, y);
@@ -101,6 +109,9 @@ export default function OfficeViewer({
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      // Escape in a form field (the card's enquiry form) must not close the card and lose the typing.
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
       const v = viewRef.current;
       if (v.kind !== 'compound') go(back(v));
     };
@@ -134,9 +145,10 @@ export default function OfficeViewer({
           onHover={(id) => { if (viewRef.current.kind === 'tower') setHover(id); }}
         />
       )}
-      {unit && floor && tower && <UnitCard unit={unit} floor={floor} tower={tower} staff={privateByUnit?.[unit.id] ?? null} projectId={projectId} canSetStatus={canSetStatus} />}
+      {unit && floor && tower && <UnitCard key={unit.id} unit={unit} floor={floor} tower={tower} staff={privateByUnit?.[unit.id] ?? null} projectId={projectId} canSetStatus={canSetStatus} enquiry={enquiry} />}
       {floor && <Legend />}
       <div className="ov-panel ov-rail">
+        {homeLink && <Link href={homeLink.href} className="ov-home"><span aria-hidden>←</span> {homeLink.label}</Link>}
         <button type="button" className="ov-tgl" aria-pressed={tint} onClick={() => setTint((t) => !t)}>
           Tint by availability
         </button>
