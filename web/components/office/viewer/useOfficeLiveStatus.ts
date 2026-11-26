@@ -33,7 +33,9 @@ export function useOfficeLiveStatus(projectId: string | null, scene: Scene): Sce
     const supabase = createBrowserClient();
     let joinedBefore = false;
     const channel = supabase
-      .channel(`office-${projectId}`)
+      // A unique topic per subscription: realtime-js returns an existing channel for a reused topic, so a quick
+      // stop/start (React's dev double effect, or a remount) would otherwise get the closing channel back.
+      .channel(`office-${projectId}-${Math.random().toString(36).slice(2)}`)
       .on(
         'postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'office_units', filter: `project_id=eq.${projectId}` },
