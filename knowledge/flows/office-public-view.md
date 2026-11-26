@@ -45,7 +45,9 @@ Phase 5 (25 Nov 2026). Design: `docs/superpowers/specs/2026-11-25-phase-5-public
    [unit-enquiry](unit-enquiry.md)) and the admin list shows the unit's identifier.
 7. **Live status** (Phase 6) — `PublicOfficeShell` passes `liveProjectId`; `useOfficeLiveStatus` subscribes to
    `office_units` UPDATEs (channel `office-{id}`, filter `project_id`), `parseLiveRow` keeps only valid statuses of
-   this project, `applyLiveStatus` recolours units and recounts floors. Anon receives changes only for published
+   this project, `applyLiveStatus` recolours units and recounts floors. One subscription per project for the life of the
+   view; after a dropped connection rejoins (`isRejoin`) the view calls `router.refresh()`, because realtime does not
+   replay missed changes and the public pages are rebuilt on every office edit. Anon receives changes only for published
    projects (RLS). A unit that closes while its form is open keeps the form and typing, shows "This unit is no longer
    open for enquiries." and disables Send (`cardEnquiryMode`).
 8. **Fresh load** — office editor/units actions call `revalidateOfficePublic` → `revalidatePath(path)` (no type) for

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Scene, SceneFloor, SceneUnit } from './scene';
 import { floorTally } from './status';
-import { applyLiveStatus, parseLiveRow } from './live-status';
+import { applyLiveStatus, isRejoin, parseLiveRow } from './live-status';
 import type { OfficeStatus } from '@/types/office';
 
 const unit = (id: string, status: OfficeStatus) => ({ id, identifier: id, status }) as unknown as SceneUnit;
@@ -45,5 +45,13 @@ describe('applyLiveStatus', () => {
     const s = scene();
     expect(applyLiveStatus(s, {})).toBe(s);
     expect(applyLiveStatus(s, { u3: 'occupied' })).toBe(s);
+  });
+});
+
+describe('isRejoin', () => {
+  it('is false for the first successful join', () => expect(isRejoin('SUBSCRIBED', false)).toBe(false));
+  it('is true for a later successful join (the connection dropped and came back)', () => expect(isRejoin('SUBSCRIBED', true)).toBe(true));
+  it('is false for any other channel status', () => {
+    for (const s of ['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED']) expect(isRejoin(s, true)).toBe(false);
   });
 });

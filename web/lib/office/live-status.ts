@@ -39,3 +39,13 @@ export function applyLiveStatus(scene: Scene, overrides: Record<string, OfficeSt
   });
   return sceneChanged ? { ...scene, towers } : scene;
 }
+
+/**
+ * True when the realtime channel has joined again after an earlier join: the
+ * connection dropped (sleep, Wi-Fi) and came back, and the library does not
+ * replay what was missed — so the view must catch up (it refreshes its server
+ * data; the public pages are rebuilt on every office edit).
+ */
+export function isRejoin(status: string, joinedBefore: boolean): boolean {
+  return status === 'SUBSCRIBED' && joinedBefore;
+}
