@@ -26,7 +26,9 @@ Start Here — Knowledge Base
 - `office_units` is the ONLY table in the `supabase_realtime` publication (owner, Nov 2026). Never publish `units`
   casually: production's SitePlanViewer already subscribes to it, so publishing turns residential live status on in
   production at once. Never publish a lease table. Office write actions also `revalidatePath` the project's public
-  route (`/{company}/{project}`, layout) so public pages show office edits at once.
+  pages by EXACT internal path (`/{company}/{project}` and `/{company}/{project}/plan`, no type argument): a
+  `'page'`/`'layout'` type tags `<path>/page|layout`, which never matches a cached concrete page (`_N_T_<path>`), and
+  there is no layout at the project segment. Verify with `NEXT_PRIVATE_DEBUG_CACHE=1 pnpm start`.
 
 Keeping This File Useful
 - When you fix a non-obvious bug caused by a subtle constraint, coordinate

@@ -48,8 +48,9 @@ Phase 5 (25 Nov 2026). Design: `docs/superpowers/specs/2026-11-25-phase-5-public
    this project, `applyLiveStatus` recolours units and recounts floors. Anon receives changes only for published
    projects (RLS). A unit that closes while its form is open keeps the form and typing, shows "This unit is no longer
    open for enquiries." and disables Send (`cardEnquiryMode`).
-8. **Fresh load** — office editor/units actions call `revalidateOfficePublic` → `revalidatePath('/{company}/{project}',
-   'layout')`, so the landing, `/plan` and unit pages are rebuilt on each office edit.
+8. **Fresh load** — office editor/units actions call `revalidateOfficePublic` → `revalidatePath(path)` (no type) for
+   `publicPagesToRebuild`: `/{company}/{project}` and `/{company}/{project}/plan`, so both are rebuilt on each office
+   edit (unit pages only redirect). A typed call (`'page'`/`'layout'`) silently matched nothing — see CLAUDE.md.
 
 ## Failure cases
 - Project unpublished or company paused → anon reads return nothing → 404.

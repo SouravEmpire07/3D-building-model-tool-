@@ -86,7 +86,7 @@ reload, and no screen outside the office tools can put a unit's residential stat
 - **Service mapping**: the editor/status services map `OFFICE:status_via_office` to "Change an office unit's status from
   the office screens."
 - **Public rebuild (L6/L7)**: the office actions' shared `act()` wrapper, after a successful write, revalidates the
-  project's public pages: `revalidatePath('/{companySlug}/{projectSlug}', 'layout')` (the internal route behind the
+  project's public pages: `revalidatePath(path)` for `/{companySlug}/{projectSlug}` and `…/plan` (as built — a typed `'layout'` call matched nothing; the internal route behind the
   proxy rewrite; covers landing, `/plan` and unit pages). Company and project slugs are read server-side from the
   project id. Writes made outside the office tools (direct SQL) still wait for the 5-minute refresh.
 - **Card (L8)**: while the enquiry form is open and the unit's live status leaves available/notice, the form stays with

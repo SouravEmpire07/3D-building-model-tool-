@@ -91,6 +91,8 @@ Seven phases. Each ships on its own and is checked by hand before the next begin
 
 **Check:** with two browsers open, a status change in one appears in the other without reload; a bulk status edit on an office unit through the residential inventory table is refused.
 
+**Done 26 Nov 2026** (design `docs/superpowers/specs/2026-11-25-phase-6-live-status-design.md`, plan `docs/superpowers/plans/2026-11-25-phase-6-live-status.md`). Owner choices: live updates for office units only (decision 37); a database rule plus closed residential screens (38); public pages rebuilt on every office edit (39). Live SQL checks: 6 (rolled back) — the bulk residential status edit on office units is refused for the database owner and for an editor, while office status still syncs and residential units are unaffected. Browser check in `phase6_live_status.gif` on a throwaway project (production server): a status change in the staff view appeared in the public view without reload (unit colour, floor bar, card); an open enquiry form kept its text with the notice and Send disabled; a fresh public load showed the new status at once; `/inventory` and `/mapping` landed on the office screen; a draft project's change never reached the anonymous tab. Vitest: 171.
+
 ## What the operator does when it is finished
 
 1. New project → "Managed office" → name it, then choose a blank grid or upload a site plan.

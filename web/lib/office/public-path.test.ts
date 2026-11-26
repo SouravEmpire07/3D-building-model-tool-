@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { publicProjectPath } from './public-path';
+import { publicPagesToRebuild, publicProjectPath } from './public-path';
 
 describe('publicProjectPath', () => {
   it("is the project's internal public route (behind the proxy rewrite)", () =>
@@ -8,4 +8,9 @@ describe('publicProjectPath', () => {
     expect(() => publicProjectPath('', 'park')).toThrow();
     expect(() => publicProjectPath('acme', '')).toThrow();
   });
+});
+
+describe('publicPagesToRebuild', () => {
+  it('is the landing page and the 3D plan page (the pages that show status)', () =>
+    expect(publicPagesToRebuild('office-demo', 'park')).toEqual(['/office-demo/park', '/office-demo/park/plan']));
 });
