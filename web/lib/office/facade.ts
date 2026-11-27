@@ -65,3 +65,10 @@ export function shadowPolygons(ring: Pt[], height: number): Pt[][] {
   });
   return [ring, moved, ...quads].map(ccw);
 }
+
+/** A wall in a status / selection colour, darkened up to 30% as it turns away from the sun. */
+export function shade(hex: string, light: number): string {
+  const k = 1 - 0.3 * (1 - Math.max(0, Math.min(1, light)));
+  const n = parseInt(hex.slice(1), 16);
+  return `#${[(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => hex2(c * k)).join('')}`;
+}

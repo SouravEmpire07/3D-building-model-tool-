@@ -1,8 +1,9 @@
 import { centroid, type Pt } from '@/lib/office/geometry';
+import { shade, shadowPolygons, wallColor, wallLight, windowAlpha, windowBand } from '@/lib/office/facade';
 import { orderBackToFront, visibleWalls } from '@/lib/office/massing';
 import { project, toScreen, type Camera, type Viewport } from '@/lib/office/projection';
 import { slabsOf } from '@/lib/office/slabs';
-import { OFFICE_STATUS_COLOR } from '@/lib/office/status';
+import { floorTint, OFFICE_STATUS_COLOR } from '@/lib/office/status';
 import { plateFill } from './plate-fill';
 import type { RenderInput } from './types';
 
@@ -22,11 +23,18 @@ const SVGNS = 'http://www.w3.org/2000/svg';
 const C = {
   ground: '#f6efe4',
   groundEdge: '#ddd3c4',
-  wall: '#9aa3b1',
-  wall2: '#878f9c',
   edge: '#6e7787',
   ink: '#242424',
   select: '#38b6ff',
+  glass: '#3d5875',
+  roofEdge: '#5f6876',
+  shadow: '#2f3642',
+};
+
+/** Every attribute a pooled path may carry, reset on each use so a reused element never keeps a stale pick target. */
+const PATH_DEFAULTS: Record<string, string> = {
+  fill: 'none', stroke: 'none', 'stroke-width': '0', 'stroke-opacity': '1', 'fill-opacity': '1', opacity: '1',
+  'data-tower': '', 'data-floor': '', style: '',
 };
 
 type Layer = 'ground' | 'mass' | 'unit' | 'tag';
@@ -84,6 +92,16 @@ export class SvgRenderer {
       });
     }
 
+    // Soft ground shadows (design goal 4): one path per tower so its pieces fill once; never a click target.
+    if (massAlpha > 0.02) {
+      for (const t of scene.towers) {
+        if (t.ring.length < 3 || t.height <= 0) continue;
+        if (planMix > 0.55 && focus && t.id !== focus) continue;
+        const d = shadowPolygons(t.ring, t.height).map((poly) => this.ring(cam, poly, 0)).join('');
+        this.paint('ground', { d, fill: C.shadow, opacity: (0.16 * massAlpha).toFixed(3), style: 'pointer-events:none' });
+      }
+    }
+
     const ordered = orderBackToFront(scene.towers, (t) => centroid(t.ring), cam.yaw);
     for (const t of ordered) {
       if (planMix > 0.55 && focus && t.id !== focus) continue;
@@ -91,37 +109,55 @@ export class SvgRenderer {
       const isFocus = t.id === focus;
       if (alpha < 0.02 && !(isFocus && planMix > 0)) continue;
 
-      // One block of walls per run of identical floors (a podium and the tower
-      // above it are two), bottom to top, each followed by its own plates, so
-      // an upper slab paints over the roof of the one below.
+      // Each floor is painted bottom to top as walls → windows → plate, so the floor above paints over
+      // this floor's plate and the plate edges read as slab lines. Walls are lit by one fixed sun
+      // (design goal 3); a highlighted or tinted floor carries its colour on its walls.
       const byId = new Map(t.floors.map((f, idx) => [f.id, { f, idx }]));
       for (const slab of slabsOf(t)) {
-        if (alpha >= 0.02) {
-          let strong = '';
-          let weak = '';
-          for (const w of visibleWalls(slab.ring, cam.yaw)) {
-            const d = this.quad(cam, w.a, w.b, slab.z0, slab.z1);
-            if (w.strong) strong += d; else weak += d;
-          }
-          if (strong) this.attrs(this.take('mass', 'path'), { d: strong, fill: C.wall, stroke: 'none', opacity: alpha.toFixed(3), 'data-tower': t.id, 'data-floor': '' });
-          if (weak) this.attrs(this.take('mass', 'path'), { d: weak, fill: C.wall2, stroke: 'none', opacity: alpha.toFixed(3), 'data-tower': t.id, 'data-floor': '' });
-        }
-
+        const walls = alpha >= 0.02
+          ? visibleWalls(slab.ring, cam.yaw).map((w) => ({ a: w.a, b: w.b, light: Math.round(wallLight(w.a, w.b) * 5) / 5 }))
+          : [];
         for (const id of slab.floorIds) {
           const { f, idx } = byId.get(id)!;
           const isSel = f.id === selFloor && isFocus;
           const isTop = idx === t.floors.length - 1;
           let pa = alpha;
           if (planMix > 0 && isFocus && selFloor) pa = isSel ? Math.max(alpha, planMix) : alpha * (1 - planMix);
+          const wa = isSel ? alpha : pa;
+
+          if (wa >= 0.02 && walls.length) {
+            const base = isSel ? C.select : tint ? floorTint(f.tally) : null;
+            const byFill = new Map<string, string>();
+            for (const w of walls) {
+              const fill = base ? shade(base, w.light) : wallColor(w.light);
+              byFill.set(fill, (byFill.get(fill) ?? '') + this.quad(cam, w.a, w.b, f.z0, f.z));
+            }
+            for (const [fill, d] of byFill) {
+              this.paint('mass', { d, fill, opacity: wa.toFixed(3), 'data-tower': t.id, 'data-floor': f.id, style: 'cursor:pointer' });
+            }
+            // Glass band per floor; fades out when a floor is small on screen (design goal 6).
+            const glass = isSel ? 0 : windowAlpha((f.z - f.z0) * cam.zoom * Math.cos(cam.elev)) * (tint ? 0.45 : 1);
+            if (glass * wa > 0.02) {
+              const { lo, hi } = windowBand(f.z0, f.z);
+              let d = '';
+              for (const w of walls) {
+                const ix = (w.b[0] - w.a[0]) * 0.03;
+                const iy = (w.b[1] - w.a[1]) * 0.03;
+                d += this.quad(cam, [w.a[0] + ix, w.a[1] + iy], [w.b[0] - ix, w.b[1] - iy], lo, hi);
+              }
+              this.paint('mass', { d, fill: C.glass, opacity: (0.62 * glass * wa).toFixed(3), style: 'pointer-events:none' });
+            }
+          }
+
           if (pa < 0.02) continue;
           const fill = plateFill({ isSel, isTop, planMix, tint, tally: f.tally });
-          this.attrs(this.take('mass', 'path'), {
+          this.paint('mass', {
             d: this.ring(cam, f.ring, f.z),
             fill,
             opacity: (isSel ? pa : pa * (isTop ? 1 : 0.96)).toFixed(3),
-            stroke: isSel ? C.select : C.edge,
-            'stroke-width': isSel ? '1.4' : '0.5',
-            'stroke-opacity': isSel ? '1' : (0.5 * pa).toFixed(3),
+            stroke: isSel ? C.select : isTop ? C.roofEdge : C.edge,
+            'stroke-width': isSel ? '1.4' : isTop ? '1' : '0.5',
+            'stroke-opacity': isSel ? '1' : ((isTop ? 0.9 : 0.5) * pa).toFixed(3),
             'data-tower': t.id,
             'data-floor': f.id,
             style: 'cursor:pointer',
@@ -194,6 +230,11 @@ export class SvgRenderer {
 
   private attrs(n: SVGElement, a: Record<string, string>): void {
     for (const [k, v] of Object.entries(a)) n.setAttribute(k, v);
+  }
+
+  /** A pooled path with every known attribute reset, then `a` applied. */
+  private paint(layer: Layer, a: Record<string, string>): void {
+    this.attrs(this.take(layer, 'path'), { ...PATH_DEFAULTS, ...a });
   }
 
   private take(layer: Layer, tag: 'path' | 'text'): SVGElement {

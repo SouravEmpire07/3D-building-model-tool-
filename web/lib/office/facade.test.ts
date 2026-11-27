@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Pt } from './geometry';
-import { SHADOW_K, SUN, shadowPolygons, wallColor, wallLight, windowAlpha, windowBand } from './facade';
+import { SHADOW_K, SUN, shade, shadowPolygons, wallColor, wallLight, windowAlpha, windowBand } from './facade';
 
 // The CCW edge a→b whose outward normal (dy, -dx) points along `n`.
 const edgeFacing = (n: Pt): [Pt, Pt] => [[0, 0], [-n[1] * 10, n[0] * 10]];
@@ -70,5 +70,14 @@ describe('shadowPolygons', () => {
   it('handles an L-shaped footprint (6 corners)', () => {
     const l: Pt[] = [[0, 0], [20, 0], [20, 8], [8, 8], [8, 20], [0, 20]];
     expect(shadowPolygons(l, 10)).toHaveLength(2 + 6);
+  });
+});
+
+describe('shade', () => {
+  it('keeps a colour on a sunlit wall and darkens it on a wall facing away', () => {
+    expect(shade('#22c55e', 1)).toBe('#22c55e');
+    const dark = shade('#22c55e', 0);
+    expect(dark).toMatch(/^#[0-9a-f]{6}$/);
+    expect(parseInt(dark.slice(3, 5), 16)).toBeLessThan(0xc5);
   });
 });

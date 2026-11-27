@@ -30,7 +30,8 @@
 .ov-stage {
   position: absolute;
   inset: 0;
-  background: radial-gradient(120% 90% at 50% 8%, var(--ov-ground) 0%, var(--ov-sunk) 100%);
+  /* Sky (3D realism, design goal 5): pale blue-grey above, the warm ground tone at the horizon. */
+  background: linear-gradient(180deg, #dfe6ee 0%, #eef0f0 38%, var(--ov-ground) 72%, var(--ov-sunk) 100%);
   touch-action: none;
   cursor: grab;
   user-select: none;
