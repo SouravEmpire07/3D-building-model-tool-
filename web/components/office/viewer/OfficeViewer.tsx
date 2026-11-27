@@ -155,7 +155,7 @@ export default function OfficeViewer({
         <button type="button" className="ov-tgl" aria-pressed={tint} onClick={() => setTint((t) => !t)}>
           Tint by availability
         </button>
-        <p className="ov-hint">Drag to orbit · scroll or pinch to zoom · click a tower, a floor, then a unit · Esc goes back.</p>
+        <p className="ov-hint">Drag to move · right-drag or Shift + drag to turn · scroll or pinch to zoom · click a tower, a floor, then a unit · Esc goes back.</p>
       </div>
     </div>
   );

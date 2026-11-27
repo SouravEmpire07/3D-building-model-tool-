@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import type { Viewport } from '@/lib/office/projection';
+import { siteBox, type Viewport } from '@/lib/office/projection';
 import { SvgRenderer } from './svg-renderer';
 import type { RenderInput } from './types';
 import type { CameraController } from './use-camera';
@@ -41,7 +41,7 @@ export default function SvgScene({
     });
     ro.observe(stage);
     const unsub = camera.subscribe(draw);
-    const unbind = camera.bind(stage, (x, y) => latest.current.onTap(x, y));
+    const unbind = camera.bind(stage, (x, y) => latest.current.onTap(x, y), () => siteBox(latest.current.input.scene.site));
     return () => {
       ro.disconnect();
       unsub();

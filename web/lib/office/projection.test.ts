@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { followPivot, groundUnderCentre, project, toScreen, zoomAt, type Camera } from './projection';
+import { followPivot, groundAt, groundUnderCentre, keepInside, orbitAt, panBy, project, siteBox, toScreen, zoomAt, type Camera } from './projection';
 
 const cam = (over: Partial<Camera> = {}): Camera => ({ yaw: 0, elev: Math.PI / 2, zoom: 1, tx: 0, ty: 0, ...over });
 
@@ -69,4 +69,73 @@ describe('orbit pivot (look around after zooming in)', () => {
     expect(groundUnderCentre(turned)[0]).toBeCloseTo(pivot[0], 9);
     expect(groundUnderCentre(turned)[1]).toBeCloseTo(pivot[1], 9);
   });
+});
+
+describe('panBy (drag to move the model)', () => {
+  const c: Camera = { yaw: 0.4, elev: 0.9, zoom: 3, tx: 37, ty: -21 };
+  const vp = { w: 800, h: 600 };
+  it('keeps the point that was under the pointer under it after the drag', () => {
+    const ground = groundAt(c, vp, 250, 410);
+    const moved = panBy(c, 130, -75);
+    const s = toScreen(moved, project(moved, ground[0], ground[1], 0), vp);
+    expect(s[0]).toBeCloseTo(250 + 130, 9);
+    expect(s[1]).toBeCloseTo(410 - 75, 9);
+  });
+  it('changes neither the angles nor the zoom', () => {
+    const moved = panBy(c, 40, 60);
+    expect([moved.yaw, moved.elev, moved.zoom]).toEqual([c.yaw, c.elev, c.zoom]);
+  });
+  it('a drag of nothing moves nothing', () => expect(panBy(c, 0, 0)).toEqual(c));
+});
+
+describe('groundAt / orbitAt (turn about a point on screen)', () => {
+  const c: Camera = { yaw: -0.3, elev: 0.8, zoom: 2, tx: 12, ty: 5 };
+  const vp = { w: 800, h: 600 };
+  it('groundAt at the screen centre is the ground under the centre', () => {
+    const a = groundAt(c, vp, 400, 300);
+    const b = groundUnderCentre(c);
+    expect(a[0]).toBeCloseTo(b[0], 9);
+    expect(a[1]).toBeCloseTo(b[1], 9);
+  });
+  it('the ground point under the given screen point stays there while the camera turns and tilts', () => {
+    const pivot = groundAt(c, vp, 610, 140);
+    const turned = orbitAt(c, vp, 610, 140, c.yaw + 0.9, 1.1);
+    expect(turned.yaw).toBeCloseTo(c.yaw + 0.9, 12);
+    expect(turned.elev).toBeCloseTo(1.1, 12);
+    const s = toScreen(turned, project(turned, pivot[0], pivot[1], 0), vp);
+    expect(s[0]).toBeCloseTo(610, 9);
+    expect(s[1]).toBeCloseTo(140, 9);
+  });
+});
+
+describe('keepInside (the model cannot be dragged out of sight)', () => {
+  const box = { x0: 0, y0: 0, x1: 100, y1: 60 };
+  const over = (x: number, y: number): Camera => followPivot({ yaw: 0.5, elev: 0.8, zoom: 2, tx: 0, ty: 0 }, [x, y]);
+  it('leaves a camera whose centre is over the site alone', () => {
+    const next = over(40, 30);
+    expect(keepInside(next, over(50, 30), box)).toEqual(next);
+  });
+  it('stops the centre at the edge of the site', () => {
+    const [x, y] = groundUnderCentre(keepInside(over(180, -40), over(50, 30), box));
+    expect(x).toBeCloseTo(100, 9);
+    expect(y).toBeCloseTo(0, 9);
+  });
+  it('never jumps a camera that already starts outside: it may come back, not go further', () => {
+    const from = over(130, 30); // e.g. a tall tower at the site edge
+    const further = groundUnderCentre(keepInside(over(150, 30), from, box));
+    expect(further[0]).toBeCloseTo(130, 9);
+    const back = over(110, 30);
+    expect(groundUnderCentre(keepInside(back, from, box))[0]).toBeCloseTo(110, 9);
+  });
+  it('keeps the angles and zoom', () => {
+    const k = keepInside(over(500, 500), over(50, 30), box);
+    expect([k.yaw, k.elev, k.zoom]).toEqual([0.5, 0.8, 2]);
+  });
+});
+
+describe('siteBox (the area the view centre may move over)', () => {
+  it('is the bounding box of the site outline plus a tenth of its longer side', () => {
+    expect(siteBox([[10, 20], [110, 20], [110, 70], [10, 70]])).toEqual({ x0: 0, y0: 10, x1: 120, y1: 80 });
+  });
+  it('is null for a site with no outline', () => expect(siteBox([])).toBeNull());
 });

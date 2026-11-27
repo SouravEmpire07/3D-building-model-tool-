@@ -127,7 +127,7 @@ towers and floors; Phase 4 units, status and leases; Phase 5 (25 Nov 2026) the p
   `repositories/office-public.repository.ts`). The DB refuses direct `units.status` changes on office units
   (`units_guard_office_status`); residential `/inventory` and `/mapping` redirect office projects.
 - 3D look and zoom (27 Nov 2026): `lib/office/facade.ts` (sun light, window bands, shadows, facade styles, mullions,
-  lobby, roof plant), `zoomAt` in
+  lobby, roof plant), `zoomAt` / `panBy` / `orbitAt` / `keepInside` / `siteBox` in
   `lib/office/projection.ts`; see [office-model-view](../flows/office-model-view.md).
 - `office_units.asking_deposit` is whole months 0–36 (check `office_units_asking_deposit_months`, P8).
 - Server: `office-units.*` and `office-leases.*` (repository / service / actions).
@@ -137,8 +137,14 @@ towers and floors; Phase 4 units, status and leases; Phase 5 (25 Nov 2026) the p
 - `renderer/plate-fill.ts` — plate colours; a NEUTRAL base under a flattened plan (azure would tint every status).
 - `renderer/camera-controller.ts` — the glide itself, clock-injected and tested: a user grab mid-glide snaps the plan
   mix to its target (else the picture freezes half massing, half plan).
-- `renderer/use-camera.ts` — drag orbit, wheel/pinch zoom, taps, eased `goTo` (reduced motion → jump). CLAUDE.md allows
-  this SVG camera easing in office viewers only (decision 28).
+- `renderer/use-camera.ts` — input (27 Nov 2026, owner: "drag vertically and horizontally"): a drag MOVES the model
+  as on a map (`panBy`); right-drag or Shift / Ctrl + drag orbits about the screen centre; the wheel zooms at the
+  pointer; two fingers drag, pinch-zoom and twist-turn about the fingers (`orbitAt`; the twist starts only after
+  ~7°, so a plain pinch stays straight). Every user move goes through `keepInside` with `siteBox(scene.site)`, so the
+  view centre stays over the site and the model cannot be dragged out of sight; a camera already outside (tall tower
+  at the site edge) may come back but never jumps. Taps (< 6 px, left button / finger only), eased `goTo` (reduced
+  motion → jump). The stage blocks the browser context menu because right-drag turns the model. CLAUDE.md allows this
+  SVG camera easing in office viewers only (decision 28).
 - `viewer/OfficeViewer.tsx` + Breadcrumb, FloorSelector, UnitCard (staff-only block), Legend; `viewer.css` scoped to
   `.ov-root`, ivory palette, no dark mode.
 - Picking uses `document.elementFromPoint` and `data-tower` / `data-floor` / `data-unit`; labels ignore pointer events.
