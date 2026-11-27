@@ -27,7 +27,12 @@ updated: 2026-11-25
 4. **Scene** — `buildScene` on the server: metres = px × `site_m_per_px`, rings CCW, levels ≥ 0, centred on the site.
 5. **Viewer** — `OfficeViewer` fits the camera to the compound; taps resolve through `elementFromPoint`:
    tower → tower view (floor bars), plate or floor-list item → floor plan (yaw squares to the nearest 0°), unit → card.
-   Escape = `back`; breadcrumb jumps to any level.
+   Escape = `back`; breadcrumb jumps to any level. The wheel and a pinch zoom toward the pointer / finger midpoint
+   (`zoomAt` in `lib/office/projection.ts`). Camera: overview ~40° down (`ELEV.compound` 0.70), tower ~43° (0.75).
+   Look (27 Nov 2026, `lib/office/facade.ts`): walls lit by one fixed sun, a glass band per floor that fades out below
+   ~6 px on screen, light roofs with a parapet edge, soft ground shadows, sky gradient. Floors are painted bottom to top
+   as walls → windows → plate; a hovered or tinted floor colours its walls, and a wall click opens its floor. True
+   heights only — never scale z.
 6. **Live status** (Phase 6) — the page passes `liveProjectId`; `useOfficeLiveStatus` applies office_units UPDATEs
    from other people as they happen (see [office-public-view](office-public-view.md) step 7). The override map resets
    when the server sends a new scene (e.g. after this user's own status change), so the server value wins. Lease

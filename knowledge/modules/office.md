@@ -112,6 +112,8 @@ towers and floors; Phase 4 units, status and leases; Phase 5 (25 Nov 2026) the p
   the public pages (`server/office/actions/revalidate-public.ts`, `lib/office/public-path.ts`,
   `repositories/office-public.repository.ts`). The DB refuses direct `units.status` changes on office units
   (`units_guard_office_status`); residential `/inventory` and `/mapping` redirect office projects.
+- 3D look and zoom (27 Nov 2026): `lib/office/facade.ts` (sun light, window bands, shadows), `zoomAt` in
+  `lib/office/projection.ts`; see [office-model-view](../flows/office-model-view.md).
 - `office_units.asking_deposit` is whole months 0–36 (check `office_units_asking_deposit_months`, P8).
 - Server: `office-units.*` and `office-leases.*` (repository / service / actions).
 
