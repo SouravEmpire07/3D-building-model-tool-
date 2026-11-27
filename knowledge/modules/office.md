@@ -8,6 +8,7 @@ files:
   - web/types/office.ts
   - web/lib/office/
   - web/lib/slug.ts
+  - web/lib/slug.test.ts
   - web/server/office/
   - web/components/admin/office/
   - web/components/office/
@@ -45,7 +46,9 @@ towers and floors; Phase 4 units, status and leases; Phase 5 (25 Nov 2026) the p
 - `web/lib/office/status.ts` — office status vocabulary: labels, colours (taken from the locked
   residential palette, no new hue), `OFFICE_STATUS_HATCHED` (notice only), and
   `OFFICE_TO_UNIT_STATUS`, which mirrors the database sync trigger. Pure; tested by `status.test.ts`.
-- `web/lib/slug.ts` — `slugify()` shared by `CreateProject` and the office service.
+- `web/lib/slug.ts` — `slugify()` shared by `CreateProject`, `ProjectFields` and the office service, and
+  `slugTyping()` for the address field WHILE typing (keeps a trailing hyphen, so `north-campus` can be typed;
+  `slugify` on every keystroke stripped it). Saved values still go through `slugify`.
 - `web/lib/office/safe-action.ts` — `safeAction()`: a client awaiting a server action gets a readable
   failure instead of a thrown error (network drop, stale deploy), so forms never hang on "Saving".
 - `web/server/office/repositories/office-projects.repository.ts` — the ONLY code that queries office
@@ -58,8 +61,12 @@ towers and floors; Phase 4 units, status and leases; Phase 5 (25 Nov 2026) the p
 - `web/server/office/actions/office-projects.actions.ts` — `createOfficeProjectAction` (`'use server'`):
   signed-in check, then the service.
 - `web/components/admin/office/OfficeManage.tsx` — server component; the manage screen for an office
-  project (Phase 1: header, site scale, list of upcoming steps).
-- `supabase/tests/office_phase1_checks.sql` — 18 database checks; safe on live (always rolls back).
+  project: header, site scale, steps 1–5 (open the editor) and step 6 **Publish** — the shared `PublishPanel` in
+  its `siteOnly` form (Draft / Published only; no Map view, no residential setup list). After a successful write
+  the panel calls `refreshOfficePublicAction` (`afterWrite`), which runs `revalidateOfficePublic`, so going live or
+  back to draft shows at once. This is the ONLY publish control for an office project.
+- `supabase/tests/office_phase1_checks.sql` — 18 database checks; safe on live (always rolls back). Check 16 turns
+  the later capacity guard off for its one update; check 18 expects the Phase 4 naming pattern `{number}`.
 
 ### Maths (`web/lib/office/`, pure, Vitest)
 - `geometry.ts` — area, winding (`isCCW` uses the reference renderer's rule), centroid, `splitPolygonX` (wings/parts).
@@ -87,6 +94,11 @@ towers and floors; Phase 4 units, status and leases; Phase 5 (25 Nov 2026) the p
 - `SiteSetup` (grid, plan upload/replace, two-point scale, Move all, the one-step "bring in a site plan" flow for grid
   compounds with towers — D12), `BuildingsPanel`, `TowerPanel` (+ `PresetFields`, `OutlineTools`),
   `OfficeFloorList` (range overrides of outline/height, labels, plan per floor, D14 stretch warning), `LevelDetails`.
+- Side panel layout: the tabs and the result message sit in `.oe-panel-head`, pinned (`position: sticky`) at the top
+  of the scrolling `.oe-panel`, so a message is visible from a Save button far down the panel. `.oe-panel` is
+  `position: relative` ON PURPOSE: the visually-hidden file inputs inside it are `position: absolute`, and without a
+  positioned scroller they escaped it, doubled the page height and scrolled the whole editor away. (`.oe-head` is
+  the top bar — a different element; do not reuse the name.)
 - Viewers (rank 1) get the same workspace read-only; the page passes `canEdit` (lib/admin.ts is server-only).
 
 ### Units, status, leases (Phase 4)
@@ -95,7 +107,9 @@ towers and floors; Phase 4 units, status and leases; Phase 5 (25 Nov 2026) the p
   without seats covers the whole unit).
 - Editor Units tab: `UnitsPanel` (pickers with mismatch counts, Whole floor / Split into N / drawn suites),
   `UnitEditor` (details, drawn vs typed area, status + suggestion, shape, delete), `LeasePanel`, `LeaseDocuments`.
-  A drawing tool on this tab always starts a NEW unit (clears the selection).
+  A drawing tool on this tab always starts a NEW unit (clears the selection). Opening the tab starts on the tower
+  selected on the pad, else the only tower (`unitsTowerOnOpen` in `lib/office/editor-rules.ts`). A refused unit or
+  tower delete disarms its red confirm button.
 - 3D view: `UnitCard` shows a status menu when the page passes `projectId` + `canSetStatus` (staff pages, rank ≥ 1)
   and the suggestion for editors; the public page passes neither.
 - Public view (Phase 5): `app/(public)/[company]/[project]/plan/page.tsx` branches on `kind = managed_office`, builds

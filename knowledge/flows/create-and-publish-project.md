@@ -33,7 +33,7 @@ updated: 2026-11-23
    staff (`isStaff && !acting`) get a company picker (all `companies`); otherwise the
    session's company. Tenant hosts computed with `tenantUrls()` for the slug preview.
 2. **Submit** — `CreateProject.submit()`: requires a kind (`plotted` or `apartment`),
-   company, slug (`slugify(name)` unless typed), not in `RESERVED_PROJECT_SLUGS`. Browser
+   company, slug (`slugify(name)` unless typed; the field uses `slugTyping` while typing), not in `RESERVED_PROJECT_SLUGS`. Browser
    insert into `public.projects` with `is_published:false`, `map_view_enabled:true`,
    `identifier_pattern` per kind.
    - RLS `projects_owner_insert`: `is_staff() or is_owner_of(company_id)`. An editor/viewer
@@ -47,7 +47,9 @@ updated: 2026-11-23
      `{building}-{floor}{number}`) and `office_projects` in one transaction. Same RLS and the same
      error wording. See [office](../modules/office.md).
 3. **Manage** — redirect to `/admin/projects/{id}`. For `kind = managed_office` the page returns
-   `OfficeManage` straight after loading the project (nothing below runs). Otherwise `projects/[id]/page.tsx` reads the
+   `OfficeManage` after loading the project, its rank, company slug and `canPublishProject()` — its step 6 is the
+   same `PublishPanel` in `siteOnly` form, which also rebuilds the office public pages after the write (see
+   [office](../modules/office.md)); nothing below runs. Otherwise `projects/[id]/page.tsx` reads the
    project and everything layers need, plus `canPublishProject()` (`lib/limits.ts`: reads
    `company_subscriptions`, counts published projects excluding this one, per kind when
    `project_limit_mode = 'per_type'`). `buildLayers()` derives each layer's state from data;

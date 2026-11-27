@@ -10,7 +10,7 @@ import { outlineToPlan } from '@/lib/office/units';
 import { safeAction } from '@/lib/office/safe-action';
 import { updateUnitShapeAction } from '@/server/office/actions/office-units.actions';
 import { closedOutline, initialEditor, reduce, type Tool } from '@/lib/office/editor-state';
-import { growSpace, parsePreset, tapSelection, type PresetText } from '@/lib/office/editor-rules';
+import { growSpace, parsePreset, tapSelection, type PresetText, unitsTowerOnOpen } from '@/lib/office/editor-rules';
 import type { Unit } from '@/types/db';
 import type { OfficeLease, OfficeLeaseDocument, OfficeModel } from '@/types/office';
 import LeasePanel from './LeasePanel';
@@ -286,11 +286,16 @@ export default function OfficeEditor({
         <aside className="oe-panel">
           {/* Tabs and the last result stay pinned: a long form (unit details, leases) scrolls under them, and a
               refusal shown only at the top of the panel was invisible from the Save button at the bottom. */}
-          <div className="oe-head">
+          <div className="oe-panel-head">
             <div className="oe-tabs" role="tablist">
               {tabs.map((t) => (
                 <button key={t.id} type="button" role="tab" className="oe-tab" aria-selected={tab === t.id}
-                  disabled={t.disabled} onClick={() => setTab(t.id)}>
+                  disabled={t.disabled}
+                  onClick={() => {
+                    setTab(t.id);
+                    // Open Units on the tower you were just working on, not on an empty picker.
+                    if (t.id === 'units') setUnitsTower((cur) => unitsTowerOnOpen(cur, selected, towers.map((x) => x.id)));
+                  }}>
                   {t.label}
                 </button>
               ))}

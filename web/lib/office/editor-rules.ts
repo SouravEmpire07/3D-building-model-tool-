@@ -59,3 +59,14 @@ export function parsePreset(t: PresetText): Preset | string {
 export function growSpace(prev: { w: number; h: number } | null, next: { w: number; h: number }) {
   return prev ? { w: Math.max(prev.w, next.w), h: Math.max(prev.h, next.h) } : next;
 }
+
+/**
+ * Which tower the Units tab starts on when it is opened: the one already chosen
+ * there, else the tower selected on the pad (you were just working on it), else
+ * the only tower. Otherwise none, and the person chooses.
+ */
+export function unitsTowerOnOpen(current: string | null, selected: string | null, towerIds: string[]): string | null {
+  if (current && towerIds.includes(current)) return current;
+  if (selected && towerIds.includes(selected)) return selected;
+  return towerIds.length === 1 ? towerIds[0] : null;
+}

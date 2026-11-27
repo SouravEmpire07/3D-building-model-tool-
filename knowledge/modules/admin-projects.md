@@ -62,7 +62,8 @@ updated: 2026-11-23
 - `project/ChargesEditor.tsx` — `charge_templates` CRUD (delete removed rows, then
   update/insert each). Trigger `charge_templates_after_write` recomputes `units.total_price`.
 - `project/PublishPanel.tsx` — Draft/Published toggle and `map_view_enabled`; writes
-  `projects` directly; prints allowance "N of CAP published".
+  `projects` directly; prints allowance "N of CAP published". Props `siteOnly` (toggle only) and `afterWrite`
+  are used by the office manage screen.
 - `project/errors.ts` — `sayError()`: passes "limit reached" through verbatim, maps the
   viewer-guard message and 42501/RLS to role copy, 23505 to "already exists".
 - `ProjectDocuments.tsx` — uploads to PRIVATE `documents` bucket, stores the bucket PATH

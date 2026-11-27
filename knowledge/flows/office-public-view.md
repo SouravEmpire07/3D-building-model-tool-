@@ -27,7 +27,8 @@ Phase 5 (25 Nov 2026). Design: `docs/superpowers/specs/2026-11-25-phase-5-public
 1. **Landing** — `/{project}` for a `managed_office` project loads the public model and shows Units / Available now /
    Becoming available (`officeAvailability`: `office_status` available vs notice, units and sq ft) plus an
    "Explore the 3D model" button and a "3D model" tile → `/{project}/plan`. No residential price or "Homes" stats.
-2. **Plan page** — `/{project}/plan` (static `●`, `revalidate = 300`) branches on `project.kind`: for offices it calls
+2. **Plan page** — `/{project}/plan` (static `●`, `revalidate = 300`) branches on `project.kind` (metadata too: an
+   office gets the title "3D view — {name}" and a rent-not-price description): for offices it calls
    `getOfficeModel(officeModelRepository(createStaticClient()), id, { withPrivate: false })` — which returns before any
    lease read — then `buildScene` on the server. Anon RLS (`project_is_public`) means only a published project of an
    active company returns rows; `office_leases` has no anon policy at all.

@@ -235,6 +235,7 @@ export default function TowerPanel(p: Props) {
                 onClick={async () => {
                   const r = await go(deleteTowerAction({ projectId: p.projectId, buildingId: t.id }));
                   if (r.ok) p.onSaved('Tower deleted.', null);
+                  else setConfirm(false); // a refused delete must not leave the red button armed
                 }}>
                 Delete {t.name} and its floors
               </button>

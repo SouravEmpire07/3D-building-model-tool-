@@ -154,7 +154,10 @@ export default function UnitEditor({
           {confirm ? (
             <div className="oe-row">
               <button type="button" className="pj-btn pj-btn-danger" disabled={busy}
-                onClick={() => go(deleteUnitAction({ projectId, unitId: unit.id }), 'Unit deleted.', true)}>
+                onClick={async () => {
+                  await go(deleteUnitAction({ projectId, unitId: unit.id }), 'Unit deleted.', true);
+                  setConfirm(false); // a refused delete must not leave the red button armed
+                }}>
                 Delete {unit.identifier}
               </button>
               <button type="button" className="pj-btn pj-btn-quiet" onClick={() => setConfirm(false)}>Keep it</button>

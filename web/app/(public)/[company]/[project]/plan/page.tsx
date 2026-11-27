@@ -33,9 +33,13 @@ export async function generateMetadata({
   if (!project) return notFoundMetadata();
 
   const tenant = tenantSeoFor(company);
+  // A managed office shows the 3D model here, with rents, not a site plan with prices.
+  const office = project.kind === 'managed_office';
   return buildMetadata(tenant, {
-    title: 'Site view — ' + project.name,
-    description: cleanText(`Walk the site plan of ${project.name} and open any unit — see what is available, its size and its price.`),
+    title: (office ? '3D view — ' : 'Site view — ') + project.name,
+    description: cleanText(office
+      ? `Explore ${project.name} in 3D: open any tower, floor and office unit to see what is available, its size and its asking rent.`
+      : `Walk the site plan of ${project.name} and open any unit — see what is available, its size and its price.`),
     path: `/${project.slug}/plan`,
     ogProject: project.slug,
   });

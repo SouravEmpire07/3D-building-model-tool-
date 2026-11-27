@@ -156,7 +156,7 @@ export default function OfficeFloorList(p: Props) {
           )}
           <div>
             <button type="button" className="pj-btn" disabled={busy || (outlineMode === 'keep' && heightMode === 'keep')} onClick={() => void apply()}>
-              Apply to {label(lo)}–{label(hi)}
+              Apply to {lo === hi ? label(lo) : `${label(lo)}–${label(hi)}`}
             </button>
           </div>
         </section>

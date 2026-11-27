@@ -63,7 +63,7 @@ export default function OfficeManage({
                 Open 3D view
               </Link>
               <p className="pj-micro">
-                Site scale: <span className="pj-num">{officeProject.site_m_per_px}</span> m per pixel
+                Site scale: <span className="pj-num">{+Number(officeProject.site_m_per_px).toFixed(4)}</span> m per pixel
               </p>
             </div>
 

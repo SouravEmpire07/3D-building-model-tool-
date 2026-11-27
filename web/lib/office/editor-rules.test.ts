@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Pt } from './geometry';
 import { reduce, initialEditor } from './editor-state';
-import { growSpace, parsePreset, sameProportions, sharedOutline, tapSelection } from './editor-rules';
+import { growSpace, parsePreset, sameProportions, sharedOutline, tapSelection, unitsTowerOnOpen } from './editor-rules';
 
 const sq = (s: number): Pt[] => [[0, 0], [s, 0], [s, s], [0, s]];
 
@@ -43,5 +43,21 @@ describe('editor rules (Phase 3 review fixes)', () => {
     expect(reduce(moving, { type: 'restrict', allowed: ['select', 'rectangle'] }).tool).toBe('select');
     const tracing = reduce(initialEditor(), { type: 'tool', tool: 'trace' });
     expect(reduce(tracing, { type: 'restrict', allowed: ['select', 'trace'] })).toBe(tracing);
+  });
+});
+
+describe('unitsTowerOnOpen (which tower the Units tab starts on)', () => {
+  const towers = ['t1', 't2'];
+  it('keeps the tower already chosen on the Units tab', () =>
+    expect(unitsTowerOnOpen('t2', 't1', towers)).toBe('t2'));
+  it('starts on the tower selected on the pad when none is chosen yet', () =>
+    expect(unitsTowerOnOpen(null, 't1', towers)).toBe('t1'));
+  it('starts on the only tower when there is just one', () =>
+    expect(unitsTowerOnOpen(null, null, ['t1'])).toBe('t1'));
+  it('stays empty when nothing is selected and there are several towers', () =>
+    expect(unitsTowerOnOpen(null, null, towers)).toBeNull());
+  it('ignores a selection or choice that no longer exists', () => {
+    expect(unitsTowerOnOpen(null, 'gone', towers)).toBeNull();
+    expect(unitsTowerOnOpen('gone', 't1', towers)).toBe('t1');
   });
 });
