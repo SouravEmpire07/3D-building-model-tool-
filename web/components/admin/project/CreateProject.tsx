@@ -221,7 +221,7 @@ export default function CreateProject({
                 theirs and cannot be changed here; only the last segment can. */}
             <span className="pj-well mt-0.5 inline-flex max-w-full items-baseline gap-0 self-start rounded px-2.5 py-1.5">
               <span className="pj-num pj-micro break-all">
-                {host}/<span className="text-[color:var(--pj-ink)]">{slug || 'project'}</span>
+                {host}/<span className="text-[color:var(--pj-ink)]">{slugify(slug) || 'project'}</span>
               </span>
             </span>
           </label>

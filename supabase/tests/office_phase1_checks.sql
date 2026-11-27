@@ -173,7 +173,14 @@ begin
   n := n + 1;
 
   -- 16 edit_on_overbooked_unit_ok (capacity lowered under 10 leased seats) ------------
+  -- Since the Phase 4 capacity guard (office_units_d_check_capacity) a capacity can no longer be
+  -- lowered under the seats let, so the overbooked state — which can still arise when a
+  -- future-dated lease starts — is set up here with that one guard switched off.
+  perform set_config('role', 'postgres', true);
+  alter table public.office_units disable trigger office_units_d_check_capacity;
   update public.office_units set seat_capacity = 8 where unit_id = v_unit;
+  alter table public.office_units enable trigger office_units_d_check_capacity;
+  perform set_config('role', 'authenticated', true);
   update public.office_leases set notes = 'Called about renewal', notice_given_on = current_date
    where id = v_lease;
   get diagnostics v_rows = row_count;

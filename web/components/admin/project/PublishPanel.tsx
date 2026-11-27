@@ -47,10 +47,17 @@ interface Props {
   missing: { key: LayerKey; label: string }[];
   /** `/admin/projects/{id}` */
   base: string;
+  /**
+   * Managed office: only the Draft / Published control. The map view is never on
+   * for an office and the residential setup layers do not apply to it.
+   */
+  siteOnly?: boolean;
+  /** Called after a successful write (the office screen rebuilds the public pages). */
+  afterWrite?: (projectId: string) => Promise<unknown>;
 }
 
 export default function PublishPanel({
-  project, canEdit, tenantHost, allowance, missing, base,
+  project, canEdit, tenantHost, allowance, missing, base, siteOnly = false, afterWrite,
 }: Props) {
   const router = useRouter();
 
@@ -66,6 +73,7 @@ export default function PublishPanel({
     const { error: e } = await db.from('projects').update(patch).eq('id', project.id);
     setBusy(false);
     if (e) { setError(sayError(e)); return false; }
+    if (afterWrite) await afterWrite(project.id);
     router.refresh();
     return true;
   }
@@ -149,6 +157,7 @@ export default function PublishPanel({
         ) : null}
       </div>
 
+      {!siteOnly && (
       <div className="border-t border-[color:var(--pj-line-soft)] pt-5">
         <h3 className="pj-h3">Map view</h3>
         <p className="pj-hint mt-1">The site plan overlay on the public map. The plan viewer is always on.</p>
@@ -172,9 +181,11 @@ export default function PublishPanel({
           ))}
         </div>
       </div>
+      )}
 
       {/* Not a gate. Publishing an unfinished project is allowed — a developer
           with a teaser page and no site plan yet is a normal customer. */}
+      {!siteOnly && (
       <div className="border-t border-[color:var(--pj-line-soft)] pt-5">
         <h3 className="pj-h3">{missing.length === 0 ? 'Everything is set up' : 'Not set up yet'}</h3>
         {missing.length === 0 ? (
@@ -189,6 +200,7 @@ export default function PublishPanel({
           </p>
         )}
       </div>
+      )}
     </div>
   );
 }

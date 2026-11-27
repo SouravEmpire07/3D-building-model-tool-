@@ -243,7 +243,7 @@ export default function ProjectFields({
                  onChange={(e) => setSlug(slugTyping(e.target.value))} />
           <span className="pj-well mt-0.5 self-start rounded px-2.5 py-1.5">
             <span className="pj-num pj-micro break-all">
-              {tenantHost}/<span className="text-[color:var(--pj-ink)]">{slug || 'project'}</span>
+              {tenantHost}/<span className="text-[color:var(--pj-ink)]">{slugify(slug) || 'project'}</span>
             </span>
           </span>
           <span className="pj-hint">Changing this breaks any link already shared.</span>

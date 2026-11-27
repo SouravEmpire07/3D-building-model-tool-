@@ -65,11 +65,27 @@ export default async function ProjectManage({
 
   // A managed office has its own manage screen; nothing residential below runs for it.
   if (project.kind === 'managed_office') {
-    const [officeRank, officeProject] = await Promise.all([
+    const [officeRank, officeProject, { data: officeOwner }, officeAllowance] = await Promise.all([
       projectRank(ctx, project),
       getOfficeProject(officeProjectsRepository(db), project.id),
+      db.from('companies').select('slug').eq('id', project.company_id).maybeSingle(),
+      canPublishProject(db, project.company_id, project.kind, project.id),
     ]);
-    return <OfficeManage project={project} rank={officeRank} officeProject={officeProject} />;
+    const officeHost = officeOwner ? tenantUrls(officeOwner.slug, (await headers()).get('host')).tenantHost : '';
+    return (
+      <OfficeManage
+        project={project}
+        rank={officeRank}
+        officeProject={officeProject}
+        tenantHost={officeHost}
+        allowance={{
+          used: officeAllowance.used + (project.is_published ? 1 : 0),
+          cap: officeAllowance.cap,
+          perKind: officeAllowance.perKind ?? false,
+          kindLabel: KIND_LABEL[project.kind] ?? project.kind,
+        }}
+      />
+    );
   }
 
   // The public link points at the TENANT host, not the admin host it is clicked
