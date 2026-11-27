@@ -1,5 +1,5 @@
 import { centroid, type Pt } from '@/lib/office/geometry';
-import { shade, shadowPolygons, wallColor, wallLight, windowAlpha, windowBand } from '@/lib/office/facade';
+import { glassAlpha, shadowPolygons, wallFill, wallLight, windowBand } from '@/lib/office/facade';
 import { orderBackToFront, visibleWalls } from '@/lib/office/massing';
 import { project, toScreen, type Camera, type Viewport } from '@/lib/office/projection';
 import { slabsOf } from '@/lib/office/slabs';
@@ -115,7 +115,7 @@ export class SvgRenderer {
       const byId = new Map(t.floors.map((f, idx) => [f.id, { f, idx }]));
       for (const slab of slabsOf(t)) {
         const walls = alpha >= 0.02
-          ? visibleWalls(slab.ring, cam.yaw).map((w) => ({ a: w.a, b: w.b, light: Math.round(wallLight(w.a, w.b) * 5) / 5 }))
+          ? visibleWalls(slab.ring, cam.yaw).map((w) => ({ a: w.a, b: w.b, light: Math.round(wallLight(w.a, w.b) * 10) / 10 }))
           : [];
         for (const id of slab.floorIds) {
           const { f, idx } = byId.get(id)!;
@@ -129,14 +129,15 @@ export class SvgRenderer {
             const base = isSel ? C.select : tint ? floorTint(f.tally) : null;
             const byFill = new Map<string, string>();
             for (const w of walls) {
-              const fill = base ? shade(base, w.light) : wallColor(w.light);
+              const fill = wallFill(w.light, base);
               byFill.set(fill, (byFill.get(fill) ?? '') + this.quad(cam, w.a, w.b, f.z0, f.z));
             }
             for (const [fill, d] of byFill) {
               this.paint('mass', { d, fill, opacity: wa.toFixed(3), 'data-tower': t.id, 'data-floor': f.id, style: 'cursor:pointer' });
             }
-            // Glass band per floor; fades out when a floor is small on screen (design goal 6).
-            const glass = isSel ? 0 : windowAlpha((f.z - f.z0) * cam.zoom * Math.cos(cam.elev)) * (tint ? 0.45 : 1);
+            // Glass band per floor; fades out when a floor is small on screen (design goal 6), and is never laid
+            // over a coloured floor, which keeps its exact status / selection colour (design anti-goal).
+            const glass = glassAlpha((f.z - f.z0) * cam.zoom * Math.cos(cam.elev), base !== null);
             if (glass * wa > 0.02) {
               const { lo, hi } = windowBand(f.z0, f.z);
               let d = '';
@@ -162,6 +163,15 @@ export class SvgRenderer {
             'data-floor': f.id,
             style: 'cursor:pointer',
           });
+        }
+
+        // A faint line down each visible corner, so a corner never vanishes where two walls get the same light.
+        if (walls.length && alpha >= 0.02) {
+          let d = '';
+          for (const w of walls) {
+            for (const p of [w.a, w.b]) d += `M${this.pt(cam, p[0], p[1], slab.z0)}L${this.pt(cam, p[0], p[1], slab.z1)}`;
+          }
+          this.paint('mass', { d, stroke: C.edge, 'stroke-width': '0.6', 'stroke-opacity': (0.45 * alpha).toFixed(3), style: 'pointer-events:none' });
         }
       }
 

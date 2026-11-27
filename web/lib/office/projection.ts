@@ -35,3 +35,23 @@ export function zoomAt(cam: Camera, vp: Viewport, sx: number, sy: number, zoom: 
   const py = dy / cam.zoom + cam.ty;
   return { ...cam, zoom, tx: px - dx / zoom, ty: py - dy / zoom };
 }
+
+/**
+ * The ground point (z = 0) shown at the screen centre. Orbiting must turn the
+ * view about this point: after zooming toward a corner building the camera is
+ * far from the site origin, and orbiting the origin would swing that building
+ * off screen.
+ */
+export function groundUnderCentre(cam: Camera): Pt {
+  const rx = cam.tx;
+  const ry = cam.ty / (Math.sin(cam.elev) || 1e-9);
+  const cy = Math.cos(cam.yaw);
+  const sy = Math.sin(cam.yaw);
+  return [rx * cy + ry * sy, -rx * sy + ry * cy];
+}
+
+/** `cam` with tx/ty moved so the ground point `pivot` stays at the screen centre. */
+export function followPivot(cam: Camera, pivot: Pt): Camera {
+  const p = project(cam, pivot[0], pivot[1], 0);
+  return { ...cam, tx: p[0], ty: p[1] };
+}

@@ -2,7 +2,8 @@
 
 import { useMemo } from 'react';
 import { clamp, ELEV_MAX, ELEV_MIN, ZOOM_MAX, ZOOM_MIN } from '@/lib/office/camera';
-import { zoomAt, type Camera } from '@/lib/office/projection';
+import type { Pt } from '@/lib/office/geometry';
+import { followPivot, groundUnderCentre, zoomAt, type Camera } from '@/lib/office/projection';
 import { createCameraController, type CameraCore, type CameraTarget } from './camera-controller';
 
 /**
@@ -39,7 +40,7 @@ export function useCamera(initial: Camera): CameraController {
       ...core,
       bind(el, onTap) {
         const pointers = new Map<number, { x: number; y: number }>();
-        let drag: { x: number; y: number; yaw: number; elev: number; id: number; moved: number } | null = null;
+        let drag: { x: number; y: number; yaw: number; elev: number; id: number; moved: number; pivot: Pt } | null = null;
         let pinch: { d: number; zoom: number } | null = null;
 
         const onChrome = (t: EventTarget | null) => t instanceof Element && !!t.closest('.ov-panel');
@@ -64,7 +65,8 @@ export function useCamera(initial: Camera): CameraController {
             return;
           }
           const c = core.cam.current;
-          drag = { x: e.clientX, y: e.clientY, yaw: c.yaw, elev: c.elev, id: e.pointerId, moved: 0 };
+          // Orbit about whatever is at the screen centre now (it may be far from the site origin after a zoom).
+          drag = { x: e.clientX, y: e.clientY, yaw: c.yaw, elev: c.elev, id: e.pointerId, moved: 0, pivot: groundUnderCentre(c) };
           try { el.setPointerCapture(e.pointerId); } catch { /* capture unsupported */ }
         };
         const move = (e: PointerEvent) => {
@@ -79,11 +81,11 @@ export function useCamera(initial: Camera): CameraController {
           const dx = e.clientX - drag.x;
           const dy = e.clientY - drag.y;
           drag.moved = Math.max(drag.moved, Math.abs(dx) + Math.abs(dy));
-          core.set({
+          core.set(followPivot({
             ...core.cam.current,
             yaw: drag.yaw + dx * 0.005,
             elev: clamp(drag.elev + dy * 0.004, ELEV_MIN, ELEV_MAX),
-          });
+          }, drag.pivot));
         };
         const up = (e: PointerEvent) => {
           pointers.delete(e.pointerId);

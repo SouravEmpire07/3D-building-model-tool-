@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { project, toScreen, zoomAt, type Camera } from './projection';
+import { followPivot, groundUnderCentre, project, toScreen, zoomAt, type Camera } from './projection';
 
 const cam = (over: Partial<Camera> = {}): Camera => ({ yaw: 0, elev: Math.PI / 2, zoom: 1, tx: 0, ty: 0, ...over });
 
@@ -50,4 +50,23 @@ describe('zoomAt (zoom toward the pointer)', () => {
   });
   it('changes nothing when the zoom does not change (e.g. clamped at a limit)', () =>
     expect(zoomAt(cam, vp, 120, 470, 2)).toEqual(cam));
+});
+
+describe('orbit pivot (look around after zooming in)', () => {
+  const cam: Camera = { yaw: 0.4, elev: 0.9, zoom: 3, tx: 37, ty: -21 };
+  it('finds the ground point that sits at the screen centre', () => {
+    const [x, y] = groundUnderCentre(cam);
+    const p = project(cam, x, y, 0);
+    expect(p[0]).toBeCloseTo(cam.tx, 9);
+    expect(p[1]).toBeCloseTo(cam.ty, 9);
+  });
+  it('keeps that point at the screen centre while the camera orbits and tilts', () => {
+    const pivot = groundUnderCentre(cam);
+    const turned = followPivot({ ...cam, yaw: cam.yaw + 1.1, elev: 0.7 }, pivot);
+    const p = project(turned, pivot[0], pivot[1], 0);
+    expect(turned.tx).toBeCloseTo(p[0], 9);
+    expect(turned.ty).toBeCloseTo(p[1], 9);
+    expect(groundUnderCentre(turned)[0]).toBeCloseTo(pivot[0], 9);
+    expect(groundUnderCentre(turned)[1]).toBeCloseTo(pivot[1], 9);
+  });
 });

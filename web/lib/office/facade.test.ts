@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Pt } from './geometry';
-import { SHADOW_K, SUN, shade, shadowPolygons, wallColor, wallLight, windowAlpha, windowBand } from './facade';
+import { glassAlpha, SHADOW_K, SUN, shadowPolygons, wallColor, wallFill, wallLight, windowAlpha, windowBand } from './facade';
 
 // The CCW edge a→b whose outward normal (dy, -dx) points along `n`.
 const edgeFacing = (n: Pt): [Pt, Pt] => [[0, 0], [-n[1] * 10, n[0] * 10]];
@@ -14,9 +14,14 @@ describe('wallLight', () => {
     const [a, b] = edgeFacing([-SUN[0], -SUN[1]]);
     expect(wallLight(a, b)).toBe(0);
   });
-  it('is 0 for a wall side-on to the sun', () => {
+  it('is half for a wall side-on to the sun (ambient light, so shaded walls still differ)', () => {
     const [a, b] = edgeFacing([-SUN[1], SUN[0]]);
-    expect(wallLight(a, b)).toBeCloseTo(0, 9);
+    expect(wallLight(a, b)).toBeCloseTo(0.5, 9);
+  });
+  it('separates the two visible walls of a box even with the camera on the shaded side', () => {
+    const [a1, b1] = edgeFacing([1, 0]);
+    const [a2, b2] = edgeFacing([0, -1]);
+    expect(Math.abs(wallLight(a1, b1) - wallLight(a2, b2))).toBeGreaterThan(0.09);
   });
 });
 
@@ -73,11 +78,15 @@ describe('shadowPolygons', () => {
   });
 });
 
-describe('shade', () => {
-  it('keeps a colour on a sunlit wall and darkens it on a wall facing away', () => {
-    expect(shade('#22c55e', 1)).toBe('#22c55e');
-    const dark = shade('#22c55e', 0);
-    expect(dark).toMatch(/^#[0-9a-f]{6}$/);
-    expect(parseInt(dark.slice(3, 5), 16)).toBeLessThan(0xc5);
+describe('wallFill', () => {
+  it('uses the sunlit facade tone when the floor has no colour of its own', () =>
+    expect(wallFill(0.7, null)).toBe(wallColor(0.7)));
+  it('keeps a status or selection colour exactly, whatever the light', () => {
+    for (const light of [0, 0.5, 1]) expect(wallFill(light, '#22c55e')).toBe('#22c55e');
   });
+});
+
+describe('glassAlpha', () => {
+  it('follows the level of detail on an ordinary floor', () => expect(glassAlpha(9, false)).toBe(1));
+  it('draws no glass over a coloured (tinted or highlighted) floor', () => expect(glassAlpha(20, true)).toBe(0));
 });

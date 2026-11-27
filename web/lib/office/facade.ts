@@ -16,12 +16,17 @@ export const SUN: Pt = (() => {
 /** Shadow length per metre of height. */
 export const SHADOW_K = 0.55;
 
-/** 0..1: how squarely the outward normal (dy, -dx) of CCW edge a→b faces the sun. */
+/**
+ * 0..1 light on the wall along CCW edge a→b: half ambient plus half sun on its
+ * outward normal (dy, -dx). Facing the sun = 1, facing away = 0, side-on = 0.5 —
+ * never clamped flat, so two walls meeting at a corner keep different tones
+ * from every side of the orbit.
+ */
 export function wallLight(a: Pt, b: Pt): number {
   const dx = b[0] - a[0];
   const dy = b[1] - a[1];
   const len = Math.hypot(dx, dy) || 1;
-  return Math.max(0, (dy * SUN[0] - dx * SUN[1]) / len);
+  return Math.max(0, Math.min(1, 0.5 + 0.5 * ((dy * SUN[0] - dx * SUN[1]) / len)));
 }
 
 const SHADED: [number, number, number] = [0x7d, 0x87, 0x96];
@@ -66,9 +71,16 @@ export function shadowPolygons(ring: Pt[], height: number): Pt[][] {
   return [ring, moved, ...quads].map(ccw);
 }
 
-/** A wall in a status / selection colour, darkened up to 30% as it turns away from the sun. */
-export function shade(hex: string, light: number): string {
-  const k = 1 - 0.3 * (1 - Math.max(0, Math.min(1, light)));
-  const n = parseInt(hex.slice(1), 16);
-  return `#${[(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => hex2(c * k)).join('')}`;
+/**
+ * A wall's fill: the sunlit facade tone, or — for a tinted or highlighted floor —
+ * the locked status / selection colour exactly (design anti-goal: lighting never
+ * alters status colours or the azure selection).
+ */
+export function wallFill(light: number, base: string | null): string {
+  return base ?? wallColor(light);
+}
+
+/** Glass band strength: none over a coloured floor (it would muddy the status colour), else the level of detail. */
+export function glassAlpha(floorPx: number, coloured: boolean): number {
+  return coloured ? 0 : windowAlpha(floorPx);
 }
