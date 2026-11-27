@@ -30,7 +30,7 @@ files:
 tables: [public.office_projects, public.office_blocks, public.office_buildings, public.office_floors, public.office_units, public.office_leases, public.office_lease_documents, public.projects]
 depends_on: [decisions/data-access-patterns, modules/db-functions, modules/lib-auth, modules/lib-supabase]
 used_by: [flows/create-and-publish-project, flows/office-model-view, flows/office-edit-model, flows/office-units-leases, flows/office-public-view, modules/admin-projects]
-updated: 2026-11-25
+updated: 2026-11-27
 ---
 
 # Managed office
@@ -112,7 +112,8 @@ towers and floors; Phase 4 units, status and leases; Phase 5 (25 Nov 2026) the p
   the public pages (`server/office/actions/revalidate-public.ts`, `lib/office/public-path.ts`,
   `repositories/office-public.repository.ts`). The DB refuses direct `units.status` changes on office units
   (`units_guard_office_status`); residential `/inventory` and `/mapping` redirect office projects.
-- 3D look and zoom (27 Nov 2026): `lib/office/facade.ts` (sun light, window bands, shadows), `zoomAt` in
+- 3D look and zoom (27 Nov 2026): `lib/office/facade.ts` (sun light, window bands, shadows, facade styles, mullions,
+  lobby, roof plant), `zoomAt` in
   `lib/office/projection.ts`; see [office-model-view](../flows/office-model-view.md).
 - `office_units.asking_deposit` is whole months 0–36 (check `office_units_asking_deposit_months`, P8).
 - Server: `office-units.*` and `office-leases.*` (repository / service / actions).

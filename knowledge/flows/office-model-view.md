@@ -12,7 +12,7 @@ files:
   - web/components/office/renderer/svg-renderer.ts
 tables: [public.projects, public.office_projects, public.buildings, public.floors, public.units, public.unit_shapes, public.office_units, public.office_leases]
 depends_on: [modules/office, modules/lib-auth]
-updated: 2026-11-25
+updated: 2026-11-27
 ---
 
 # Office 3D model view
@@ -32,7 +32,10 @@ updated: 2026-11-25
    Look (27 Nov 2026, `lib/office/facade.ts`): walls lit by one fixed sun, a glass band per floor that fades out below
    ~6 px on screen, light roofs with a parapet edge, soft ground shadows, sky gradient. Floors are painted bottom to top
    as walls → windows → plate; a hovered or tinted floor colours its walls, and a wall click opens its floor. True
-   heights only — never scale z.
+   heights only — never scale z. Building detail (27 Nov 2026): each building gets a facade style automatically
+   (`facadeStyle`: hotel / Hilton / Inn / Convention → stone, else a stable hash → blue glass, green glass or stone),
+   a darker ground-floor lobby band, and — from ~12 px a floor (`detailAlpha`) — glass frames every ~3 m
+   (`mullionsAlong`) and 2–3 roof plant boxes (`roofBoxes`). Coloured floors keep exact colours, no glass or frames.
 6. **Live status** (Phase 6) — the page passes `liveProjectId`; `useOfficeLiveStatus` applies office_units UPDATEs
    from other people as they happen (see [office-public-view](office-public-view.md) step 7). The override map resets
    when the server sends a new scene (e.g. after this user's own status change), so the server value wins. Lease

@@ -1,5 +1,7 @@
 import { centroid, type Pt } from '@/lib/office/geometry';
-import { glassAlpha, shadowPolygons, wallFill, wallLight, windowBand } from '@/lib/office/facade';
+import {
+  detailAlpha, facadeStyle, glassAlpha, glassColor, mullionsAlong, roofBoxes, shadowPolygons, wallColor, wallFill, wallLight, windowBand,
+} from '@/lib/office/facade';
 import { orderBackToFront, visibleWalls } from '@/lib/office/massing';
 import { project, toScreen, type Camera, type Viewport } from '@/lib/office/projection';
 import { slabsOf } from '@/lib/office/slabs';
@@ -26,8 +28,9 @@ const C = {
   edge: '#6e7787',
   ink: '#242424',
   select: '#38b6ff',
-  glass: '#3d5875',
   roofEdge: '#5f6876',
+  mullion: '#e9edf1',
+  plantTop: '#e4e1da',
   shadow: '#2f3642',
 };
 
@@ -113,6 +116,7 @@ export class SvgRenderer {
       // this floor's plate and the plate edges read as slab lines. Walls are lit by one fixed sun
       // (design goal 3); a highlighted or tinted floor carries its colour on its walls.
       const byId = new Map(t.floors.map((f, idx) => [f.id, { f, idx }]));
+      const style = facadeStyle(t.id, t.name);
       for (const slab of slabsOf(t)) {
         const walls = alpha >= 0.02
           ? visibleWalls(slab.ring, cam.yaw).map((w) => ({ a: w.a, b: w.b, light: Math.round(wallLight(w.a, w.b) * 10) / 10 }))
@@ -129,7 +133,7 @@ export class SvgRenderer {
             const base = isSel ? C.select : tint ? floorTint(f.tally) : null;
             const byFill = new Map<string, string>();
             for (const w of walls) {
-              const fill = wallFill(w.light, base);
+              const fill = wallFill(w.light, base, style);
               byFill.set(fill, (byFill.get(fill) ?? '') + this.quad(cam, w.a, w.b, f.z0, f.z));
             }
             for (const [fill, d] of byFill) {
@@ -137,16 +141,29 @@ export class SvgRenderer {
             }
             // Glass band per floor; fades out when a floor is small on screen (design goal 6), and is never laid
             // over a coloured floor, which keeps its exact status / selection colour (design anti-goal).
-            const glass = glassAlpha((f.z - f.z0) * cam.zoom * Math.cos(cam.elev), base !== null);
+            const floorPx = (f.z - f.z0) * cam.zoom * Math.cos(cam.elev);
+            const glass = glassAlpha(floorPx, base !== null);
             if (glass * wa > 0.02) {
-              const { lo, hi } = windowBand(f.z0, f.z);
+              const lobby = idx === 0;
+              const { lo, hi } = windowBand(f.z0, f.z, { style, lobby });
               let d = '';
+              let frames = '';
+              const detail = detailAlpha(floorPx);
               for (const w of walls) {
                 const ix = (w.b[0] - w.a[0]) * 0.03;
                 const iy = (w.b[1] - w.a[1]) * 0.03;
-                d += this.quad(cam, [w.a[0] + ix, w.a[1] + iy], [w.b[0] - ix, w.b[1] - iy], lo, hi);
+                const a: Pt = [w.a[0] + ix, w.a[1] + iy];
+                const b: Pt = [w.b[0] - ix, w.b[1] - iy];
+                d += this.quad(cam, a, b, lo, hi);
+                if (detail > 0) {
+                  for (const m of mullionsAlong(a, b)) frames += `M${this.pt(cam, m[0], m[1], lo)}L${this.pt(cam, m[0], m[1], hi)}`;
+                }
               }
-              this.paint('mass', { d, fill: C.glass, opacity: (0.62 * glass * wa).toFixed(3), style: 'pointer-events:none' });
+              this.paint('mass', { d, fill: glassColor(style), opacity: ((lobby ? 0.82 : 0.62) * glass * wa).toFixed(3), style: 'pointer-events:none' });
+              // Vertical glass frames, only up close (building-detail D3/D4).
+              if (frames && detail * wa > 0.02) {
+                this.paint('mass', { d: frames, stroke: C.mullion, 'stroke-width': '0.7', 'stroke-opacity': (0.75 * detail * wa).toFixed(3), style: 'pointer-events:none' });
+              }
             }
           }
 
@@ -163,6 +180,25 @@ export class SvgRenderer {
             'data-floor': f.id,
             style: 'cursor:pointer',
           });
+
+          // Rooftop plant rooms / water tanks on the top roof, only up close (building-detail D3/D4).
+          if (isTop && !isSel) {
+            const detail = detailAlpha((f.z - f.z0) * cam.zoom * Math.cos(cam.elev)) * pa;
+            if (detail > 0.02) {
+              for (const box of roofBoxes(f.ring, t.id, f.z)) {
+                const byFill = new Map<string, string>();
+                for (const w of visibleWalls(box.ring, cam.yaw)) {
+                  const fill = wallColor(Math.round(wallLight(w.a, w.b) * 10) / 10, 'stone');
+                  byFill.set(fill, (byFill.get(fill) ?? '') + this.quad(cam, w.a, w.b, box.z0, box.z1));
+                }
+                for (const [fill, d] of byFill) this.paint('mass', { d, fill, opacity: detail.toFixed(3), style: 'pointer-events:none' });
+                this.paint('mass', {
+                  d: this.ring(cam, box.ring, box.z1), fill: C.plantTop, stroke: C.roofEdge, 'stroke-width': '0.6',
+                  'stroke-opacity': (0.8 * detail).toFixed(3), opacity: detail.toFixed(3), style: 'pointer-events:none',
+                });
+              }
+            }
+          }
         }
 
         // A faint line down each visible corner, so a corner never vanishes where two walls get the same light.
