@@ -1,7 +1,7 @@
 import { project, type Camera, type Viewport } from './projection';
 
 /** Elevation per view, from the reference: the floor and unit views look almost straight down. */
-export const ELEV = { compound: 1.02, tower: 1.06, floor: 1.495, unit: 1.535 } as const;
+export const ELEV = { compound: 0.70, tower: 0.75, floor: 1.495, unit: 1.535 } as const;
 export const ELEV_MIN = 0.62;
 export const ELEV_MAX = 1.553;
 export const ZOOM_MIN = 0.05;

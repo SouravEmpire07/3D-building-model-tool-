@@ -20,3 +20,18 @@ export function project(cam: Camera, x: number, y: number, z: number): Pt {
 export function toScreen(cam: Camera, p: Pt, vp: Viewport): Pt {
   return [(p[0] - cam.tx) * cam.zoom + vp.w / 2, (p[1] - cam.ty) * cam.zoom + vp.h / 2];
 }
+
+/**
+ * The camera zoomed to `zoom` about screen point (sx, sy): the projected point
+ * under the pointer stays under it, as in online maps (wheel at the cursor,
+ * pinch at the finger midpoint). Pass an already clamped zoom, so a zoom that
+ * cannot change moves nothing.
+ */
+export function zoomAt(cam: Camera, vp: Viewport, sx: number, sy: number, zoom: number): Camera {
+  if (zoom === cam.zoom) return cam;
+  const dx = sx - vp.w / 2;
+  const dy = sy - vp.h / 2;
+  const px = dx / cam.zoom + cam.tx;
+  const py = dy / cam.zoom + cam.ty;
+  return { ...cam, zoom, tx: px - dx / zoom, ty: py - dy / zoom };
+}

@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 import { clamp, ELEV_MAX, ELEV_MIN, ZOOM_MAX, ZOOM_MIN } from '@/lib/office/camera';
-import type { Camera } from '@/lib/office/projection';
+import { zoomAt, type Camera } from '@/lib/office/projection';
 import { createCameraController, type CameraCore, type CameraTarget } from './camera-controller';
 
 /**
@@ -47,6 +47,12 @@ export function useCamera(initial: Camera): CameraController {
           const [a, b] = [...pointers.values()];
           return Math.hypot(a.x - b.x, a.y - b.y) || 1;
         };
+        /** Zoom to `zoom` about a client (page) point: the spot under it stays put. */
+        const zoomAbout = (clientX: number, clientY: number, zoom: number) => {
+          const r = el.getBoundingClientRect();
+          const c = core.cam.current;
+          core.set(zoomAt(c, { w: r.width, h: r.height }, clientX - r.left, clientY - r.top, clamp(zoom, ZOOM_MIN, ZOOM_MAX)));
+        };
 
         const down = (e: PointerEvent) => {
           if (onChrome(e.target)) return;
@@ -65,7 +71,8 @@ export function useCamera(initial: Camera): CameraController {
           if (!pointers.has(e.pointerId)) return;
           pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
           if (pinch && pointers.size === 2) {
-            core.set({ ...core.cam.current, zoom: clamp(pinch.zoom * (dist() / pinch.d), ZOOM_MIN, ZOOM_MAX) });
+            const [a, b] = [...pointers.values()];
+            zoomAbout((a.x + b.x) / 2, (a.y + b.y) / 2, pinch.zoom * (dist() / pinch.d));
             return;
           }
           if (!drag || e.pointerId !== drag.id) return;
@@ -96,8 +103,7 @@ export function useCamera(initial: Camera): CameraController {
           if (onChrome(e.target)) return;
           e.preventDefault();
           core.interrupt();
-          const c = core.cam.current;
-          core.set({ ...c, zoom: clamp(c.zoom * Math.pow(1.0016, -e.deltaY), ZOOM_MIN, ZOOM_MAX) });
+          zoomAbout(e.clientX, e.clientY, core.cam.current.zoom * Math.pow(1.0016, -e.deltaY));
         };
 
         el.addEventListener('pointerdown', down);
