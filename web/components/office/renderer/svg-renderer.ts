@@ -1,6 +1,7 @@
 import { centroid, type Pt } from '@/lib/office/geometry';
 import {
-  detailAlpha, facadeStyle, glassAlpha, glassColor, mullionsAlong, roofBoxes, shadowPolygons, wallColor, wallFill, wallLight, windowBand,
+  detailAlpha, facadeStyle, frameAlpha, glassAlpha, glassColor, mullionsAlong, roofBoxesBackToFront, shadowPolygons, wallColor, wallFill,
+  wallLight, windowBand,
 } from '@/lib/office/facade';
 import { orderBackToFront, visibleWalls } from '@/lib/office/massing';
 import { project, toScreen, type Camera, type Viewport } from '@/lib/office/projection';
@@ -117,6 +118,7 @@ export class SvgRenderer {
       // (design goal 3); a highlighted or tinted floor carries its colour on its walls.
       const byId = new Map(t.floors.map((f, idx) => [f.id, { f, idx }]));
       const style = facadeStyle(t.id, t.name);
+      const dimmed = !!focus && t.id !== focus;
       for (const slab of slabsOf(t)) {
         const walls = alpha >= 0.02
           ? visibleWalls(slab.ring, cam.yaw).map((w) => ({ a: w.a, b: w.b, light: Math.round(wallLight(w.a, w.b) * 10) / 10 }))
@@ -148,7 +150,7 @@ export class SvgRenderer {
               const { lo, hi } = windowBand(f.z0, f.z, { style, lobby });
               let d = '';
               let frames = '';
-              const detail = detailAlpha(floorPx);
+              const detail = frameAlpha(detailAlpha(floorPx), wa, dimmed);
               for (const w of walls) {
                 const ix = (w.b[0] - w.a[0]) * 0.03;
                 const iy = (w.b[1] - w.a[1]) * 0.03;
@@ -160,9 +162,9 @@ export class SvgRenderer {
                 }
               }
               this.paint('mass', { d, fill: glassColor(style), opacity: ((lobby ? 0.82 : 0.62) * glass * wa).toFixed(3), style: 'pointer-events:none' });
-              // Vertical glass frames, only up close (building-detail D3/D4).
-              if (frames && detail * wa > 0.02) {
-                this.paint('mass', { d: frames, stroke: C.mullion, 'stroke-width': '0.7', 'stroke-opacity': (0.75 * detail * wa).toFixed(3), style: 'pointer-events:none' });
+              // Vertical glass frames, only up close and only on buildings in view (building-detail D3/D4).
+              if (frames) {
+                this.paint('mass', { d: frames, stroke: C.mullion, 'stroke-width': '0.7', 'stroke-opacity': (0.75 * detail).toFixed(3), style: 'pointer-events:none' });
               }
             }
           }
@@ -183,9 +185,9 @@ export class SvgRenderer {
 
           // Rooftop plant rooms / water tanks on the top roof, only up close (building-detail D3/D4).
           if (isTop && !isSel) {
-            const detail = detailAlpha((f.z - f.z0) * cam.zoom * Math.cos(cam.elev)) * pa;
-            if (detail > 0.02) {
-              for (const box of roofBoxes(f.ring, t.id, f.z)) {
+            const detail = frameAlpha(detailAlpha((f.z - f.z0) * cam.zoom * Math.cos(cam.elev)), pa, dimmed);
+            if (detail > 0) {
+              for (const box of roofBoxesBackToFront(f.ring, t.id, f.z, cam.yaw)) {
                 const byFill = new Map<string, string>();
                 for (const w of visibleWalls(box.ring, cam.yaw)) {
                   const fill = wallColor(Math.round(wallLight(w.a, w.b) * 10) / 10, 'stone');

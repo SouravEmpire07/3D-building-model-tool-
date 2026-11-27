@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Pt } from './geometry';
-import { detailAlpha, facadeStyle, glassColor, mullionsAlong, roofBoxes, wallColor, windowBand } from './facade';
+import { detailAlpha, facadeStyle, frameAlpha, glassColor, mullionsAlong, roofBoxes, roofBoxesBackToFront, wallColor, windowBand } from './facade';
+import { depth } from './massing';
+import { centroid } from './geometry';
 
 const inside = (p: Pt, ring: Pt[]) => {
   let c = false;
@@ -99,5 +101,23 @@ describe('roofBoxes', () => {
   it('keeps boxes inside an L-shaped roof', () => {
     const l: Pt[] = [[0, 0], [40, 0], [40, 12], [12, 12], [12, 40], [0, 40]];
     for (const id of ['a', 'b', 'c', 'd']) for (const b of roofBoxes(l, id, 20)) for (const p of b.ring) expect(inside(p, l)).toBe(true);
+  });
+});
+
+describe('frameAlpha (frames only where they are worth drawing)', () => {
+  it('draws frames on the building in view', () => expect(frameAlpha(1, 1, false)).toBe(1));
+  it('skips frames on a dimmed building behind the one in view', () => expect(frameAlpha(1, 0.34, true)).toBe(0));
+  it('skips frames when they would be too faint to see', () => expect(frameAlpha(0.01, 1, false)).toBe(0));
+});
+
+describe('roofBoxesBackToFront', () => {
+  const rect: Pt[] = [[0, 0], [60, 0], [60, 50], [0, 50]];
+  it('returns the same boxes, farthest first for the camera direction', () => {
+    for (const yaw of [0, 0.8, 2.4, 4]) {
+      const boxes = roofBoxesBackToFront(rect, 'tower-9', 30, yaw);
+      expect(boxes).toHaveLength(roofBoxes(rect, 'tower-9', 30).length);
+      const d = boxes.map((b) => depth(centroid(b.ring), yaw));
+      for (let i = 1; i < d.length; i++) expect(d[i]).toBeGreaterThanOrEqual(d[i - 1]);
+    }
   });
 });

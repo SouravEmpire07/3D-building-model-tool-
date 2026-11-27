@@ -1,4 +1,5 @@
 import { bbox, centroid, ensureCCW, type Pt } from './geometry';
+import { orderBackToFront } from './massing';
 
 /**
  * Facade maths for the office 3D view (design 2026-11-27-office-3d-realism):
@@ -180,4 +181,19 @@ export function wallFill(light: number, base: string | null, style: FacadeStyle 
 /** Glass band strength: none over a coloured floor (it would muddy the status colour), else the level of detail. */
 export function glassAlpha(floorPx: number, coloured: boolean): number {
   return coloured ? 0 : windowAlpha(floorPx);
+}
+
+/**
+ * Strength of the glass frames and roof plant on one building: none on a dimmed building behind the one in view
+ * (they cannot be seen at 0.34 opacity and would cost thousands of path pieces a frame), none when too faint.
+ */
+export function frameAlpha(detail: number, wallAlpha: number, dimmed: boolean): number {
+  if (dimmed) return 0;
+  const a = detail * wallAlpha;
+  return a > 0.02 ? a : 0;
+}
+
+/** The roof boxes in paint order for this camera: farthest first, so a nearer box is never painted over. */
+export function roofBoxesBackToFront(ring: Pt[], id: string, top: number, yaw: number): { ring: Pt[]; z0: number; z1: number }[] {
+  return orderBackToFront(roofBoxes(ring, id, top), (b) => centroid(b.ring), yaw);
 }
