@@ -1,6 +1,6 @@
 # Managed-office 3D model builder — planning documents
 
-Status: **Phases 0–4 done** (Nov 2026, branch `3d-office-view`): foundations, the 3D staff viewer, the Manyata demo, the editor (site to floors) and units, status and leases with private documents. **Phase 5 (public view, live status) next**, on the owner's go-ahead. One phase at a time; each needs the owner's go-ahead.
+Status: **All phases (0–6) done** (23–26 Nov 2026, branch `3d-office-view`): foundations, the 3D staff viewer, the Manyata demo, the editor (site to floors), units, status and leases with private documents, the public view (3D plan page, office landing page, per-unit enquiries, deposit in months of rent) and hardening (live status in the staff and public views, a database rule refusing out-of-step residential status edits on office units, public pages rebuilt on every office edit). Each phase's checks and results are recorded in [03-implementation-plan.md](03-implementation-plan.md). Not yet merged or deployed; Manyata stays a draft until deployment (decision 34).
 
 This copy inside the repo is the canonical one (moved in from `V2 (updated)\managed-office-docs\` during Phase 0). Paths are relative to the repository root; app code is under `web/`. The project-wide map for coding agents is [`knowledge/index.md`](../../knowledge/index.md).
 
