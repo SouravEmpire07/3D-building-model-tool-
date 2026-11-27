@@ -20,6 +20,10 @@ buildings, not grey blocks — while every height stays true (owner, 27 Nov: "lo
 5. **Sky**: a gentle vertical gradient behind the scene (ivory at the horizon to a pale blue-grey above), so the ground
    plane sits in a space rather than on a flat page.
 6. **Level of detail**: window bands fade out when a building is small on screen, so 34 towers stay smooth.
+7. **Zoom where you point** (owner, 27 Nov: "make sure that I can zoom anywhere"): the mouse wheel zooms toward the point
+   under the cursor, and a pinch toward the midpoint between the two fingers — the spot under the pointer stays put, as
+   in online maps. Today both zoom about the screen centre only. A pure `zoomAt(cam, viewport, screenX, screenY,
+   factor)` keeps the projected point under (screenX, screenY) fixed by adjusting `tx`/`ty`; unit-tested.
 
 ## Non-goals
 
@@ -56,12 +60,13 @@ buildings, not grey blocks — while every height stays true (owner, 27 Nov: "lo
 | R3 | One fixed sun from the south-west, matching the existing "strong" wall side, so the lit faces stay familiar | My call |
 | R4 | Window bands fade out below ~6 px floor height on screen | My call |
 | R5 | Same look on staff and public pages (they share the renderer) | My call |
+| R6 | Zoom toward the cursor / pinch midpoint in every view (compound, tower, floor, unit) | Owner |
 
 ## Checks
 
 Browser: Manyata compound, tower and floor views before/after screenshots; buildings read taller, facades and shadows
 visible, status colours and selection unchanged; clicking towers, floors and units still works; orbit and zoom stay
-smooth. Unit tests for the new pure maths (wall shade from facing, shadow offset, window band quads, LOD threshold).
+smooth; zooming with the cursor over a corner building zooms into that building, not the centre. Unit tests for the new pure maths (wall shade from facing, shadow offset, window band quads, LOD threshold, `zoomAt` keeps the point under the cursor fixed at zoom limits too).
 Tests, typecheck, build (public pages still `●`), knowledge base updated.
 
 ## Left to the builder
