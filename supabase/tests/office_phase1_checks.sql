@@ -239,7 +239,7 @@ begin
   v_proj := public.office_create_project(v_co, 'ZZ Two', 'zz-office-two', null, null, null, null);
   select count(*) into v_cnt from public.projects
    where id = v_proj and kind = 'managed_office' and not map_view_enabled and not is_published
-     and identifier_pattern = '{building}-{floor}{number}';
+     and identifier_pattern = '{number}';
   if v_cnt <> 1 then raise exception 'CHECK FAILED: office_create_project_atomic (project row)'; end if;
   select count(*) into v_cnt from public.office_projects where project_id = v_proj and company_id = v_co;
   if v_cnt <> 1 then raise exception 'CHECK FAILED: office_create_project_atomic (office row)'; end if;
