@@ -51,15 +51,23 @@
 .oe-pad svg { display: block; }
 .oe-pad text { pointer-events: none; }
 .oe-panel {
+  /* A positioning container: an absolutely positioned child (the hidden file input of the lease documents) must
+     scroll INSIDE the panel. Without this it escaped the scroller, made the page twice as tall, and focusing it
+     scrolled the whole editor off the top. */
+  position: relative;
   min-height: 0;
   overflow-y: auto;
   border-left: 1px solid var(--pj-line, #ddd3c4);
   background: var(--pj-ground, #fffaf5);
 }
-.oe-tabs {
+.oe-head {
   position: sticky;
   top: 0;
   z-index: 1;
+  background: var(--pj-ground, #fffaf5);
+}
+.oe-head .oe-msg { border-bottom: 1px solid var(--pj-line-soft, #ece4d8); }
+.oe-tabs {
   display: flex;
   gap: 2px;
   padding: 10px 14px 0;

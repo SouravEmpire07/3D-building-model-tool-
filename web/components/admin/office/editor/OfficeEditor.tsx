@@ -284,15 +284,19 @@ export default function OfficeEditor({
         />
 
         <aside className="oe-panel">
-          <div className="oe-tabs" role="tablist">
-            {tabs.map((t) => (
-              <button key={t.id} type="button" role="tab" className="oe-tab" aria-selected={tab === t.id}
-                disabled={t.disabled} onClick={() => setTab(t.id)}>
-                {t.label}
-              </button>
-            ))}
+          {/* Tabs and the last result stay pinned: a long form (unit details, leases) scrolls under them, and a
+              refusal shown only at the top of the panel was invisible from the Save button at the bottom. */}
+          <div className="oe-head">
+            <div className="oe-tabs" role="tablist">
+              {tabs.map((t) => (
+                <button key={t.id} type="button" role="tab" className="oe-tab" aria-selected={tab === t.id}
+                  disabled={t.disabled} onClick={() => setTab(t.id)}>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            {msg && <p role="status" className={`oe-msg px-4 py-2 ${msg.ok ? 'oe-msg-ok' : 'pj-alert-t'}`}>{msg.text}</p>}
           </div>
-          {msg && <p role="status" className={`oe-msg px-4 pt-3 ${msg.ok ? 'oe-msg-ok' : 'pj-alert-t'}`}>{msg.text}</p>}
 
           {tab === 'site' && (
             <SiteSetup
