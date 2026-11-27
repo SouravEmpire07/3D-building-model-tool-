@@ -11,3 +11,16 @@ export function slugify(v: string): string {
     .slice(0, 60)
     .replace(/-+$/, '');
 }
+
+/**
+ * The address field WHILE someone types: the same clean-up as `slugify`, but a
+ * hyphen at the end is kept. Running `slugify` on every keystroke stripped the
+ * hyphen the moment it was typed, so "demo-office" could never be typed — it
+ * became "demooffice". Always pass the result through `slugify` before saving.
+ */
+export function slugTyping(v: string): string {
+  return v.toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+/, '')
+    .slice(0, 60);
+}

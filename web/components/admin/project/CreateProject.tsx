@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createBrowserClient } from '@/lib/supabase/client';
 import { RESERVED_PROJECT_SLUGS } from '@/lib/tenant';
-import { slugify } from '@/lib/slug';
+import { slugify, slugTyping } from '@/lib/slug';
 import type { ProjectKind } from '@/types/db';
 import { createOfficeProjectAction } from '@/server/office/actions/office-projects.actions';
 import { safeAction } from '@/lib/office/safe-action';
@@ -102,7 +102,7 @@ export default function CreateProject({
     }
     if (!company) { setError('Choose the company that owns this.'); return; }
 
-    const finalSlug = slug.trim() || slugify(name);
+    const finalSlug = slugify(slug) || slugify(name);
     if (!finalSlug) { setError('Give the project a name.'); nameRef.current?.focus(); return; }
     if ((RESERVED_PROJECT_SLUGS as readonly string[]).includes(finalSlug)) {
       setError(`“${finalSlug}” is reserved — that address is already a page on your site.`);
@@ -215,7 +215,7 @@ export default function CreateProject({
               className="pj-field pj-num max-w-[420px]"
               value={slug}
               placeholder="aster-grove"
-              onChange={(e) => { setSlugTouched(true); setSlug(slugify(e.target.value)); }}
+              onChange={(e) => { setSlugTouched(true); setSlug(slugTyping(e.target.value)); }}
             />
             {/* The one place a URL is assembled in front of them. The host is
                 theirs and cannot be changed here; only the last segment can. */}

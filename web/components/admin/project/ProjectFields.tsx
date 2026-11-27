@@ -7,6 +7,7 @@ import { createBrowserClient } from '@/lib/supabase/client';
 import { deriveGeoBounds } from '@/lib/geo';
 import { imageDims } from '@/lib/image-dims';
 import { BUCKETS, fixedName, projectPath, uniqueName } from '@/lib/storage';
+import { slugify, slugTyping } from '@/lib/slug';
 import { RESERVED_PROJECT_SLUGS } from '@/lib/tenant';
 import FileUpload from '@/components/admin/FileUpload';
 import GeoTagButton from '@/components/admin/GeoTagButton';
@@ -58,14 +59,6 @@ function placedWidthMetres(project: Project): number | null {
   if (!b || project.latitude == null) return null;
   const m = (b.east - b.west) * 111_320 * Math.cos((Number(project.latitude) * Math.PI) / 180);
   return m > 0 ? Math.round(m) : null;
-}
-
-function slugify(v: string) {
-  return v.toLowerCase().trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60)
-    .replace(/-+$/, '');
 }
 
 export default function ProjectFields({
@@ -170,7 +163,7 @@ export default function ProjectFields({
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (section === 'details') {
-      const s = slug.trim() || slugify(name);
+      const s = slugify(slug) || slugify(name);
       if (!name.trim()) { setError('Give the project a name.'); return; }
       if ((RESERVED_PROJECT_SLUGS as readonly string[]).includes(s)) {
         setError(`“${s}” is reserved — that address is already a page on your site.`);
@@ -247,7 +240,7 @@ export default function ProjectFields({
         <label className="flex flex-col gap-1.5">
           <span className="pj-label">Address on your site</span>
           <input className="pj-field pj-num max-w-[420px]" value={slug} disabled={readOnly}
-                 onChange={(e) => setSlug(slugify(e.target.value))} />
+                 onChange={(e) => setSlug(slugTyping(e.target.value))} />
           <span className="pj-well mt-0.5 self-start rounded px-2.5 py-1.5">
             <span className="pj-num pj-micro break-all">
               {tenantHost}/<span className="text-[color:var(--pj-ink)]">{slug || 'project'}</span>
