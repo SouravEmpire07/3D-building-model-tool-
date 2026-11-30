@@ -106,3 +106,21 @@ export function siteBox(site: Pt[]): GroundBox | null {
   const m = Math.max(x1 - x0, y1 - y0) * 0.1;
   return { x0: x0 - m, y0: y0 - m, x1: x1 + m, y1: y1 + m };
 }
+
+/**
+ * On-screen width (px) of a band `width` metres wide lying on the ground along a→b, such as a road. The ground is
+ * foreshortened by sin(elev) front to back, so the width depends on the band's direction: full width running away
+ * from the camera, width × sin(elev) running across the view. A stroke of this width draws the band exactly.
+ */
+export function groundBandWidth(cam: Camera, a: Pt, b: Pt, width: number): number {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const rx = dx * Math.cos(cam.yaw) - dy * Math.sin(cam.yaw);
+  const ry = dx * Math.sin(cam.yaw) + dy * Math.cos(cam.yaw);
+  const len = Math.hypot(rx, ry);
+  if (len === 0) return width * cam.zoom;
+  const c = rx / len;
+  const s = ry / len;
+  const se = Math.sin(cam.elev);
+  return (width * cam.zoom * se) / Math.sqrt(c * c + se * se * s * s);
+}

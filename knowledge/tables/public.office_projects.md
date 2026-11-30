@@ -3,7 +3,7 @@ id: tables/public.office_projects
 type: table
 title: office_projects
 summary: "Compound-level settings of a managed-office project (one row per project): the site scale, amenities and the road lines for the 3D view."
-files: [supabase/migrations/20261123111232_office_tables.sql, supabase/migrations/20261124120000_office_editor_site.sql, supabase/migrations/20261127120000_office_site_roads.sql, supabase/seed/office_demo_manyata_roads.sql, web/types/office.ts]
+files: [supabase/migrations/20261123111232_office_tables.sql, supabase/migrations/20261124120000_office_editor_site.sql, supabase/migrations/20261127120000_office_site_roads.sql, supabase/migrations/20261130120000_office_site_roads_follow_site.sql, supabase/seed/office_demo_manyata_roads.sql, supabase/tests/office_landscaping_checks.sql, web/types/office.ts]
 tables: [public.office_projects]
 depends_on: [modules/db-functions, modules/office, tables/public.projects]
 used_by: [modules/office, flows/create-and-publish-project]
@@ -27,7 +27,12 @@ Side table of `projects` for `kind = managed_office`. Created together with the 
   the Manyata seed (`supabase/seed/manyata/build_roads.py` → `office_demo_manyata_roads.sql`): OpenStreetMap ways
   projected through the SAME frame as the seeded building outlines (the script asserts the 914 × 1379 m site), so
   roads line up with the towers. OSM data is ODbL: the 3D view credits "© OpenStreetMap contributors" when
-  `source` is `osm`. No editor control writes it.
+  `source` is `osm`. No editor control writes it directly, but the roads FOLLOW the site frame: `office_move_all`,
+  `office_import_site_image` and `office_replace_site_image` map them through the same transform as the outlines
+  (`private.office_roads_map`, on top of `office_poly_map`); road data that cannot be read becomes null (the viewer
+  then draws its perimeter road) instead of blocking the action. The viewer also clips stored roads to the site.
+  Seed order: run `office_demo_manyata_roads.sql` AFTER `office_demo_manyata.sql`, which recreates the project and
+  drops the roads. Checks: `supabase/tests/office_landscaping_checks.sql` (5, safe on live, always rolls back).
 
 ## Relationships
 - `project_id` PK → projects CASCADE; `company_id` → companies CASCADE.
@@ -45,4 +50,4 @@ Side table of `projects` for `kind = managed_office`. Created together with the 
 - Write: `public.office_create_project` (called by `server/office/repositories/office-projects.repository.ts`), together with the `projects` row.
 - Read: same repository → `projects/[id]/page.tsx` → `OfficeManage`.
 - Write (Phase 3): `office_set_grid`, `office_set_scale`, `office_replace_site_image`, `office_import_site_image`
-  via `office-editor.repository.ts`.
+  via `office-editor.repository.ts`; `office_move_all`, import and replace also remap `site_roads` (30 Nov 2026).

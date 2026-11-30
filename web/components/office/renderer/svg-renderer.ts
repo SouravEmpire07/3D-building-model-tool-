@@ -3,9 +3,9 @@ import {
   detailAlpha, facadeStyle, frameAlpha, glassAlpha, glassColor, mullionsAlong, roofBoxesBackToFront, SHADOW_K, shadowPolygons, SUN,
   wallColor, wallFill, wallLight, windowBand,
 } from '@/lib/office/facade';
-import { circlePoly, ROAD_WIDTH, roadPolygons, treeAlpha, treeSlots, type RoadKind, type Tree } from '@/lib/office/landscape';
+import { circlePoly, ROAD_WIDTH, treeAlpha, treeSlots, type RoadKind, type Tree } from '@/lib/office/landscape';
 import { orderBackToFront, visibleWalls } from '@/lib/office/massing';
-import { project, toScreen, type Camera, type Viewport } from '@/lib/office/projection';
+import { groundBandWidth, project, toScreen, type Camera, type Viewport } from '@/lib/office/projection';
 import type { Scene } from '@/lib/office/scene';
 import { slabsOf } from '@/lib/office/slabs';
 import { floorTint, OFFICE_STATUS_COLOR } from '@/lib/office/status';
@@ -54,8 +54,6 @@ const PATH_DEFAULTS: Record<string, string> = {
 
 /** Paved apron around each building, metres. */
 const APRON_M = 6;
-/** Roads switch from plain lines to exact ground shapes once a street is this wide on screen (px). */
-const ROAD_SHAPES_PX = 7;
 /** Tree shadows, trunks and highlights only once a canopy is this wide on screen (px). */
 const TREE_DETAIL_PX = 8;
 /** Average canopy radius: one fade for all trees keeps them in a few paths. */
@@ -64,9 +62,14 @@ const CANOPY_R = 3.25;
 const SLOT_YAW_STEP = 0.03;
 const ROAD_ORDER: RoadKind[] = ['path', 'service', 'street', 'main'];
 
-/** A road shape with a bounding circle, so off-screen shapes are skipped before projecting. */
-type Piece = { poly: Pt[]; cx: number; cy: number; rad: number };
-type Land = { scene: Scene; pieces: [RoadKind, Piece[]][]; lines: [RoadKind, Pt[][]][]; treeShade: Pt[][] };
+type Land = { scene: Scene; lines: [RoadKind, Pt[][]][]; treeShade: Pt[][] };
+
+/** A road stroke width snapped to a few values: half-pixel steps up to 12 px, 4% steps above (never under 0.75 px). */
+function roadWidthStep(px: number): number {
+  if (px <= 12) return Math.max(0.75, Math.round(px * 2) / 2);
+  const k = Math.log(1.04);
+  return Math.exp(Math.round(Math.log(px) / k) * k);
+}
 type Slots = { scene: Scene; yaw: number; before: Map<string, Tree[]>; after: Tree[] };
 
 
@@ -128,8 +131,8 @@ export class SvgRenderer {
         d: this.ring(cam, scene.site, 0), fill: C.lawn, stroke: C.lawnEdge, 'stroke-width': '1', opacity: ga, style: 'pointer-events:none',
       });
       const land = this.landFor(scene);
-      // Ground bands as screen strokes are 1 wide in every direction, while the ground foreshortens by sin(elev)
-      // front to back; the mean of the two is under a pixel off at the sizes strokes are used for.
+      // The ground foreshortens by sin(elev) front to back. For the soft apron halo the mean of the two extremes
+      // is close enough; roads get their exact width per segment below.
       const flat = (1 + Math.sin(cam.elev)) / 2;
       // Paved aprons: each footprint filled and stroked with round joins — a soft paving halo, never exact.
       const rings = scene.towers.filter((t) => t.ring.length >= 3).map((t) => t.ring);
@@ -139,20 +142,26 @@ export class SvgRenderer {
           'stroke-linejoin': 'round', opacity: ga, style: 'pointer-events:none',
         });
       }
-      // Roads: plain round-capped lines while small, exact ground shapes (culled to the screen) up close.
-      const shapes = ROAD_WIDTH.street * cam.zoom >= ROAD_SHAPES_PX;
-      if (shapes) {
-        for (const [kind, pieces] of land.pieces) {
-          let d = '';
-          for (const p of pieces) if (this.pieceOnScreen(cam, p)) d += this.ring(cam, p.poly, 0);
-          if (d) this.paint('ground', { d, fill: C.road[kind], opacity: ga, style: 'pointer-events:none' });
+      // Roads: round-capped strokes, each segment at its exact foreshortened width for its direction
+      // (groundBandWidth) — a screen stroke otherwise has one width in every direction and draws roads running
+      // across the view too wide. Segments are grouped by width (roadWidthStep: half-pixel steps while thin, 4%
+      // steps when wide, so a class never needs more than ~a dozen paths). One projected point per road vertex.
+      for (const [kind, lines] of land.lines) {
+        const groups = new Map<number, string>();
+        for (const line of lines) {
+          const pts = line.map(([x, y]) => this.pt(cam, x, y, 0));
+          let prev = -1;
+          for (let i = 0; i + 1 < line.length; i++) {
+            const w = roadWidthStep(groundBandWidth(cam, line[i], line[i + 1], ROAD_WIDTH[kind]));
+            const d = groups.get(w) ?? '';
+            groups.set(w, d + (w === prev ? '' : 'M' + pts[i]) + 'L' + pts[i + 1]);
+            prev = w;
+          }
         }
-      } else {
-        for (const [kind, lines] of land.lines) {
-          if (!lines.length) continue;
+        for (const [w, d] of groups) {
           this.paint('ground', {
-            d: this.polylines(cam, lines), stroke: C.road[kind], 'stroke-width': Math.max(0.6, ROAD_WIDTH[kind] * cam.zoom * flat).toFixed(2),
-            'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: ga, style: 'pointer-events:none',
+            d, stroke: C.road[kind], 'stroke-width': w.toFixed(2), 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+            opacity: ga, style: 'pointer-events:none',
           });
         }
       }
@@ -356,32 +365,13 @@ export class SvgRenderer {
   /** World-space ground shapes, built once per scene. */
   private landFor(scene: Scene): Land {
     if (this.land?.scene === scene) return this.land;
-    const piece = (poly: Pt[]): Piece => {
-      let cx = 0;
-      let cy = 0;
-      for (const [x, y] of poly) { cx += x; cy += y; }
-      cx /= poly.length;
-      cy /= poly.length;
-      let rad = 0;
-      for (const [x, y] of poly) rad = Math.max(rad, Math.hypot(x - cx, y - cy));
-      return { poly, cx, cy, rad };
-    };
-    const pieces = ROAD_ORDER.map((kind) => [
-      kind, scene.roads.filter((r) => r.kind === kind).flatMap((r) => roadPolygons(r.line, ROAD_WIDTH[kind]).map(piece)),
-    ] as [RoadKind, Piece[]]);
     const lines = ROAD_ORDER.map((kind) => [kind, scene.roads.filter((r) => r.kind === kind).map((r) => r.line)] as [RoadKind, Pt[][]]);
     const treeShade = scene.trees.map((t) => {
       const zc = t.h - t.r; // the canopy's centre casts the shadow
       return circlePoly(t.x - SUN[0] * zc * SHADOW_K, t.y - SUN[1] * zc * SHADOW_K, t.r, 8);
     });
-    this.land = { scene, pieces, lines, treeShade };
+    this.land = { scene, lines, treeShade };
     return this.land;
-  }
-
-  private pieceOnScreen(cam: Camera, p: Piece): boolean {
-    const [x, y] = toScreen(cam, project(cam, p.cx, p.cy, 0), this.vp);
-    const m = p.rad * cam.zoom + 2;
-    return x > -m && x < this.vp.w + m && y > -m && y < this.vp.h + m;
   }
 
   /** Trees grouped by the building they are painted before, recomputed only after a real turn. */
@@ -416,12 +406,30 @@ export class SvgRenderer {
   /**
    * One group of trees: trunks, canopies (two greens) and a sunlit highlight. A sphere seen
    * by an orthographic camera is a circle from every angle, so a canopy is a circle at its
-   * centre's height. Trunks and highlights only once a canopy is ~8 px across.
+   * centre's height. Trunks and highlights only once a canopy is ~8 px across; smaller trees are single dots
+   * (a zero-length round-capped stroke, one short subpath each), so a large-screen overview stays cheap.
    */
   private paintTrees(cam: Camera, list: Tree[] | undefined, alpha: number): void {
     if (!list || list.length === 0 || alpha <= 0.02) return;
     const z = cam.zoom;
     const near = 2 * CANOPY_R * z >= TREE_DETAIL_PX;
+    if (!near) {
+      const dots = ['', ''];
+      const m = CANOPY_R * z + 2;
+      for (const t of list) {
+        const [x, y] = toScreen(cam, project(cam, t.x, t.y, t.h - t.r), this.vp);
+        if (x < -m || x > this.vp.w + m || y < -m || y > this.vp.h + m) continue;
+        dots[t.h > 8 ? 0 : 1] += `M${x.toFixed(1)} ${y.toFixed(1)}h0`;
+      }
+      dots.forEach((d, i) => {
+        if (!d) return;
+        this.paint('mass', {
+          d, stroke: C.canopy[i], 'stroke-width': (2 * CANOPY_R * z).toFixed(2), 'stroke-linecap': 'round',
+          'stroke-opacity': alpha.toFixed(3), style: 'pointer-events:none',
+        });
+      });
+      return;
+    }
     const circle = (cx: number, cy: number, r: number) =>
       `M${(cx - r).toFixed(1)} ${cy.toFixed(1)}a${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(2 * r).toFixed(1)} 0a${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(-2 * r).toFixed(1)} 0Z`;
     let trunks = '';

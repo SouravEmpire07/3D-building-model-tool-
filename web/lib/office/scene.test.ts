@@ -174,6 +174,23 @@ describe('buildScene landscaping (roads and trees)', () => {
     }
   });
 
+  // Review I3: stored roads are clipped to the site, and absurd coordinates cannot stall the render.
+  it('clips stored roads to the site, even absurd ones, and stays fast', () => {
+    const t0 = performance.now();
+    const s = buildScene(model({
+      office: { project_id: 'p1', company_id: 'c1', site_m_per_px: 2, amenities: null, updated_at: '', site_roads: { source: 'osm', roads: [{ k: 'main', p: [[10, 5], [1e9, 1e9]] }, { k: 'street', p: [[500, 500], [900, 900]] }] } } as OfficeProject,
+    }));
+    expect(performance.now() - t0).toBeLessThan(300);
+    const { x0, y0, x1, y1 } = bbox(s.site);
+    expect(s.roads).toHaveLength(1);
+    for (const r of s.roads) for (const [x, y] of r.line) {
+      expect(x).toBeGreaterThanOrEqual(x0 - 1e-9);
+      expect(x).toBeLessThanOrEqual(x1 + 1e-9);
+      expect(y).toBeGreaterThanOrEqual(y0 - 1e-9);
+      expect(y).toBeLessThanOrEqual(y1 + 1e-9);
+    }
+  });
+
   it('has no roads or trees when there is no site at all', () => {
     const s = buildScene(model({ buildings: [] }));
     expect(s.site).toEqual([]);

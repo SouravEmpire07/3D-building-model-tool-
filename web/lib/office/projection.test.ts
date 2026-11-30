@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { followPivot, groundAt, groundUnderCentre, keepInside, orbitAt, panBy, project, siteBox, toScreen, zoomAt, type Camera } from './projection';
+import { followPivot, groundAt, groundBandWidth, groundUnderCentre, keepInside, orbitAt, panBy, project, siteBox, toScreen, zoomAt, type Camera } from './projection';
 
 const cam = (over: Partial<Camera> = {}): Camera => ({ yaw: 0, elev: Math.PI / 2, zoom: 1, tx: 0, ty: 0, ...over });
 
@@ -138,4 +138,41 @@ describe('siteBox (the area the view centre may move over)', () => {
     expect(siteBox([[10, 20], [110, 20], [110, 70], [10, 70]])).toEqual({ x0: 0, y0: 10, x1: 120, y1: 80 });
   });
   it('is null for a site with no outline', () => expect(siteBox([])).toBeNull());
+});
+
+describe('groundBandWidth (on-screen width of a road-like band on the ground)', () => {
+  // Ground truth: project both edges of the band and measure the gap across the projected direction.
+  const truth = (c: Camera, a: [number, number], b: [number, number], w: number) => {
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const len = Math.hypot(dx, dy);
+    const nx = (-dy / len) * (w / 2);
+    const ny = (dx / len) * (w / 2);
+    const vp = { w: 800, h: 600 };
+    const s = (x: number, y: number) => toScreen(c, project(c, x, y, 0), vp);
+    const [ax, ay] = s(a[0] + nx, a[1] + ny);
+    const [bx, by] = s(b[0] + nx, b[1] + ny);
+    const [cx, cy] = s(a[0] - nx, a[1] - ny);
+    const ex = bx - ax;
+    const ey = by - ay;
+    return Math.abs((cx - ax) * ey - (cy - ay) * ex) / Math.hypot(ex, ey);
+  };
+  it('matches the projected band in every direction, at every camera angle', () => {
+    for (const yaw of [0, 0.42, -1.3, 2.9]) {
+      for (const elev of [0.62, 0.7, 1.1, 1.5]) {
+        const c: Camera = { yaw, elev, zoom: 2.5, tx: 0, ty: 0 };
+        for (let k = 0; k < 12; k++) {
+          const t = (k / 12) * Math.PI;
+          const a: [number, number] = [10, -4];
+          const b: [number, number] = [10 + 30 * Math.cos(t), -4 + 30 * Math.sin(t)];
+          expect(groundBandWidth(c, a, b, 9)).toBeCloseTo(truth(c, a, b, 9), 6);
+        }
+      }
+    }
+  });
+  it('is narrowest across the view and full width running away from the camera', () => {
+    const c: Camera = { yaw: 0, elev: 0.7, zoom: 2, tx: 0, ty: 0 };
+    expect(groundBandWidth(c, [0, 0], [10, 0], 9)).toBeCloseTo(9 * 2 * Math.sin(0.7), 9);
+    expect(groundBandWidth(c, [0, 0], [0, 10], 9)).toBeCloseTo(9 * 2, 9);
+  });
 });

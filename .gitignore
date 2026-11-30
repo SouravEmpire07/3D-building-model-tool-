@@ -31,3 +31,7 @@ supabase/.temp/
 .impeccable/
 /*.jpeg
 /*.docx
+
+# Python bytecode (seed scripts)
+__pycache__/
+*.pyc

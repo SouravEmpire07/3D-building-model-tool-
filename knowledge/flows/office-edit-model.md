@@ -14,7 +14,7 @@ files:
   - supabase/migrations/20261124121000_office_editor_towers.sql
 tables: [public.projects, public.office_projects, public.blocks, public.office_blocks, public.buildings, public.office_buildings, public.floors, public.office_floors, public.unit_shapes]
 depends_on: [modules/office, modules/lib-auth]
-updated: 2026-11-24
+updated: 2026-11-30
 ---
 
 # Office editor
@@ -27,6 +27,7 @@ updated: 2026-11-24
    and rescales every footprint and floor outline plus the scale). Scale from two clicks (`office_set_scale`,
    pixels unchanged). A grid compound that already has towers brings its first plan in through ONE flow
    (`office_import_site_image`): upload → two-point scale → towers keep their metres → Move all → Save.
+   Stored roads (`office_projects.site_roads`) move and scale with the outlines in all three site actions.
 3. **Buildings** — `blocks` + `office_blocks`; deleting one ungroups its towers (`block_id` SET NULL).
 4. **Towers** — outline from Rectangle / L-shape (metres, placed by a click) or Trace, then corner edits;
    `office_create_tower` writes the building, its office row and floors B<n>/G/1… with office rows and blank plans;

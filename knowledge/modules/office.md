@@ -27,6 +27,7 @@ files:
   - supabase/tests/manyata_split_postcheck.sql
   - web/vitest.config.ts
   - supabase/tests/office_phase1_checks.sql
+  - supabase/tests/office_landscaping_checks.sql
   - supabase/migrations/20261123112820_office_review_fixes.sql
 tables: [public.office_projects, public.office_blocks, public.office_buildings, public.office_floors, public.office_units, public.office_leases, public.office_lease_documents, public.projects]
 depends_on: [decisions/data-access-patterns, modules/db-functions, modules/lib-auth, modules/lib-supabase]
@@ -75,15 +76,22 @@ towers and floors; Phase 4 units, status and leases; Phase 5 (25 Nov 2026) the p
 - `camera.ts` — `ELEV` per view, `fitCamera`, `nearestAngle` (yaw is unbounded), easing.
 - `scene.ts` — `buildScene(OfficeModel)` → `Scene` in metres, **centred on the site** (the camera orbits the origin);
   basements and towers without footprint/floors are skipped; floor-plan px map onto the footprint bbox. The scene
-  also carries `roads` (from `office_projects.site_roads`, else one perimeter road when there is a tower), `trees`
-  and `roadsSource` (`'osm'` → credit line).
-- `landscape.ts` — ground detail (landscaping, 27 Nov 2026): `parseRoads` (untrusted JSON → metres, bad roads
-  skipped), `perimeterRoad` (fallback loop 9 m inside the site bbox; none under 60 m a side), `plantTrees` (rows
-  every 14 m both sides of each road except footpaths, then hashed scatter; never inside a building, within 6 m of an
-  outline, on a road or within 7 m of another trunk; capped at `TREE_CAP` 1,200, thinned evenly — Manyata hits the
-  cap, ~17 ms), `treeAlpha` (canopy under 3 px hidden), `treeSlots` (where each tree is painted among the buildings'
-  back-to-front order, decided by rays from the trunk toward and away from the camera, so a tree in the notch of an
-  L-shaped tower is right from every side). Deterministic: FNV-1a hash, never `Math.random`.
+  also carries `roads` (from `office_projects.site_roads`, clipped to the site rectangle by `clipRoads`, else one
+  perimeter road when there is a tower), `trees` and `roadsSource` (`'osm'` → credit line).
+- `landscape.ts` — ground detail (landscaping, 27–30 Nov 2026): `parseRoads` (untrusted JSON → metres, bad roads
+  skipped, at most `MAX_ROAD_POINTS` 20,000 points), `clipRoads` (Liang–Barsky to the site rectangle, splitting a road
+  that leaves and re-enters — also bounds every later cost by the site's size, whatever the stored coordinates),
+  `perimeterRoad(site, rings)` (fallback loop 9 m inside the site bbox; none under 60 m a side, and NONE when a
+  building comes within half the road plus 6 m of it or covers it — a generated road never crosses a building),
+  `plantTrees` (rows every 14 m both sides of each road except footpaths, then hashed scatter; never inside a
+  building, within 6 m of an outline, on a road or within 7 m of another trunk; capped at `TREE_CAP` 1,200, thinned
+  evenly — Manyata hits the cap, ~17 ms), `treeAlpha` (fade in from 7 to 10 px canopies: hidden at the overview,
+  even on a 1440p screen), `treeSlots` (where each tree is painted among the buildings' back-to-front order, decided
+  by rays toward and away from the camera from the trunk AND both sides of the canopy, so a tree in the notch of an
+  L-shaped tower or beside the end of a long one is right from every side — 0 wrong of 3,316 in a ground-truth
+  sweep), `circlePoly` (tree shadows). Deterministic: FNV-1a hash, never `Math.random`.
+- `projection.ts` — also `groundBandWidth(cam, a, b, width)`: the exact on-screen width of a band lying on the
+  ground (full width running away from the camera, × sin(elev) across the view); roads are stroked with it.
 - `view-state.ts` — compound → tower → floor → unit, `back` (Escape), `crumbs`.
 - `status.ts` — also `floorTally` / `floorTint` (all-blocked floors tint grey).
 
@@ -145,15 +153,17 @@ towers and floors; Phase 4 units, status and leases; Phase 5 (25 Nov 2026) the p
 - `renderer/svg-renderer.ts` — imperative, pooled SVG (no per-frame React render); notice = hatch pattern.
   Landscaping (30 Nov 2026): ground layer = lawn (pale greyed `#e1e7d4`, never near Available `#22c55e`) → paved
   aprons (each footprint filled and stroked ~12 m wide, round joins) → roads → dashed centre line on main roads (from
-  ~16 px wide) → tree shadows (from ~8 px canopies) → building shadows. Roads have two levels of detail: plain
-  round-capped strokes while a street is under 7 px wide (width × (1 + sin elev) / 2, under a pixel off), exact
-  world-space shapes from `roadPolygons` (built once per scene, culled to the screen by bounding circle) up close —
-  a screen stroke cannot foreshorten, so close up it would draw roads running away from the camera too wide. Trees
-  are painted in the mass layer just before the building that hides them (`treeSlots`, cached and recomputed after a
-  ~2° turn, keyed by tower id so a re-sort cannot misplace them), back to front inside each group; canopies are
-  circles (a sphere is a circle under an orthographic camera), trunks and highlights from ~8 px; dimmed to 55% in
-  the tower view; everything `pointer-events:none`, faded with the plan mix (no ground in plan views). Measured on
-  Manyata: no slower than before landscaping (overview ~14 ms a frame of drawing work, close ~25–31 ms).
+  ~16 px wide) → tree shadows (from ~8 px canopies) → building shadows. Roads are round-capped strokes, each
+  segment at its EXACT foreshortened width for its direction (`groundBandWidth`) and grouped by width
+  (`roadWidthStep`: half-pixel steps up to 12 px, 4% steps above, so a class needs about a dozen paths at any zoom)
+  — a plain stroke has one width in every direction and would draw roads running across the view too wide. (An
+  earlier build drew world-space road polygons up close; it cost far more per frame for the same widths and was
+  removed.) Trees are painted in the mass layer just before the building that hides them (`treeSlots`, cached and
+  recomputed after a ~2° turn, keyed by tower id so a re-sort cannot misplace them), back to front inside each
+  group; canopies are circles (a sphere is a circle under an orthographic camera), single round-capped dots below
+  ~8 px, trunks and highlights from ~8 px; dimmed to 55% in the tower view; everything `pointer-events:none`, faded
+  with the plan mix (no ground in plan views). Measured on Manyata (paired, one page load, 1440p-sized stage):
+  landscaping adds well under 1 ms a frame at the overview (no trees there), ~2–2.5 ms zoomed in.
 - `renderer/plate-fill.ts` — plate colours; a NEUTRAL base under a flattened plan (azure would tint every status).
 - `renderer/camera-controller.ts` — the glide itself, clock-injected and tested: a user grab mid-glide snaps the plan
   mix to its target (else the picture freezes half massing, half plan).

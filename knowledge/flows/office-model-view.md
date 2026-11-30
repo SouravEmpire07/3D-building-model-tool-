@@ -39,8 +39,9 @@ updated: 2026-11-30
    (`mullionsAlong`) and 2–3 roof plant boxes (`roofBoxes`). Coloured floors keep exact colours, no glass or frames.
    Landscaping (30 Nov 2026, `lib/office/landscape.ts`): the buildings stand on a pale lawn with paved aprons, roads
    (Manyata: the real ones from OpenStreetMap via `office_projects.site_roads`, credited on screen; otherwise one
-   generated perimeter road) and up to 1,200 trees that buildings hide or overlap correctly from every side. Roads,
-   trees and shadows thin out with distance (level of detail) so the overview stays as fast as before.
+   generated perimeter road, never across a building) and up to 1,200 trees that buildings hide or overlap
+   correctly from every side. Trees appear from the first zoom step (hidden while tiny), so the overview stays as
+   fast as before; roads are drawn at their exact foreshortened width.
 6. **Live status** (Phase 6) — the page passes `liveProjectId`; `useOfficeLiveStatus` applies office_units UPDATEs
    from other people as they happen (see [office-public-view](office-public-view.md) step 7). The override map resets
    when the server sends a new scene (e.g. after this user's own status change), so the server value wins. Lease

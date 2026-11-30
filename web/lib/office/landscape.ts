@@ -18,6 +18,8 @@ export const TREE_CAP = 1200;
 const KINDS = new Set<string>(['main', 'street', 'service', 'path']);
 const MAX_ROADS = 5000;
 const MAX_POINTS = 2000;
+/** Total points read from `site_roads` (Manyata has ~1,100): the column is editable JSON, so its size is bounded here. */
+export const MAX_ROAD_POINTS = 20000;
 
 /**
  * Reads `office_projects.site_roads` (`{ source, roads: [{ k, p }] }`, site
@@ -31,6 +33,7 @@ export function parseRoads(raw: unknown, k: number): { roads: Road[]; source: 'o
   const o = raw as { source?: unknown; roads?: unknown };
   if (!Array.isArray(o.roads)) return none;
   const roads: Road[] = [];
+  let total = 0;
   for (const r of o.roads.slice(0, MAX_ROADS)) {
     if (!r || typeof r !== 'object') continue;
     const { k: kind, p } = r as { k?: unknown; p?: unknown };
@@ -46,21 +49,100 @@ export function parseRoads(raw: unknown, k: number): { roads: Road[]; source: 'o
       const last = line[line.length - 1];
       if (!last || last[0] !== pt[0] || last[1] !== pt[1]) line.push(pt);
     }
-    if (ok && line.length >= 2) roads.push({ kind: kind as RoadKind, line });
+    if (!ok || line.length < 2) continue;
+    if (total + line.length > MAX_ROAD_POINTS) break;
+    total += line.length;
+    roads.push({ kind: kind as RoadKind, line });
   }
   return { roads, source: o.source === 'osm' ? 'osm' : null };
+}
+
+type Box = { x0: number; y0: number; x1: number; y1: number };
+
+/** Liang–Barsky: the part of segment a→b inside the box, or null. */
+function clipSegment(a: Pt, b: Pt, box: Box): [Pt, Pt] | null {
+  let t0 = 0;
+  let t1 = 1;
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  for (const [p, q] of [[-dx, a[0] - box.x0], [dx, box.x1 - a[0]], [-dy, a[1] - box.y0], [dy, box.y1 - a[1]]]) {
+    if (p === 0) {
+      if (q < 0) return null;
+      continue;
+    }
+    const t = q / p;
+    if (p < 0) {
+      if (t > t1) return null;
+      if (t > t0) t0 = t;
+    } else {
+      if (t < t0) return null;
+      if (t < t1) t1 = t;
+    }
+  }
+  return [[a[0] + t0 * dx, a[1] + t0 * dy], [a[0] + t1 * dx, a[1] + t1 * dy]];
+}
+
+/**
+ * Stored roads cut to the site rectangle (design: "stored roads are clipped to the site"). A road may leave
+ * and come back, giving several pieces. Bounding the roads here also bounds every later cost (tree rows,
+ * clearance index, drawing) by the site's size, whatever the stored coordinates are.
+ */
+export function clipRoads(roads: Road[], box: Box): Road[] {
+  const inside = (p: Pt) => p[0] >= box.x0 && p[0] <= box.x1 && p[1] >= box.y0 && p[1] <= box.y1;
+  const out: Road[] = [];
+  for (const road of roads) {
+    if (road.line.every(inside)) {
+      out.push(road);
+      continue;
+    }
+    let cur: Pt[] = [];
+    const flush = () => {
+      if (cur.length > 1) out.push({ kind: road.kind, line: cur });
+      cur = [];
+    };
+    for (let i = 0; i + 1 < road.line.length; i++) {
+      const c = clipSegment(road.line[i], road.line[i + 1], box);
+      if (!c) {
+        flush();
+        continue;
+      }
+      const last = cur[cur.length - 1];
+      if (!last || Math.hypot(last[0] - c[0][0], last[1] - c[0][1]) > 1e-9) {
+        flush();
+        cur = [c[0]];
+      }
+      if (Math.hypot(c[1][0] - c[0][0], c[1][1] - c[0][1]) > 1e-9) cur.push(c[1]);
+    }
+    flush();
+  }
+  return out;
 }
 
 const PERIMETER_INSET = 9;
 const PERIMETER_MIN_SIDE = 60;
 
-/** One road just inside the site boundary, for a project with no road data. Null when there is no room. */
-export function perimeterRoad(site: Pt[]): Road | null {
+/**
+ * One road just inside the site boundary, for a project with no road data. Null when there is no room, and
+ * null when it would run under or beside a building (closer than half its width plus the 6 m apron) or lie
+ * inside one: a generated road must never cross a building.
+ */
+export function perimeterRoad(site: Pt[], rings: Pt[][] = []): Road | null {
   if (site.length < 3) return null;
   const { x0, y0, x1, y1 } = bbox(site);
   if (x1 - x0 < PERIMETER_MIN_SIDE || y1 - y0 < PERIMETER_MIN_SIDE) return null;
   const g = PERIMETER_INSET;
-  return { kind: 'street', line: [[x0 + g, y0 + g], [x1 - g, y0 + g], [x1 - g, y1 - g], [x0 + g, y1 - g], [x0 + g, y0 + g]] };
+  const line: Pt[] = [[x0 + g, y0 + g], [x1 - g, y0 + g], [x1 - g, y1 - g], [x0 + g, y1 - g], [x0 + g, y0 + g]];
+  const clear = ROAD_WIDTH.street / 2 + BUILDING_CLEAR;
+  for (const ring of rings) {
+    if (ring.length < 3) continue;
+    if (pointInRing(line[0][0], line[0][1], ring)) return null;
+    for (let i = 0; i + 1 < line.length; i++) {
+      for (let j = 0; j < ring.length; j++) {
+        if (segmentDistance(line[i], line[i + 1], ring[j], ring[(j + 1) % ring.length]) < clear) return null;
+      }
+    }
+  }
+  return { kind: 'street', line };
 }
 
 // ── trees ───────────────────────────────────────────────────────────────────
@@ -91,6 +173,21 @@ function distToSegment(px: number, py: number, a: Pt, b: Pt): number {
   const len2 = dx * dx + dy * dy;
   const t = len2 ? Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / len2)) : 0;
   return Math.hypot(px - (a[0] + t * dx), py - (a[1] + t * dy));
+}
+
+const cross3 = (o: Pt, a: Pt, b: Pt) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+
+/** Shortest distance between segments a→b and c→d (0 when they cross). */
+function segmentDistance(a: Pt, b: Pt, c: Pt, d: Pt): number {
+  const d1 = cross3(c, d, a);
+  const d2 = cross3(c, d, b);
+  const d3 = cross3(a, b, c);
+  const d4 = cross3(a, b, d);
+  if ((d1 > 0) !== (d2 > 0) && (d3 > 0) !== (d4 > 0)) return 0;
+  return Math.min(
+    distToSegment(a[0], a[1], c, d), distToSegment(b[0], b[1], c, d),
+    distToSegment(c[0], c[1], a, b), distToSegment(d[0], d[1], a, b),
+  );
 }
 
 function pointInRing(px: number, py: number, ring: Pt[]): boolean {
@@ -222,9 +319,12 @@ export function plantTrees(site: Pt[], rings: Pt[][], roads: Road[], seed: strin
   return kept.map(({ x, y, r, h }) => ({ x, y, r, h }));
 }
 
-/** Trees vanish when their canopy is only a few pixels across. */
+/**
+ * Trees vanish when their canopy is only a few pixels across: they fade in from 7 px to 10 px. At the overview
+ * (even on a 1440p screen, ~6.5 px) they are hidden, which keeps the overview as fast as before landscaping.
+ */
 export function treeAlpha(canopyPx: number): number {
-  return canopyPx <= 3 ? 0 : canopyPx >= 5 ? 1 : (canopyPx - 3) / 2;
+  return canopyPx <= 7 ? 0 : canopyPx >= 10 ? 1 : (canopyPx - 7) / 3;
 }
 
 // ── depth order ─────────────────────────────────────────────────────────────
@@ -257,11 +357,17 @@ function rayToRing(px: number, py: number, vx: number, vy: number, ring: Pt[]): 
  * stands between it and the camera, and after a building close behind it. Both
  * are decided by what a ray from the trunk actually meets — toward the camera
  * and away from it — so a tree in the notch of an L-shaped building is right
- * from every side. With no building near, plain depth order decides.
+ * from every side. The rays start at the trunk AND at both sides of the canopy
+ * (± its radius across the view): beside the end of a long building the trunk's
+ * own ray can just miss while the canopy still overlaps the building on screen.
+ * With no building near, plain depth order decides.
  */
 export function treeSlots(trees: Tree[], towers: { ring: Pt[]; height: number }[], yaw: number): number[] {
   const vx = Math.sin(yaw);
   const vy = Math.cos(yaw);
+  // Across the view, in the ground plane (perpendicular to the view direction).
+  const ax = Math.cos(yaw);
+  const ay = -Math.sin(yaw);
   const info = towers.map((t) => {
     const b = bbox(t.ring);
     let cx = 0;
@@ -279,13 +385,20 @@ export function treeSlots(trees: Tree[], towers: { ring: Pt[]; height: number }[
     while (slot < info.length && info[slot].depth < d) slot++;
     let lo = 0;
     let hi = info.length;
+    const origins: Pt[] = [
+      [tree.x, tree.y],
+      [tree.x + ax * tree.r, tree.y + ay * tree.r],
+      [tree.x - ax * tree.r, tree.y - ay * tree.r],
+    ];
+    const meets = (dx: number, dy: number, ring: Pt[], within: number) =>
+      origins.some(([ox, oy]) => rayToRing(ox, oy, dx, dy, ring) < within);
     for (let i = 0; i < info.length; i++) {
       const t = info[i];
-      const reach = Math.max(t.front, BEHIND_REACH);
+      const reach = Math.max(t.front, BEHIND_REACH) + tree.r;
       if (tree.x < t.b.x0 - reach || tree.x > t.b.x1 + reach || tree.y < t.b.y0 - reach || tree.y > t.b.y1 + reach) continue;
-      if (rayToRing(tree.x, tree.y, vx, vy, t.ring) < t.front) {
+      if (meets(vx, vy, t.ring, t.front)) {
         if (i < hi) hi = i;                         // the building stands in front: paint the tree first
-      } else if (rayToRing(tree.x, tree.y, -vx, -vy, t.ring) < BEHIND_REACH) {
+      } else if (meets(-vx, -vy, t.ring, BEHIND_REACH)) {
         if (i + 1 > lo) lo = i + 1;                 // the building is just behind: paint the tree after it
       }
     }
@@ -296,56 +409,12 @@ export function treeSlots(trees: Tree[], towers: { ring: Pt[]; height: number }[
 
 // ── shapes for drawing ──────────────────────────────────────────────────────
 
-const CAP_SIDES = 10;
-const JOINT_TURN = 0.14;   // rad (~8°): a gentler bend leaves no visible gap between strips
-
-/** A regular polygon around (cx, cy) with its corners on radius r, wound like `roadPolygons` pieces. */
+/** A regular polygon around (cx, cy) with its corners on radius r (tree shadows), always wound the same way. */
 export function circlePoly(cx: number, cy: number, r: number, n: number): Pt[] {
   const out: Pt[] = [];
   for (let i = 0; i < n; i++) {
     const t = (i / n) * Math.PI * 2;
     out.push([cx + r * Math.cos(t), cy + r * Math.sin(t)]);
   }
-  return out;
-}
-
-/**
- * A road (or any band along a line) as ground-plane polygons `width` wide: one
- * strip per segment, a round cap at each end and a round joint at each real
- * bend. Built in world metres, so the band foreshortens with the ground under
- * the low camera — a screen-space stroke would keep one width in every
- * direction and draw roads running away from the camera too wide. Every piece
- * has the same winding, so drawn as ONE path with SVG's nonzero fill the
- * overlaps fill once instead of cancelling into holes.
- */
-export function roadPolygons(line: Pt[], width: number): Pt[][] {
-  const pts: Pt[] = [];
-  for (const p of line) {
-    const last = pts[pts.length - 1];
-    if (!last || Math.hypot(p[0] - last[0], p[1] - last[1]) > 1e-9) pts.push(p);
-  }
-  if (pts.length < 2) return [];
-  const h = width / 2;
-  // Corners outside the radius, so the cap's flat sides still reach half the width.
-  const capR = h / Math.cos(Math.PI / CAP_SIDES);
-  const out: Pt[][] = [];
-  let prev: Pt | null = null;
-  for (let i = 0; i + 1 < pts.length; i++) {
-    const a = pts[i];
-    const b = pts[i + 1];
-    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const u: Pt = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
-    const nx = -u[1] * h;
-    const ny = u[0] * h;
-    out.push([[a[0] - nx, a[1] - ny], [b[0] - nx, b[1] - ny], [b[0] + nx, b[1] + ny], [a[0] + nx, a[1] + ny]]);
-    if (prev) {
-      const turn = Math.acos(Math.max(-1, Math.min(1, prev[0] * u[0] + prev[1] * u[1])));
-      if (turn > JOINT_TURN) out.push(circlePoly(a[0], a[1], capR, CAP_SIDES));
-    }
-    prev = u;
-  }
-  out.push(circlePoly(pts[0][0], pts[0][1], capR, CAP_SIDES));
-  const end = pts[pts.length - 1];
-  out.push(circlePoly(end[0], end[1], capR, CAP_SIDES));
   return out;
 }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Pt } from './geometry';
 import {
-  circlePoly, parseRoads, perimeterRoad, plantTrees, ROAD_WIDTH, roadPolygons, TREE_CAP, treeAlpha, treeSlots, type Road, type Tree,
+  circlePoly, clipRoads, MAX_ROAD_POINTS, parseRoads, perimeterRoad, plantTrees, ROAD_WIDTH, TREE_CAP, treeAlpha, treeSlots,
+  type Road, type Tree,
 } from './landscape';
 
 const rect = (x0: number, y0: number, x1: number, y1: number): Pt[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
@@ -77,6 +78,64 @@ describe('perimeterRoad (fallback when a project has no road data)', () => {
     expect(perimeterRoad(rect(0, 0, 40, 40))).toBeNull();
     expect(perimeterRoad([])).toBeNull();
   });
+  // Review I4: a generated road must never run under a building.
+  it('keeps clear of buildings: every building stays 6 m plus half the road away from it', () => {
+    const site = rect(-150, -100, 150, 100);
+    const ring = rect(-40, -30, 40, 30);
+    const road = perimeterRoad(site, [ring])!;
+    expect(road).not.toBeNull();
+    for (let i = 0; i + 1 < road.line.length; i++) {
+      for (const p of ring) expect(distToSegment(p, road.line[i], road.line[i + 1])).toBeGreaterThanOrEqual(ROAD_WIDTH.street / 2 + 6);
+    }
+  });
+  it('is not drawn when a building stands where the road would run', () => {
+    expect(perimeterRoad(rect(0, 0, 300, 200), [rect(5, 50, 60, 120)])).toBeNull();
+  });
+  it('is not drawn on a site covered by a building', () => {
+    expect(perimeterRoad(rect(0, 0, 100, 100), [rect(-5, -5, 105, 105)])).toBeNull();
+  });
+});
+
+describe('clipRoads (stored roads are clipped to the site)', () => {
+  const box = { x0: 0, y0: 0, x1: 100, y1: 80 };
+  it('keeps a road inside the site as it is', () => {
+    const roads: Road[] = [{ kind: 'main', line: [[10, 10], [50, 40], [90, 20]] }];
+    expect(clipRoads(roads, box)).toEqual(roads);
+  });
+  it('drops a road entirely outside the site', () => {
+    expect(clipRoads([{ kind: 'street', line: [[150, 10], [300, 40]] }], box)).toEqual([]);
+  });
+  it('cuts a road that crosses the boundary at the boundary', () => {
+    expect(clipRoads([{ kind: 'service', line: [[-50, 40], [50, 40]] }], box)).toEqual([{ kind: 'service', line: [[0, 40], [50, 40]] }]);
+  });
+  it('splits a road that leaves the site and comes back', () => {
+    const out = clipRoads([{ kind: 'street', line: [[20, 70], [50, 120], [80, 70]] }], box);
+    expect(out).toHaveLength(2);
+    for (const r of out) for (const [x, y] of r.line) {
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(x).toBeLessThanOrEqual(100);
+      expect(y).toBeGreaterThanOrEqual(0);
+      expect(y).toBeLessThanOrEqual(80);
+    }
+  });
+  it('clips an absurdly long road without trouble', () => {
+    const t0 = performance.now();
+    const out = clipRoads([{ kind: 'main', line: [[50, 40], [1e9, 1e9]] }], box);
+    expect(performance.now() - t0).toBeLessThan(50);
+    expect(out).toHaveLength(1);
+    expect(out[0].line[1][0]).toBeCloseTo(90, 6); // leaves through the bottom edge (y = 80)
+    expect(out[0].line[1][1]).toBeCloseTo(80, 6);
+  });
+});
+
+describe('parseRoads point budget', () => {
+  it('stops reading roads once the total point budget is spent', () => {
+    const line = Array.from({ length: 1000 }, (_, i) => [i, i % 2]);
+    const raw = { source: 'osm', roads: Array.from({ length: 40 }, () => ({ k: 'street', p: line })) };
+    const { roads } = parseRoads(raw, 1);
+    expect(roads.reduce((n, r) => n + r.line.length, 0)).toBeLessThanOrEqual(MAX_ROAD_POINTS);
+    expect(roads.length).toBe(Math.floor(MAX_ROAD_POINTS / 1000));
+  });
 });
 
 describe('plantTrees', () => {
@@ -140,9 +199,11 @@ describe('plantTrees', () => {
 });
 
 describe('treeAlpha (trees vanish when tiny on screen)', () => {
-  it('hides a canopy under 3 px', () => expect(treeAlpha(2.9)).toBe(0));
-  it('shows a canopy from 5 px', () => expect(treeAlpha(5)).toBe(1));
-  it('fades between', () => expect(treeAlpha(4)).toBeCloseTo(0.5, 9));
+  // Review I6: at the overview on a large screen a canopy is ~6.5 px and 1,200 dots cost ~0.9 ms a frame,
+  // breaking the design's "no slower overview"; trees now appear from ~7 px, on the first zoom step.
+  it('hides a canopy under 7 px', () => expect(treeAlpha(6.9)).toBe(0));
+  it('shows a canopy from 10 px', () => expect(treeAlpha(10)).toBe(1));
+  it('fades between', () => expect(treeAlpha(8.5)).toBeCloseTo(0.5, 9));
 });
 
 describe('treeSlots (trees painted in depth order with the buildings)', () => {
@@ -168,6 +229,15 @@ describe('treeSlots (trees painted in depth order with the buildings)', () => {
     // Camera toward -x (yaw -90°): the front wing stands between the tree and the camera.
     expect(treeSlots([tree(25, 20)], [ell], -Math.PI / 2)).toEqual([0]);
   });
+  // Review I5: a long building whose end the trunk's own ray just misses still overlaps the canopy on screen.
+  it('paints a tree beside the far end of a long building in front of it', () => {
+    const long = { ring: rect(-10, -100, 10, 100), height: 40 };
+    expect(treeSlots([tree(17, -90)], [long], Math.PI / 6)).toEqual([1]);
+  });
+  it('paints a tree beside the near end of a long building behind it', () => {
+    const long = { ring: rect(-10, -100, 10, 100), height: 40 };
+    expect(treeSlots([tree(-17, 90)], [long], Math.PI / 6)).toEqual([0]);
+  });
   it('a tree far from every building falls back to plain depth order', () => {
     const far = { ring: rect(0, -400, 40, -370), height: 40 };
     const near = { ring: rect(0, 300, 40, 330), height: 40 };
@@ -181,39 +251,9 @@ describe('treeSlots (trees painted in depth order with the buildings)', () => {
 });
 
 const area2 = (p: Pt[]) => p.reduce((s, [x, y], i) => { const [u, v] = p[(i + 1) % p.length]; return s + x * v - u * y; }, 0);
-const inAny = (p: Pt, polys: Pt[][]) => polys.some((poly) => inside(p, poly));
-
-describe('roadPolygons (a road as filled shapes, so it foreshortens like the ground)', () => {
-  it('gives every piece the same winding, so overlapping pieces fill once instead of cancelling', () => {
-    const polys = roadPolygons([[0, 0], [30, 0], [30, 25], [5, 40]], 8);
-    expect(polys.length).toBeGreaterThan(3);
-    for (const poly of polys) expect(area2(poly)).toBeGreaterThan(0);
-  });
-  it('a straight road is one strip with a round cap at each end', () => {
-    expect(roadPolygons([[0, 0], [50, 0]], 6)).toHaveLength(3);
-  });
-  it('adds a joint where the road turns, none where it runs nearly straight', () => {
-    expect(roadPolygons([[0, 0], [50, 0], [50, 50]], 6)).toHaveLength(2 + 2 + 1);
-    expect(roadPolygons([[0, 0], [50, 0], [100, 3]], 6)).toHaveLength(2 + 2);
-  });
-  it('covers the road to half its width on both sides, and nothing beyond', () => {
-    const line: Pt[] = [[0, 0], [40, 0], [40, 30]];
-    const polys = roadPolygons(line, 10);
-    for (const p of [[20, 4.5], [20, -4.5], [40, 0], [44.5, 15], [35.5, 15], [43, -3], [0, 0]] as Pt[]) {
-      expect(inAny(p, polys)).toBe(true);
-    }
-    for (const p of [[20, 5.6], [20, -5.6], [45.6, 15], [34.4, 15], [-5.6, 0], [20, 15]] as Pt[]) {
-      expect(inAny(p, polys)).toBe(false);
-    }
-  });
-  it('ignores repeated points and returns nothing for a road without length', () => {
-    expect(roadPolygons([[0, 0], [0, 0], [20, 0]], 6)).toHaveLength(3);
-    expect(roadPolygons([[3, 3], [3, 3]], 6)).toEqual([]);
-  });
-});
 
 describe('circlePoly', () => {
-  it('is a polygon around the centre at the radius, wound like the road pieces', () => {
+  it('is a polygon around the centre at the radius, always wound the same way', () => {
     const c = circlePoly(10, -4, 3, 8);
     expect(c).toHaveLength(8);
     for (const [x, y] of c) expect(Math.hypot(x - 10, y + 4)).toBeCloseTo(3, 9);

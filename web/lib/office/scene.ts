@@ -1,6 +1,6 @@
 import type { OfficeFitOut, OfficeModel, OfficeRentBasis, OfficeStatus, OfficeUnitType } from '@/types/office';
 import { bbox, ensureCCW, scalePoly, translatePoly, type Pt } from './geometry';
-import { parseRoads, perimeterRoad, plantTrees, type Road, type Tree } from './landscape';
+import { clipRoads, parseRoads, perimeterRoad, plantTrees, type Road, type Tree } from './landscape';
 import { floorTally, type Tally } from './status';
 
 /**
@@ -168,9 +168,11 @@ export function buildScene(m: OfficeModel): Scene {
     floors: t.floors.map((f) => ({ ...f, ring: shift(f.ring), units: f.units.map((u) => ({ ...u, poly: shift(u.poly) })) })),
   }));
 
-  const stored = parseRoads(m.office.site_roads, k);
-  const fallback = stored.roads.length === 0 && towers.length > 0 ? perimeterRoad(site) : null;
-  const roads = (stored.roads.length ? stored.roads : fallback ? [fallback] : [])
+  // Stored roads are clipped to the site (it is always a rectangle); a road wholly outside it is dropped.
+  const parsed = parseRoads(m.office.site_roads, k);
+  const stored = clipRoads(parsed.roads, sb);
+  const fallback = stored.length === 0 && towers.length > 0 ? perimeterRoad(site, outlinesOf(towers)) : null;
+  const roads = (stored.length ? stored : fallback ? [fallback] : [])
     .map((r) => ({ kind: r.kind, line: shift(r.line) }));
   const shiftedSite = shift(site);
   return {
@@ -179,7 +181,7 @@ export function buildScene(m: OfficeModel): Scene {
     towers: shiftedTowers,
     roads,
     trees: plantTrees(shiftedSite, outlinesOf(shiftedTowers), roads, m.project.id),
-    roadsSource: stored.roads.length ? stored.source : null,
+    roadsSource: stored.length ? parsed.source : null,
   };
 }
 
