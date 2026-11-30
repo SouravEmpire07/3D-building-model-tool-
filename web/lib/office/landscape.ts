@@ -1,3 +1,4 @@
+import { ELEV_MIN } from './camera';
 import { bbox, type Pt } from './geometry';
 
 /**
@@ -329,7 +330,10 @@ export function treeAlpha(canopyPx: number): number {
 
 // ── depth order ─────────────────────────────────────────────────────────────
 
-const BEHIND_REACH = 20;   // a tree's canopy can cover a building this close behind it
+/** Ground distance a height can hide (or cover) along the view at the lowest camera tilt: height × cot(ELEV_MIN). */
+const LOW_VIEW = 1 / Math.tan(ELEV_MIN);
+/** A canopy can cover a building this close behind its trunk: the tallest tree (10 m) seen at the lowest tilt, plus the widest canopy (4 m). */
+const BEHIND_REACH = 10 * LOW_VIEW + 4 + 1;
 
 /** Distance along the ray p + t·(vx, vy), t > 0, to its first crossing of the ring; Infinity when it misses. */
 function rayToRing(px: number, py: number, vx: number, vy: number, ring: Pt[]): number {
@@ -390,8 +394,8 @@ export function treePlacement(
     let cy = 0;
     for (const [x, y] of t.ring) { cx += x; cy += y; }
     const n = t.ring.length || 1;
-    // A building hides the ground behind it for roughly its own height (camera never lower than ~35°).
-    const front = t.height * 1.4 + 12;
+    // A building hides the ground behind it up to its height × cot(tilt); reach for the lowest tilt the camera allows.
+    const front = t.height * LOW_VIEW + 12;
     return { ring: t.ring, b, front, depth: (cx / n) * vx + (cy / n) * vy };
   });
 

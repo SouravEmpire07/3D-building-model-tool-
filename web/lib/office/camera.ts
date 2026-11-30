@@ -1,8 +1,12 @@
 import { project, type Camera, type Viewport } from './projection';
 
-/** Elevation per view, from the reference: the floor and unit views look almost straight down. */
-export const ELEV = { compound: 0.70, tower: 0.75, floor: 1.495, unit: 1.535 } as const;
-export const ELEV_MIN = 0.62;
+/**
+ * Elevation per view, from the reference: the floor and unit views look almost straight down. The overview
+ * (~33°) and tower view (~36°) are low so buildings feel tall (owner, 30 Nov 2026: "a little lower"; was 40° / 43°).
+ * ELEV_MIN (~26°) is how far a drag can tilt down; the tree rules in landscape.ts derive their reach from it.
+ */
+export const ELEV = { compound: 0.58, tower: 0.63, floor: 1.495, unit: 1.535 } as const;
+export const ELEV_MIN = 0.45;
 export const ELEV_MAX = 1.553;
 export const ZOOM_MIN = 0.05;
 export const ZOOM_MAX = 170;

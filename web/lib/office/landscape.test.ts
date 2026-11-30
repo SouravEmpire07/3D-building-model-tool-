@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ELEV_MIN } from './camera';
 import type { Pt } from './geometry';
 import {
   centreHidden, circlePoly, clipRoads, MAX_ROAD_POINTS, parseRoads, perimeterRoad, plantTrees, ROAD_WIDTH, TREE_CAP, treeAlpha, treePlacement,
@@ -302,4 +303,15 @@ describe('centreHidden (is a tree out of sight behind a building, at this camera
     expect(centreHidden(tree, [{ tower: 0, dist: 40 }], heights, 1.2)).toBe(false);
   });
   it('is in view with nothing in front', () => expect(centreHidden(tree, [], heights, 0.7)).toBe(false));
+});
+
+describe('tree order at the lowest camera tilt', () => {
+  // A lower camera sees less over buildings: a 40 m building hides a tree 70 m behind it once the camera can
+  // tilt down to ELEV_MIN, so the tree rules must reach that far.
+  it('counts a tall building far in front of a tree when the camera can tilt low enough for it to hide the tree', () => {
+    const tree: Tree = { x: 20, y: -70, r: 3, h: 8 };
+    const p = treePlacement([tree], [{ ring: rect(0, 0, 40, 30), height: 40 }], 0);
+    expect(p.behind).toEqual([[{ tower: 0, dist: 70 }]]);
+    expect(centreHidden(tree, p.behind[0], [40], ELEV_MIN)).toBe(true);
+  });
 });

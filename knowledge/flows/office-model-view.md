@@ -29,7 +29,9 @@ updated: 2026-11-30
    tower → tower view (floor bars), plate or floor-list item → floor plan (yaw squares to the nearest 0°), unit → card.
    Escape = `back`; breadcrumb jumps to any level. A drag moves the model; right-drag or Shift + drag turns and tilts
    it; the wheel and a pinch zoom toward the pointer / finger midpoint, and a two-finger twist turns it (`panBy`,
-   `orbitAt`, `zoomAt`, `keepInside` in `lib/office/projection.ts`; moves are kept over the site). Camera: overview ~40° down (`ELEV.compound` 0.70), tower ~43° (0.75).
+   `orbitAt`, `zoomAt`, `keepInside` in `lib/office/projection.ts`; moves are kept over the site). Camera: overview ~33° down (`ELEV.compound` 0.58), tower ~36° (0.63), a drag can tilt down to ~26° (`ELEV_MIN`
+   0.45); lowered from 40° / 43° / 35° on 30 Nov 2026 (owner: "a little lower"). The tree rules in `landscape.ts`
+   derive their reach from `ELEV_MIN` (a lower camera sees less over buildings), so lowering it further needs no other change.
    Look (27 Nov 2026, `lib/office/facade.ts`): walls lit by one fixed sun, a glass band per floor that fades out below
    ~6 px on screen, light roofs with a parapet edge, soft ground shadows, sky gradient. Floors are painted bottom to top
    as walls → windows → plate; a hovered or tinted floor colours its walls, and a wall click opens its floor. True
