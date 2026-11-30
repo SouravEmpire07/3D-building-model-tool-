@@ -6,7 +6,7 @@ summary: Root layout, global design tokens and shell CSS, root 404, favicon, nex
 pattern: none
 files: [web/app/layout.tsx, web/app/globals.css, web/app/icon.svg, web/app/not-found.tsx, web/next.config.ts, web/lib/format.ts, web/lib/device-id.ts, web/vercel.json]
 used_by: [modules/platform-console, modules/admin-shell, modules/public-site, modules/marketing, modules/project-map, modules/admin-inventory, flows/subscription-lifecycle]
-updated: 2026-11-23
+updated: 2026-12-01
 ---
 
 # App shell, global CSS, CSP and small utilities
@@ -32,7 +32,8 @@ updated: 2026-11-23
   (`includeSubDomains`) and the CSP. CSP: `script-src 'self' 'unsafe-inline'
   challenges.cloudflare.com` (inline needed for RSC payload; a nonce would force every route
   dynamic), `style-src 'unsafe-inline'` + Google Fonts, `img-src https:` (admin artwork may be
-  anywhere), `connect-src` Supabase https+wss, Maptiler, `router.project-osrm.org`, Turnstile;
+  anywhere), `connect-src` Supabase https+wss, Maptiler, `router.project-osrm.org`, `tiles.openfreemap.org` (the office
+  View in Map street map), Turnstile;
   `worker-src blob:` (MapLibre), `object-src 'none'`, `frame-ancestors 'self'`. Also
   `allowedDevOrigins` for `*.localhost` / `*.*.localhost` and `images.remotePatterns` for
   `*.supabase.co/storage/v1/object/public/**`.
@@ -43,7 +44,8 @@ updated: 2026-11-23
 
 ## Invariants and gotchas
 - Any new external origin must be added to the matching CSP list or it fails in production only.
-  Dropping `router.project-osrm.org` silently kills landmark routing.
+  Dropping `router.project-osrm.org` silently kills landmark routing; dropping `tiles.openfreemap.org` blanks the
+  office View in Map street map (the park model still draws).
 - `lib/format.ts` `rate()` has no callers (dead export).
 - `lib/device-id.ts`'s comment says the server combines the id with IP, phone and CAPTCHA; the
   server ignores it ([api-public](api-public.md)).

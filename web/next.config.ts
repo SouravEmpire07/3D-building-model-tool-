@@ -70,8 +70,12 @@ const csp = [
   // *.maptiler.com         — belt and braces for style-referenced CDN hosts.
   // router.project-osrm.org— landmark driving distances/routes
   //                          (lib/map/landmark-routing.ts, which says so itself).
+  // tiles.openfreemap.org  — the free street map under the office View in Map
+  //                          page: style, vector tiles, glyphs, sprites and
+  //                          shaded relief all come from this one host
+  //                          (components/office/map/parallel-map.ts).
   // challenges.cloudflare.com — Turnstile's own verification XHRs.
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.maptiler.com https://*.maptiler.com https://router.project-osrm.org https://challenges.cloudflare.com",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.maptiler.com https://*.maptiler.com https://router.project-osrm.org https://tiles.openfreemap.org https://challenges.cloudflare.com",
 
   // The app embeds no iframes of its own; Turnstile renders one.
   "frame-src 'self' https://challenges.cloudflare.com",

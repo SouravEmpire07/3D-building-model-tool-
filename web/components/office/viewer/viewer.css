@@ -116,3 +116,13 @@
 @media (max-width: 720px) { .ov-card-wide { width: auto; max-height: calc(100% - 84px); } }
 .ov-home { font-size: 12.5px; font-weight: 600; color: var(--ov-ink, #242424); text-decoration: none; }
 .ov-home:hover { text-decoration: underline; }
+
+/* View in Map (design 2026-12-01): the free street map shows through a transparent stage; inside the park the SVG
+   draws the 3D view's own ground on top of it. Two-class selectors on purpose: maplibre-gl.css sets
+   `.maplibregl-map { position: relative }` at one class, and bundle order would otherwise decide. */
+.ov-root.ov-on-map { background: #f8f4f0; }
+.ov-on-map .ov-stage { background: transparent; }
+.ov-root .ov-map { position: absolute; inset: 0; pointer-events: none; }
+.ov-map-credit { position: absolute; right: 8px; bottom: 1px; z-index: 2; margin: 0; padding: 0 4px; font-size: 9.5px; line-height: 12px; color: var(--ov-muted); background: rgba(255, 250, 245, 0.8); border-radius: 3px; white-space: nowrap; }
+.ov-map-credit a { color: inherit; text-decoration: none; }
+.ov-map-credit a:hover { color: var(--ov-ink); text-decoration: underline; }

@@ -14,6 +14,7 @@ files:
   - web/components/office/
   - web/app/(admin)/admin/(dash)/projects/[id]/office/page.tsx
   - web/app/(admin)/admin/(dash)/projects/[id]/office/edit/page.tsx
+  - web/app/(admin)/admin/(dash)/projects/[id]/office/map/page.tsx
   - supabase/migrations/20261124120000_office_editor_site.sql
   - supabase/migrations/20261124121000_office_editor_towers.sql
   - supabase/tests/office_phase3_checks.sql
@@ -169,6 +170,26 @@ towers and floors; Phase 4 units, status and leases; Phase 5 (25 Nov 2026) the p
 ### Viewer (`web/components/office/`)
 - Staff 3D view (`projects/[id]/office`) reads `?tower=` → `OfficeViewer initialTowerId` → `viewForTower`: opens
   framed on that tower; an unknown id opens the compound. View in Map links its towers here.
+- View in Map (`projects/[id]/office/map`, staff only, same access as the 3D view; design
+  `docs/superpowers/specs/2026-12-01-office-map-view-design.md`). It needs `projects.geo_bounds` + the site
+  frame size (else 404); it loads the model WITHOUT private data. The server converts the scene once
+  (`sceneToMapFrame`, `clipToPark(parkBoundary(...))`).
+  - `map/OfficeMapShell.tsx` is the `ssr:false` client shell. `map/OfficeMapView.tsx` puts a MapLibre map
+    (OpenFreeMap Liberty, `interactive: false`, no attribution control) under `SvgScene` and mirrors OUR camera
+    onto it on every frame: `jumpTo(mapCamera(...))`, then a synchronous `redraw()` once per task (a
+    microtask), so map and model never drift and two fingers do not redraw the map twice a frame.
+  - `map/parallel-map.ts` `prepareParallelMap(map, park)` runs on `style.load`:
+    - `setVerticalFieldOfView(0.1)` (no perspective) AND `calculateTileZoom = (z) => z` on every source. Without
+      the hook, MapLibre loads zoom 8–12 tiles at a narrow lens and the street map goes blank.
+    - Removes `building-3d` and keeps the flat `building` layer at zoom 13–24.
+    - Adds a lawn-coloured park mask as the TOP map layer. `LAWN` is exported from `svg-renderer.ts`; the lawn
+      is painted at 0.95 opacity, and without the mask map labels ghost through.
+  - `SvgScene` takes an optional `getBox` (pan limit): the park box + 3 km. Our own credit line links
+    OpenFreeMap / OpenMapTiles / OpenStreetMap; the page needs `tiles.openfreemap.org` in the prod CSP.
+  - A style that fails before `style.load` shows "Street map unavailable — showing the model only".
+  - Checked in Chrome on 1 Dec 2026: roads continue across the park edge at the overview, close up, at the lowest
+    angle, rotated, and after a resize. Drag cost here (dev build) is about 27 ms of SVG plus about 8 ms of map
+    per frame.
 - `renderer/svg-renderer.ts` — imperative, pooled SVG (no per-frame React render); notice = hatch pattern.
   Landscaping (30 Nov 2026): ground layer = lawn (pale greyed `#e1e7d4`, never near Available `#22c55e`) → paved
   aprons (each footprint filled and stroked ~12 m wide, round joins) → roads → dashed centre line on main roads (from

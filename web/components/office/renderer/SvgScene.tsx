@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { siteBox, type Viewport } from '@/lib/office/projection';
+import { siteBox, type GroundBox, type Viewport } from '@/lib/office/projection';
 import { SvgRenderer } from './svg-renderer';
 import type { RenderInput } from './types';
 import type { CameraController } from './use-camera';
@@ -12,18 +12,20 @@ import type { CameraController } from './use-camera';
  * re-renders per frame.
  */
 export default function SvgScene({
-  input, camera, onTap, onResize,
+  input, camera, onTap, onResize, getBox,
 }: {
   input: Omit<RenderInput, 'camera' | 'planMix'>;
   camera: CameraController;
   onTap: (x: number, y: number) => void;
   onResize: (vp: Viewport) => void;
+  /** Where user moves may take the camera; defaults to the site. View in Map lets it roam past the park. */
+  getBox?: () => GroundBox | null;
 }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const renderer = useRef<SvgRenderer | null>(null);
-  const latest = useRef({ input, onTap, onResize });
-  latest.current = { input, onTap, onResize };
+  const latest = useRef({ input, onTap, onResize, getBox });
+  latest.current = { input, onTap, onResize, getBox };
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -41,7 +43,11 @@ export default function SvgScene({
     });
     ro.observe(stage);
     const unsub = camera.subscribe(draw);
-    const unbind = camera.bind(stage, (x, y) => latest.current.onTap(x, y), () => siteBox(latest.current.input.scene.site));
+    const unbind = camera.bind(
+      stage,
+      (x, y) => latest.current.onTap(x, y),
+      () => (latest.current.getBox ? latest.current.getBox() : siteBox(latest.current.input.scene.site)),
+    );
     return () => {
       ro.disconnect();
       unsub();

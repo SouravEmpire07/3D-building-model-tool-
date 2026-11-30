@@ -45,6 +45,9 @@ const C = {
   shadow: '#2f3642',
 };
 
+/** The lawn's fill; the View in Map page masks its street map with it so map and lawn read as one surface. */
+export const LAWN = C.lawn;
+
 /** Every attribute a pooled path may carry, reset on each use so a reused element never keeps a stale pick target. */
 const PATH_DEFAULTS: Record<string, string> = {
   fill: 'none', stroke: 'none', 'stroke-width': '0', 'stroke-opacity': '1', 'fill-opacity': '1', opacity: '1',
