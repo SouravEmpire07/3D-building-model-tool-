@@ -8,7 +8,7 @@ const unit = (id: string, status: OfficeStatus) => ({ id, identifier: id, status
 const floor = (id: string, units: SceneUnit[]) =>
   ({ id, level: 0, label: 'G', units, tally: floorTally(units.map((u) => u.status)) }) as unknown as SceneFloor;
 const scene = (): Scene => ({
-  name: 'Park', site: [], roads: [], trees: [], roadsSource: null,
+  name: 'Park', origin: [0, 0], site: [], roads: [], trees: [], roadsSource: null,
   towers: [{ id: 't1', name: 'T1', blockName: null, ring: [], height: 8, floorH: 4,
     floors: [floor('f0', [unit('u1', 'available'), unit('u2', 'available')]), floor('f1', [unit('u3', 'occupied')])] }],
 });

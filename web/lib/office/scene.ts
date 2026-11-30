@@ -62,6 +62,8 @@ export type SceneTower = {
 
 export type Scene = {
   name: string;
+  /** The site-metre point placed at the origin (the site box centre); [0, 0] for an empty site. */
+  origin: Pt;
   site: Pt[];
   towers: SceneTower[];
   /** Road centre lines in metres, centred like everything else. */
@@ -157,7 +159,7 @@ export function buildScene(m: OfficeModel): Scene {
   // The camera orbits the world origin, so put the site's centre there:
   // otherwise one drag swings the compound around its corner and off-screen.
   const site = siteOf(m, towers, k);
-  if (site.length === 0) return { name: m.project.name, site, towers, roads: [], trees: [], roadsSource: null };
+  if (site.length === 0) return { name: m.project.name, origin: [0, 0], site, towers, roads: [], trees: [], roadsSource: null };
   const sb = bbox(site);
   const cx = (sb.x0 + sb.x1) / 2;
   const cy = (sb.y0 + sb.y1) / 2;
@@ -177,6 +179,7 @@ export function buildScene(m: OfficeModel): Scene {
   const shiftedSite = shift(site);
   return {
     name: m.project.name,
+    origin: [cx, cy],
     site: shiftedSite,
     towers: shiftedTowers,
     roads,

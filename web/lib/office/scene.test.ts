@@ -33,6 +33,18 @@ function model(over: Partial<OfficeModel> = {}): OfficeModel {
 }
 
 describe('buildScene', () => {
+  it('records the site-metre point it placed at the origin (the View in Map page needs it)', () => {
+    const s = buildScene(model());
+    const sb = bbox(s.site);
+    expect((sb.x0 + sb.x1) / 2).toBeCloseTo(0, 9);
+    expect((sb.y0 + sb.y1) / 2).toBeCloseTo(0, 9);
+    // The footprint starts at site px (0, 0): metres (0, 0) before the shift, so it now sits at -origin.
+    const tb = bbox(s.towers[0].ring);
+    expect(tb.x0 + s.origin[0]).toBeCloseTo(0, 9);
+    expect(tb.y0 + s.origin[1]).toBeCloseTo(0, 9);
+    expect(buildScene(model({ buildings: [] })).origin).toEqual([0, 0]);
+  });
+
   it('carries the asking deposit (months) onto the unit, null without an office row', () => {
     const s = buildScene(model({ officeUnits: [{ unit_id: 'u1', office_status: 'available', unit_type: 'suite', asking_deposit: 6 } as unknown as OfficeUnit] }));
     const units = s.towers[0].floors.flatMap((f) => f.units);

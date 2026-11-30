@@ -34,7 +34,7 @@ files:
 tables: [public.office_projects, public.office_blocks, public.office_buildings, public.office_floors, public.office_units, public.office_leases, public.office_lease_documents, public.projects]
 depends_on: [decisions/data-access-patterns, modules/db-functions, modules/lib-auth, modules/lib-supabase]
 used_by: [flows/create-and-publish-project, flows/office-model-view, flows/office-edit-model, flows/office-units-leases, flows/office-public-view, modules/admin-projects]
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # Managed office
@@ -106,6 +106,17 @@ towers and floors; Phase 4 units, status and leases; Phase 5 (25 Nov 2026) the p
   the first corner or Enter, Backspace undoes, Escape cancels; two-point scale).
 - Scene rule since Phase 3: each floor has its own `ring` (own `floors.outline`, else the footprint) and `z0..z`
   stacked from `office_floors.floor_height_m` (else the tower's height), counting the floors that exist.
+- View in Map maths (design `docs/superpowers/specs/2026-12-01-office-map-view-design.md`):
+  - `Scene.origin` is the site-metre point `buildScene` put at the origin (the site box centre).
+  - `map-frame.ts`: `makeMapFrame({geo, sitePx, k, origin})` converts scene metres to "map metres" (Web
+    Mercator distance from the origin, scaled at its latitude) and back to lng/lat; `sceneToMapFrame` converts
+    a whole scene once (heights untouched); `mapCamera(cam, frame)` gives MapLibre's centre / zoom
+    (`log2(zoom·C·cos φ0 / 512)`, φ0 fixed at the origin) / bearing `−yaw` / pitch `90° − elev`.
+    Manyata's seed measured a degree of latitude as 110 540 m where the map uses 111 319.49 m, so its map
+    frame is ~0.7 % longer north–south; skipping the conversion leaves towers up to ~7 px off.
+  - `park.ts`: `parkBoundary(towers, 30)` = convex hull of every outline grown 30 m (corner arcs drawn just
+    outside the circle, so nothing is closer than the margin); `clipToPark` makes it the site, cuts roads
+    to it (Cyrus–Beck) and keeps the trees inside.
 
 ### Editor (`web/components/admin/office/editor/`, route `projects/[id]/office/edit`)
 - `OfficeEditor` — one workspace (design D1): pad + toolbar + tabs Site / Buildings / Tower / Floors. Holds the
