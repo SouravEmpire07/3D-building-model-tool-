@@ -29,6 +29,8 @@ type Props = {
   height: number;
   imageUrl: string | null;
   mPerPx: number;
+  /** Metres per pixel DOWN the pad when it differs from across (a floor plan stretched to its outline). */
+  mPerPxY?: number;
   outlines: PadOutline[];
   editing: Pt[] | null;
   state: EditorState;
@@ -179,7 +181,7 @@ export default function ShapePad(p: Props) {
 
   const m = `matrix(${v.scale},0,0,${v.scale},${vw / 2 - v.cx * v.scale},${vh / 2 - v.cy * v.scale})`;
   const pts = (ring: Pt[]) => ring.map(([x, y]) => `${x},${y}`).join(' ');
-  const grid = gridLines(p.width, p.height, p.mPerPx);
+  const grid = gridLines(p.width, p.height, p.mPerPx, p.mPerPxY ?? p.mPerPx);
 
   return (
     <div
@@ -266,12 +268,13 @@ export default function ShapePad(p: Props) {
   );
 }
 
-/** Grid lines every 10 m (strong every 50 m), at most 400, as [x1,y1,x2,y2,strong]. */
-function gridLines(w: number, h: number, mPerPx: number): [number, number, number, number, boolean][] {
-  const step = 10 / mPerPx;
-  if (!(step > 0) || w / step + h / step > 400) return [];
+/** Grid lines every 10 m (strong every 50 m), at most 400, as [x1,y1,x2,y2,strong]; x and y may differ in scale. */
+function gridLines(w: number, h: number, mx: number, my: number): [number, number, number, number, boolean][] {
+  const sx = 10 / mx;
+  const sy = 10 / my;
+  if (!(sx > 0) || !(sy > 0) || w / sx + h / sy > 400) return [];
   const out: [number, number, number, number, boolean][] = [];
-  for (let i = 1; i * step < w; i++) out.push([i * step, 0, i * step, h, i % 5 === 0]);
-  for (let i = 1; i * step < h; i++) out.push([0, i * step, w, i * step, i % 5 === 0]);
+  for (let i = 1; i * sx < w; i++) out.push([i * sx, 0, i * sx, h, i % 5 === 0]);
+  for (let i = 1; i * sy < h; i++) out.push([0, i * sy, w, i * sy, i % 5 === 0]);
   return out;
 }

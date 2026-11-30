@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { type NextRequest, NextResponse } from 'next/server';
-import { ALL_BUCKETS, type Bucket } from '@/lib/storage';
+import { PURGE_BUCKETS } from '@/lib/storage';
 import type { CompanySubscription, Database } from '@/types/db';
 
 /**
@@ -53,7 +53,7 @@ type Db = ReturnType<typeof serviceClient>;
  * Every object under a prefix, walked breadth-first — storage `list` returns one
  * level at a time, and a folder is an entry whose `id` is null.
  */
-async function listPrefix(db: Db, bucket: Bucket, prefix: string): Promise<string[]> {
+async function listPrefix(db: Db, bucket: string, prefix: string): Promise<string[]> {
   const files: string[] = [];
   const dirs: string[] = [prefix];
 
@@ -74,10 +74,10 @@ async function listPrefix(db: Db, bucket: Bucket, prefix: string): Promise<strin
   return files;
 }
 
-/** Empties `{companyId}/…` in all four buckets. Throws if anything refuses. */
+/** Empties `{companyId}/…` in every bucket a company owns, lease documents included. Throws if anything refuses. */
 async function purgeStorage(db: Db, companyId: string): Promise<number> {
   let removed = 0;
-  for (const bucket of ALL_BUCKETS) {
+  for (const bucket of PURGE_BUCKETS) {
     const files = await listPrefix(db, bucket, companyId);
     for (let i = 0; i < files.length; i += 100) {
       const chunk = files.slice(i, i + 100);

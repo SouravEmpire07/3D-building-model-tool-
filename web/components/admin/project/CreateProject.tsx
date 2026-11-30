@@ -45,10 +45,11 @@ const TYPES: { value: Kind | 'commercial'; label: string; note: string; ready: b
  * tower's 3rd floor flat 302 the same address. So it is seeded per kind here
  * and edited later, where it can be seen against real units.
  */
-const PATTERN: Record<Kind, string> = {
+const PATTERN: Record<Exclude<Kind, 'managed_office'>, string> = {
   plotted: '{number}',
   apartment: '{building}-{floor}{number}',
-  managed_office: '{building}-{floor}{number}',
+  // No managed_office entry: office projects are created by public.office_create_project, which sets their own
+  // pattern ('{number}' — an office unit's number already reads CODE-FFNN).
 };
 
 /**

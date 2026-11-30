@@ -6,11 +6,11 @@ import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { bbox, polygonArea, type Pt } from '@/lib/office/geometry';
 import { OFFICE_STATUS_COLOR } from '@/lib/office/status';
 import { statusAdvice, type Advice } from '@/lib/office/status-advice';
-import { outlineToPlan } from '@/lib/office/units';
+import { outlineToPlan, unitNumberPart } from '@/lib/office/units';
 import { safeAction } from '@/lib/office/safe-action';
 import { updateUnitShapeAction } from '@/server/office/actions/office-units.actions';
 import { closedOutline, initialEditor, reduce, type Tool } from '@/lib/office/editor-state';
-import { growSpace, parsePreset, tapSelection, type PresetText, unitsTowerOnOpen } from '@/lib/office/editor-rules';
+import { growSpace, parsePreset, tapSelection, type PresetText, unitsTowerOnOpen, presetRing } from '@/lib/office/editor-rules';
 import type { Unit } from '@/types/db';
 import type { OfficeLease, OfficeLeaseDocument, OfficeModel } from '@/types/office';
 import LeasePanel from './LeasePanel';
@@ -21,7 +21,7 @@ import OfficeFloorList from './OfficeFloorList';
 import ShapePad, { type PadOutline } from './ShapePad';
 import SiteSetup, { type PendingImport } from './SiteSetup';
 import Toolbar from './Toolbar';
-import TowerPanel, { DEFAULT_PRESET, presetRing } from './TowerPanel';
+import TowerPanel, { DEFAULT_PRESET } from './TowerPanel';
 import './editor.css';
 
 /**
@@ -261,6 +261,7 @@ export default function OfficeEditor({
           height={space.h}
           imageUrl={inUnits ? plan!.floor.plan_image_url : pending?.url ?? project.site_plan_image_url}
           mPerPx={inUnits ? plan!.mx : pending?.mPerPx ?? k}
+          mPerPxY={inUnits ? plan!.my : undefined}
           outlines={inUnits ? [
             { id: 'floor-ring', name: '', ring: plan!.ring, selected: false, ghost: true },
             ...floorUnits.filter((u) => shapeOf.has(u.id) && !(editing && u.id === selectedUnit)).map((u) => ({
@@ -278,7 +279,8 @@ export default function OfficeEditor({
           onPlace={(at) => {
             const p = parsePreset(preset);
             if (typeof p === 'string') { failed(p); return; }
-            setEditing(presetRing(p, at, inUnits ? plan!.mx : k));
+            // A floor plan is stretched to its outline: different scales across and down.
+            setEditing(inUnits ? presetRing(p, at, plan!.mx, plan!.my) : presetRing(p, at, k));
           }}
           onMoveBy={(dx, dy) => setMoveOffset(([x, y]) => [x + dx, y + dy])}
         />
@@ -415,7 +417,7 @@ export default function OfficeEditor({
                   projectId={project.id}
                   unit={unit}
                   office={officeUnits.get(unit.id)}
-                  nn={unit.number.slice(unit.number.indexOf('-') + 3)}
+                  nn={unitNumberPart(unit.number, (unitsTower && codeOf.get(unitsTower)) || '', plan.floor.level)}
                   drawnAreaSqft={polygonArea(shapeOf.get(unit.id) ?? []) * plan.mx * plan.my * 10.7639}
                   shapeEdited={!!editing}
                   advice={adviceFor(unit)}
@@ -435,7 +437,6 @@ export default function OfficeEditor({
                 <LeasePanel
                   key={unit.id}
                   projectId={project.id}
-                  companyId={project.company_id}
                   unitId={unit.id}
                   seatCapacity={officeUnits.get(unit.id)?.seat_capacity ?? null}
                   leases={leasesByUnit.get(unit.id) ?? []}

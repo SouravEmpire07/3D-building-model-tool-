@@ -16,10 +16,9 @@ import type { OfficeLeaseDocument } from '@/types/office';
  * staff-only link /api/admin/office-docs/{id}.
  */
 export default function LeaseDocuments({
-  projectId, companyId, leaseId, documents, onSaved, onError,
+  projectId, leaseId, documents, onSaved, onError,
 }: {
   projectId: string;
-  companyId: string;
   leaseId: string;
   documents: OfficeLeaseDocument[];
   onSaved(msg: string): void;
@@ -33,7 +32,7 @@ export default function LeaseDocuments({
     setBusy(true);
     try {
       const signed = await safeAction(prepareDocumentUploadAction({
-        projectId, companyId, leaseId, fileName: file.name, contentType: file.type, size: file.size,
+        projectId, leaseId, fileName: file.name, contentType: file.type, size: file.size,
       }));
       if (!signed.ok) { onError(signed.error); return; }
       const { error } = await createBrowserClient().storage

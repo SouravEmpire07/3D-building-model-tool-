@@ -3,11 +3,11 @@ id: tables/public.office_units
 type: table
 title: office_units
 summary: "Office data for a unit: office status, type, seats, fit-out and asking terms. Public once the project is published, so it holds no occupancy or client data."
-files: [supabase/migrations/20261123111232_office_tables.sql, supabase/migrations/20261124140000_office_units.sql, supabase/migrations/20261124150000_office_capacity_guard.sql, supabase/migrations/20261125100000_office_deposit_months.sql, supabase/migrations/20261125120000_office_realtime_and_status_guard.sql, web/types/office.ts]
+files: [supabase/migrations/20261123111232_office_tables.sql, supabase/migrations/20261124140000_office_units.sql, supabase/migrations/20261124150000_office_capacity_guard.sql, supabase/migrations/20261125100000_office_deposit_months.sql, supabase/migrations/20261125120000_office_realtime_and_status_guard.sql, supabase/migrations/20261201120000_office_review_fixes_2.sql, web/types/office.ts]
 tables: [public.office_units]
 depends_on: [modules/db-functions, modules/office, tables/public.units]
 used_by: [modules/office]
-updated: 2026-11-25
+updated: 2026-12-01
 ---
 
 # office_units

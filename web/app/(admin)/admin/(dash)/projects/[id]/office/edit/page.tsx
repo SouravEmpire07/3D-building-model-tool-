@@ -1,3 +1,4 @@
+import { businessToday } from '@/lib/business-day';
 import { notFound } from 'next/navigation';
 import { CAN_WRITE_RANK, projectRank, requireMember } from '@/lib/admin';
 import { createServerClient } from '@/lib/supabase/server';
@@ -35,7 +36,7 @@ export default async function OfficeEditorPage({ params }: { params: Promise<{ i
   const [leases, documents] = canEdit
     ? await Promise.all([modelRepo.listLeases(project.id), officeLeasesRepository(db).listLeaseDocuments(project.id)])
     : [null, null];
-  const today = new Date().toISOString().slice(0, 10);
+  const today = businessToday();
 
   return (
     <OfficeEditor model={loaded.model} canEdit={canEdit} canSetStatus={rank >= 1}

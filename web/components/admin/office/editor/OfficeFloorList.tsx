@@ -6,7 +6,7 @@ import { bbox, type Pt } from '@/lib/office/geometry';
 import { imageDims } from '@/lib/image-dims';
 import { safeAction } from '@/lib/office/safe-action';
 import type { Tool } from '@/lib/office/editor-state';
-import { BUCKETS, fixedName, floorPath } from '@/lib/storage';
+import { BUCKETS, floorPath, uniqueName } from '@/lib/storage';
 import {
   applyFloorRangeAction, setFloorLabelAction, setFloorPlanAction,
 } from '@/server/office/actions/office-editor.actions';
@@ -202,7 +202,7 @@ export default function OfficeFloorList(p: Props) {
                         hint={f.plan_width && f.plan_height ? `Plan space: ${f.plan_width} × ${f.plan_height} px` : 'Measured on upload'}
                         currentUrl={f.plan_image_url}
                         disabled={busy}
-                        path={(file) => floorPath(p.companyId, p.projectId, f.id, fixedName('plan', file))}
+                        path={(file) => floorPath(p.companyId, p.projectId, f.id, uniqueName(file))}
                         onPicked={async (file) => { picked.current[f.id] = await imageDims(file); }}
                         onUploaded={(url) => {
                           const d = picked.current[f.id];

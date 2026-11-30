@@ -43,8 +43,9 @@ export function lShape(w: number, d: number, armW: number, armD: number, angleDe
   return place([[0, 0], [aw, 0], [aw, d - ad], [w, d - ad], [w, d], [0, d]], w, d, angleDeg, at);
 }
 
-export function toPx(p: Pt[], mPerPx: number): Pt[] {
-  return p.map(([x, y]) => [x / mPerPx, y / mPerPx] as Pt);
+/** Metres → pixels; a stretched floor plan has a different scale across (mx) and down (my). */
+export function toPx(p: Pt[], mx: number, my: number = mx): Pt[] {
+  return p.map(([x, y]) => [x / mx, y / my] as Pt);
 }
 
 export function toMetres(p: Pt[], mPerPx: number): Pt[] {
@@ -80,6 +81,10 @@ export function selfIntersects(p: Pt[]): boolean {
 /** Why an outline cannot be saved, or null when it can. */
 export function outlineProblem(p: Pt[]): string | null {
   if (p.length < 3) return 'Draw at least three corners.';
+  // Server actions are callable endpoints: a corner must be two finite numbers, or NaN would slip through every
+  // geometric test below and reach the database as null.
+  const plain = (q: unknown) => Array.isArray(q) && q.length === 2 && q.every((v) => typeof v === 'number' && Number.isFinite(v));
+  if (!p.every(plain)) return 'Every corner needs two numbers.';
   if (selfIntersects(p)) return 'The outline crosses itself.';
   if (polygonArea(p) < EPS) return 'The outline has no area.';
   return null;

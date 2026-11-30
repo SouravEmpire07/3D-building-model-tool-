@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { isValidCompanySlug } from '@/lib/tenant';
 import type { ProjectKind } from '@/types/db';
 import { CopyButton, CopyLink, EnterButton, Message } from '@/components/admin/platform/bits';
+import { businessToday } from '@/lib/business-day';
 
 interface LeadSummary {
   name: string;
@@ -114,7 +115,7 @@ export default function CreateCompany({
   const slugOk = slug.length > 0 && slug.length <= SLUG_MAX && isValidCompanySlug(slug);
   const emailOk = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(ownerEmail.trim());
   const passwordOk = password.trim().length >= 10;
-  const expiryPast = expiresAt !== '' && expiresAt < new Date().toISOString().slice(0, 10);
+  const expiryPast = expiresAt !== '' && expiresAt < businessToday();
   // An amount with no period is the one combination the server refuses, so the
   // button says so rather than letting the round trip say it.
   const commercialOk = contractAmount === '' || contractPeriod !== '';

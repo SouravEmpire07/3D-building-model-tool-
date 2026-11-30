@@ -4,10 +4,10 @@ type: module
 title: Uploads and storage layout
 summary: The four v2 buckets, tenant-prefixed path builders, the single FileUpload control, cache-busting, and in-browser image measurement.
 pattern: old
-files: [web/lib/storage.ts, web/components/admin/FileUpload.tsx, web/lib/image-dims.ts]
+files: [web/lib/storage.ts, web/lib/storage.test.ts, web/lib/business-day.ts, web/lib/business-day.test.ts, web/components/admin/FileUpload.tsx, web/lib/image-dims.ts]
 depends_on: [modules/lib-supabase, modules/api-public]
 used_by: [modules/admin-projects, modules/admin-structure, modules/admin-inventory, modules/api-admin, modules/api-public, flows/file-upload, flows/document-download, flows/create-and-publish-project, flows/structure-editing]
-updated: 2026-11-23
+updated: 2026-12-01
 ---
 
 # Uploads and storage layout
@@ -22,7 +22,10 @@ end: [file-upload](../flows/file-upload.md).
   - `BUCKETS`: `site-plans` (site plans + same-size map-overlay cutout), `floor-plans` (floor
     plans, unit interior plans), `media` (hero/thumbnail/tiles, unit gallery, logos, public
     brochure PDF), `documents` (PRIVATE). `ALL_BUCKETS`, `PUBLIC_BUCKETS`, `isBucket`,
-    `isPublicBucket`.
+    `isPublicBucket`. `LEASE_DOCS_BUCKET` (`lease-documents`, office leases) is deliberately NOT in
+    `ALL_BUCKETS` (the upload-url allowlist signs with the service role), but IS in `PURGE_BUCKETS`
+    (`ALL_BUCKETS` + lease documents): company delete (`/api/admin/companies/[id]` DELETE) and the
+    lifecycle purge (`/api/cron/lifecycle`) empty `{companyId}/…` in every bucket the company owns.
   - `BUCKET_MIME` regexes and `BUCKET_MAX_BYTES` (25 MB; documents 50 MB) — mirror the bucket rows
     in baseline section 14 (`allowed_mime_types`, `file_size_limit`).
   - `isSafePath` (≤256, no leading `/`, no `..`, `//`, `\`, charset `[A-Za-z0-9/._-]`),
@@ -33,6 +36,10 @@ end: [file-upload](../flows/file-upload.md).
     `uniqueName(file)` (`{Date.now()}-{slug}.{ext}`), `extOf`.
   - `publicUrl`, `withCacheBust(url)` (strip query, append `?v={Date.now()}`), `storagePathOf`
     (bare path / public URL / busted URL → bucket path; used by `/api/docs/[id]`).
+- `lib/business-day.ts` — `businessToday()`: today as YYYY-MM-DD in Asia/Kolkata (`BUSINESS_TIME_ZONE`), the
+  platform's business calendar (UTC is still yesterday until 05:30 IST). Used for lease dates (office editor, office
+  model service) and the contract-expiry check on the create-company form; the database's
+  `private.office_today()` uses the same zone.
 - `components/admin/FileUpload.tsx` — the only caller of `/api/storage/upload-url`. Checks MIME and
   size client-side, calls `onPicked(file)` (where plan uploaders measure dims), POSTs
   `{bucket, path, contentType}`, then `createBrowserClient().storage.from(bucket)

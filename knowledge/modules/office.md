@@ -28,6 +28,8 @@ files:
   - web/vitest.config.ts
   - supabase/tests/office_phase1_checks.sql
   - supabase/tests/office_landscaping_checks.sql
+  - supabase/tests/office_review_fixes_2_checks.sql
+  - supabase/migrations/20261201120000_office_review_fixes_2.sql
   - supabase/migrations/20261123112820_office_review_fixes.sql
 tables: [public.office_projects, public.office_blocks, public.office_buildings, public.office_floors, public.office_units, public.office_leases, public.office_lease_documents, public.projects]
 depends_on: [decisions/data-access-patterns, modules/db-functions, modules/lib-auth, modules/lib-supabase]
@@ -121,7 +123,9 @@ towers and floors; Phase 4 units, status and leases; Phase 5 (25 Nov 2026) the p
 - Viewers (rank 1) get the same workspace read-only; the page passes `canEdit` (lib/admin.ts is server-only).
 
 ### Units, status, leases (Phase 4)
-- `lib/office/units.ts` (`unitName` CODE-FFNN, `nextUnitNumber`, `outlineToPlan`, `splitFloor`) and
+- `lib/office/units.ts` (`unitName` CODE-FFNN — FF at least two digits and never cut, so level 100 is `100`, same as
+  `private.office_unit_name` since 1 Dec 2026; `unitNumberPart` reads NN back by the real prefix, never a fixed
+  offset; `nextUnitNumber`, `outlineToPlan`, `splitFloor`) and
   `lib/office/status-advice.ts` (`statusAdvice`: suggestion + mismatch flag; partly let units stay quiet; a lease
   without seats covers the whole unit).
 - Editor Units tab: `UnitsPanel` (pickers with mismatch counts, Whole floor / Split into N / drawn suites),

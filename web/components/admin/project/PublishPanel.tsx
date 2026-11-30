@@ -73,7 +73,13 @@ export default function PublishPanel({
     const { error: e } = await db.from('projects').update(patch).eq('id', project.id);
     setBusy(false);
     if (e) { setError(sayError(e)); return false; }
-    if (afterWrite) await afterWrite(project.id);
+    // The change is saved: show it whatever happens next. A failed page rebuild (network, a deploy) only delays
+    // the public site until its 5-minute refresh, so it must not leave this panel showing the old state.
+    try {
+      if (afterWrite) await afterWrite(project.id);
+    } catch {
+      /* the public pages catch up on their own refresh */
+    }
     router.refresh();
     return true;
   }

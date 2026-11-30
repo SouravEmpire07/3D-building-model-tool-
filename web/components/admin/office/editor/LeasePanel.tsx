@@ -36,10 +36,9 @@ const num = (s: string) => (s.trim() === '' ? null : Number(s));
 const orNull = (s: string) => (s.trim() === '' ? null : s.trim());
 
 export default function LeasePanel({
-  projectId, companyId, unitId, seatCapacity, leases, documents, today, onSaved, onError,
+  projectId, unitId, seatCapacity, leases, documents, today, onSaved, onError,
 }: {
   projectId: string;
-  companyId: string;
   unitId: string;
   seatCapacity: number | null;
   leases: OfficeLease[];
@@ -111,7 +110,7 @@ export default function LeasePanel({
           <button type="button" className="pj-btn pj-btn-sm pj-btn-quiet" onClick={() => setConfirm(l.id)}>Delete…</button>
         )}
       </div>
-      <LeaseDocuments projectId={projectId} companyId={companyId} leaseId={l.id}
+      <LeaseDocuments projectId={projectId} leaseId={l.id}
         documents={documents.filter((d) => d.lease_id === l.id)} onSaved={onSaved} onError={onError} />
     </div>
   );

@@ -79,3 +79,18 @@ describe('editing corners', () => {
     expect(nearestEdge(square, [1, 5]).index).toBe(3);
   });
 });
+
+describe('outlineProblem rejects points that are not plain numbers (review fix)', () => {
+  it('refuses NaN, Infinity and malformed corners', () => {
+    expect(outlineProblem([[0, 0], [NaN, 5], [5, 5]])).not.toBeNull();
+    expect(outlineProblem([[0, 0], [Infinity, 5], [5, 5]])).not.toBeNull();
+    expect(outlineProblem([[0, 0], [1] as unknown as [number, number], [5, 5]])).not.toBeNull();
+    expect(outlineProblem([[0, 0], ['3', 4] as unknown as [number, number], [5, 5]])).not.toBeNull();
+  });
+  it('still accepts a normal outline', () => expect(outlineProblem([[0, 0], [10, 0], [10, 8]])).toBeNull());
+});
+
+describe('toPx with different scales across and down (a stretched floor plan)', () => {
+  it('divides x by the x scale and y by the y scale', () => expect(toPx([[3, 4]], 0.5, 2)).toEqual([[6, 2]]));
+  it('uses one scale for both when only one is given', () => expect(toPx([[3, 4]], 0.5)).toEqual([[6, 8]]));
+});

@@ -1,4 +1,5 @@
 import type { Pt } from './geometry';
+import { lShape, rectangle, toPx } from './outline';
 
 /**
  * Small editor decisions, pulled out of the workspace components so they can
@@ -41,6 +42,16 @@ export function sharedOutline(floors: { outline: unknown }[], base: Pt[]): Pt[] 
 
 export type Preset = { shape: 'rect' | 'l'; w: number; d: number; armW: number; armD: number; angle: number };
 export type PresetText = { shape: 'rect' | 'l'; w: string; d: string; armW: string; armD: string; angle: string };
+
+/**
+ * A Rectangle / L-shape preset placed on the pad at `atPx`, back in pad pixels. The site pad has one scale; a
+ * floor plan stretched to its outline has a different scale across (mx) and down (my), so both are applied.
+ */
+export function presetRing(p: Preset, atPx: Pt, mx: number, my: number = mx): Pt[] {
+  const at: Pt = [atPx[0] * mx, atPx[1] * my];
+  const m = p.shape === 'rect' ? rectangle(p.w, p.d, p.angle, at) : lShape(p.w, p.d, p.armW, p.armD, p.angle, at);
+  return toPx(m, mx, my);
+}
 
 const num = (s: string) => (s.trim() === '' ? NaN : Number(s));
 

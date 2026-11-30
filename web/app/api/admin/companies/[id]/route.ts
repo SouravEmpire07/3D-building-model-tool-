@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { type NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@/lib/supabase/server';
 import { isUuid } from '@/lib/acting-company';
-import { ALL_BUCKETS, type Bucket } from '@/lib/storage';
+import { PURGE_BUCKETS } from '@/lib/storage';
 import {
   CONTRACT_PERIODS, SUBSCRIPTION_STATUSES,
   type CompanySubscription, type ContractPeriod, type Database,
@@ -283,7 +283,7 @@ const MAX_DEPTH = 6;
 
 /** Every object key under a prefix, walking folders (storage list is one level). */
 async function listUnder(
-  admin: Admin, bucket: Bucket, prefix: string, depth = 0,
+  admin: Admin, bucket: string, prefix: string, depth = 0,
 ): Promise<string[]> {
   if (depth > MAX_DEPTH) return [];
   const found: string[] = [];
@@ -335,7 +335,7 @@ export async function DELETE(
   // 1 · Files. Nothing is destroyed until this succeeds.
   let removed = 0;
   try {
-    for (const bucket of ALL_BUCKETS) {
+    for (const bucket of PURGE_BUCKETS) {
       const keys = await listUnder(admin, bucket, company.id);
       for (let i = 0; i < keys.length; i += PAGE) {
         const batch = keys.slice(i, i + PAGE);

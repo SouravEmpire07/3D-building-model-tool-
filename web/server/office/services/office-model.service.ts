@@ -1,3 +1,4 @@
+import { businessToday } from '@/lib/business-day';
 import { isCurrentLease, statusAdvice, type Advice } from '@/lib/office/status-advice';
 import type { OfficeLease, OfficeModel } from '@/types/office';
 import type { OfficeModelRepository } from '../repositories/office-model.repository';
@@ -20,7 +21,7 @@ export async function getOfficeModel(
   if (!model) return null;
   if (!opts.withPrivate) return { model, privateByUnit: null };
 
-  const today = opts.today ?? new Date().toISOString().slice(0, 10);
+  const today = opts.today ?? businessToday();
   const leases = await repo.listLeases(projectId);
   const byUnit = new Map<string, OfficeLease[]>();
   for (const l of leases) byUnit.set(l.unit_id, [...(byUnit.get(l.unit_id) ?? []), l]);

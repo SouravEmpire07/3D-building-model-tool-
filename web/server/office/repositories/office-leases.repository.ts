@@ -25,9 +25,14 @@ export type OfficeLeasesRepository = {
   endLease(leaseId: string, endDate: string): Promise<Done>;
   deleteLease(leaseId: string): Promise<Done>;
   /** Storage paths of a lease's documents (their rows cascade with the lease; the files do not). */
-  listLeaseFilePaths(leaseId: string): Promise<string[]>;
-  /** Removes files from lease-documents with the caller's session; refuses when fewer were removed than asked. */
+  listLeaseFilePaths(leaseId: string): Promise<string[] | RepoError>;
+  /**
+   * Removes files from lease-documents with the caller's session. A file already gone counts as removed; a file
+   * still there afterwards (a storage policy said no) is a refusal.
+   */
   removeFiles(paths: string[]): Promise<Done>;
+  /** The project and company a lease belongs to, as the caller can see it (null when it cannot). */
+  leaseOwner(leaseId: string): Promise<{ projectId: string; companyId: string } | null>;
   signUpload(path: string): Promise<{ path: string; token: string } | RepoError>;
   addDocument(leaseId: string, path: string, displayName: string): Promise<{ id: string } | RepoError>;
   deleteDocument(documentId: string): Promise<Done>;
@@ -60,14 +65,31 @@ export function officeLeasesRepository(db: SupabaseClient<Database>): OfficeLeas
       if (!data || data.length === 0) return NO_ROWS;
     },
     async listLeaseFilePaths(leaseId) {
-      const { data } = await db.from('office_lease_documents').select('file_path').eq('lease_id', leaseId);
+      const { data, error } = await db.from('office_lease_documents').select('file_path').eq('lease_id', leaseId);
+      // An unreadable list must not read as "no files": the lease would go and its files would stay forever.
+      if (error) return err(error as { code?: string; message: string }, 'Could not read the lease documents.');
       return ((data as { file_path: string }[] | null) ?? []).map((d) => d.file_path);
     },
     async removeFiles(paths) {
       if (paths.length === 0) return;
       const { data, error } = await db.storage.from(LEASE_DOCS_BUCKET).remove(paths);
       if (error) return err(error as { message: string }, 'Could not delete the lease files.');
-      if (!data || data.length < paths.length) return NO_ROWS;
+      // Storage answers with what it removed. A path missing from that answer is either already gone (fine) or
+      // still there because a policy refused (not fine): look in its folder to tell which.
+      const gone = new Set(((data ?? []) as { name: string }[]).map((o) => o.name));
+      const left = paths.filter((p) => !gone.has(p));
+      for (const dir of new Set(left.map((p) => p.slice(0, p.lastIndexOf('/'))))) {
+        const listed = await db.storage.from(LEASE_DOCS_BUCKET).list(dir, { limit: 1000 });
+        if (listed.error) return err(listed.error as { message: string }, 'Could not check the lease files.');
+        const there = new Set(((listed.data ?? []) as { name: string }[]).map((f) => `${dir}/${f.name}`));
+        if (left.some((p) => there.has(p))) return NO_ROWS;
+      }
+    },
+    async leaseOwner(leaseId) {
+      const { data } = await db.from('office_leases').select('project_id, company_id').eq('id', leaseId).maybeSingle();
+      if (!data) return null;
+      const row = data as { project_id: string; company_id: string };
+      return { projectId: row.project_id, companyId: row.company_id };
     },
     async signUpload(path) {
       const { data, error } = await db.storage.from(LEASE_DOCS_BUCKET).createSignedUploadUrl(path);

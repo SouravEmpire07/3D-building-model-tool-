@@ -3,11 +3,11 @@ id: tables/public.office_lease_documents
 type: table
 title: office_lease_documents
 summary: STAFF-ONLY lease paperwork (file path per lease). Served only through a staff route, never public.
-files: [supabase/migrations/20261123111232_office_tables.sql, supabase/migrations/20261124141000_office_lease_documents_storage.sql, web/types/office.ts]
+files: [supabase/migrations/20261123111232_office_tables.sql, supabase/migrations/20261124141000_office_lease_documents_storage.sql, web/types/office.ts, web/server/office/services/office-leases.service.ts]
 tables: [public.office_lease_documents]
 depends_on: [modules/db-functions, modules/office, tables/public.office_leases]
 used_by: [modules/office]
-updated: 2026-11-24
+updated: 2026-12-01
 ---
 
 # office_lease_documents
@@ -36,3 +36,12 @@ Documents attached to a lease. Unlike `unit_documents` (publicly downloadable), 
   uploads directly, then the row; delete removes the object then the row.
 - Read: `GET /api/admin/office-docs/[id]` — caller's session reads the row (RLS) and signs a 300 s link (storage
   policy); member row re-checked (active, no pending password change); everyone else gets 404.
+
+## Review fixes (1 Dec 2026)
+- Uploads and rows take the company and project from the LEASE (`leaseOwner`), never from the browser, and refuse a
+  lease of another project; a recorded path must sit in `{company}/{project}/{lease}/`.
+- Deleting a lease reads its document paths first and stops if that read fails (it used to answer "no files" and
+  orphan them). A file already gone counts as removed; a file still there after the delete is a refusal.
+- Deleting or purging a company also empties `lease-documents/{companyId}/` (`PURGE_BUCKETS`, see
+  [uploads](../modules/uploads.md)).
+

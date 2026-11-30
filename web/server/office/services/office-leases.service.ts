@@ -68,6 +68,7 @@ export async function endLease(repo: OfficeLeasesRepository, i: { projectId: str
  */
 export async function deleteLease(repo: OfficeLeasesRepository, i: { projectId: string; leaseId: string }) {
   const paths = await repo.listLeaseFilePaths(i.leaseId);
+  if (isRepoError(paths)) return fail(readable(paths));
   if (paths.length > 0) {
     const removed = await repo.removeFiles(paths);
     if (isRepoError(removed)) return fail(readable(removed));
@@ -75,13 +76,25 @@ export async function deleteLease(repo: OfficeLeasesRepository, i: { projectId: 
   return run(repo.deleteLease(i.leaseId));
 }
 
+/**
+ * The project and company of a lease, checked against the project the caller is working in. Both come from the
+ * lease itself (as the caller can see it), never from what the browser sent: a file must land in, and a row must
+ * describe, the lease's own folder, or its project's editors could not open it.
+ */
+async function ownLease(repo: OfficeLeasesRepository, projectId: string, leaseId: string) {
+  const owner = await repo.leaseOwner(leaseId);
+  return owner && owner.projectId === projectId ? owner : null;
+}
+
 export async function prepareDocumentUpload(
   repo: OfficeLeasesRepository,
-  i: { projectId: string; companyId: string; leaseId: string; fileName: string; contentType: string; size: number },
+  i: { projectId: string; leaseId: string; fileName: string; contentType: string; size: number },
 ): Promise<ActionResult<{ path: string; token: string }>> {
   if (!LEASE_DOCS_MIME.test(i.contentType)) return fail('Lease documents must be a PDF or an image (PNG, JPEG, WebP).');
   if (!(i.size > 0) || i.size > LEASE_DOCS_MAX_BYTES) return fail('Lease documents must be under 50 MB.');
-  const path = leaseDocPath(i.companyId, i.projectId, i.leaseId, uniqueName({ name: i.fileName, type: i.contentType }));
+  const owner = await ownLease(repo, i.projectId, i.leaseId);
+  if (!owner) return fail('That lease does not belong to this project.');
+  const path = leaseDocPath(owner.companyId, owner.projectId, i.leaseId, uniqueName({ name: i.fileName, type: i.contentType }));
   const r = await repo.signUpload(path);
   return isRepoError(r) ? fail(readable(r)) : { ok: true, data: r };
 }
@@ -92,7 +105,9 @@ export async function addDocument(
 ): Promise<ActionResult<{ id: string }>> {
   const name = i.displayName.trim().slice(0, 200);
   if (!name) return fail('Give the document a name.');
-  if (!i.path.startsWith(`${i.path.split('/')[0]}/${i.projectId}/${i.leaseId}/`)) return fail('That file does not belong to this lease.');
+  const owner = await ownLease(repo, i.projectId, i.leaseId);
+  if (!owner) return fail('That lease does not belong to this project.');
+  if (!i.path.startsWith(`${owner.companyId}/${owner.projectId}/${i.leaseId}/`)) return fail('That file does not belong to this lease.');
   const r = await repo.addDocument(i.leaseId, i.path, name);
   return isRepoError(r) ? fail(readable(r)) : { ok: true, data: { id: r.id } };
 }

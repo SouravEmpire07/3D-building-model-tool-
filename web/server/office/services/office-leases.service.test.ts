@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OfficeLeasesRepository } from '../repositories/office-leases.repository';
-import { deleteLease, prepareDocumentUpload, saveLease } from './office-leases.service';
+import { addDocument, deleteLease, prepareDocumentUpload, saveLease } from './office-leases.service';
 
 function fakeRepo(reply: unknown = undefined) {
   const calls: { name: string; args: unknown[] }[] = [];
@@ -36,18 +36,55 @@ describe('office leases service', () => {
   it('refuses a lease file of the wrong type', async () => {
     const { repo, calls } = fakeRepo({ path: 'x', token: 't' });
     const r = await prepareDocumentUpload(repo, {
-      projectId: 'p1', companyId: 'c1', leaseId: 'l1', fileName: 'notes.txt', contentType: 'text/plain', size: 10,
+      projectId: 'p1', leaseId: 'l1', fileName: 'notes.txt', contentType: 'text/plain', size: 10,
     });
     expect(r.ok).toBe(false);
     expect(calls).toHaveLength(0);
   });
 
-  it('signs uploads under company/project/lease', async () => {
-    const { repo, calls } = fakeRepo({ path: 'x', token: 't' });
-    await prepareDocumentUpload(repo, {
-      projectId: 'p1', companyId: 'c1', leaseId: 'l1', fileName: 'Agreement.pdf', contentType: 'application/pdf', size: 1000,
-    });
-    expect(String(calls[0].args[0])).toMatch(/^c1\/p1\/l1\/.+\.pdf$/);
+  // Review fix: the company and project come from the lease itself, never from what the browser sent.
+  const owned = (owner: { projectId: string; companyId: string } | null) => {
+    const signed: string[] = [];
+    const added: string[] = [];
+    const repo = {
+      leaseOwner: async () => owner,
+      signUpload: async (path: string) => { signed.push(path); return { path, token: 't' }; },
+      addDocument: async (_lease: string, path: string) => { added.push(path); return { id: 'd1' }; },
+    } as unknown as OfficeLeasesRepository;
+    return { repo, signed, added };
+  };
+  const pdf = { fileName: 'Agreement.pdf', contentType: 'application/pdf', size: 1000 };
+
+  it("signs uploads under the lease's own company and project", async () => {
+    const { repo, signed } = owned({ projectId: 'p1', companyId: 'c9' });
+    const r = await prepareDocumentUpload(repo, { projectId: 'p1', leaseId: 'l1', ...pdf });
+    expect(r.ok).toBe(true);
+    expect(signed[0]).toMatch(/^c9\/p1\/l1\/.+\.pdf$/);
+  });
+
+  it('refuses an upload for a lease of another project', async () => {
+    const { repo, signed } = owned({ projectId: 'p2', companyId: 'c1' });
+    expect((await prepareDocumentUpload(repo, { projectId: 'p1', leaseId: 'l1', ...pdf })).ok).toBe(false);
+    expect(signed).toEqual([]);
+  });
+
+  it('refuses an upload for a lease it cannot see', async () => {
+    const { repo, signed } = owned(null);
+    expect((await prepareDocumentUpload(repo, { projectId: 'p1', leaseId: 'l1', ...pdf })).ok).toBe(false);
+    expect(signed).toEqual([]);
+  });
+
+  it("records a document only inside the lease's own folder", async () => {
+    const { repo, added } = owned({ projectId: 'p1', companyId: 'c1' });
+    expect((await addDocument(repo, { projectId: 'p1', leaseId: 'l1', path: 'c1/p1/l1/a.pdf', displayName: 'A' })).ok).toBe(true);
+    expect((await addDocument(repo, { projectId: 'p1', leaseId: 'l1', path: 'cX/p1/l1/a.pdf', displayName: 'A' })).ok).toBe(false);
+    expect(added).toEqual(['c1/p1/l1/a.pdf']);
+  });
+
+  it('refuses to record a document on a lease of another project', async () => {
+    const { repo, added } = owned({ projectId: 'p2', companyId: 'c1' });
+    expect((await addDocument(repo, { projectId: 'p1', leaseId: 'l1', path: 'c1/p1/l1/a.pdf', displayName: 'A' })).ok).toBe(false);
+    expect(added).toEqual([]);
   });
 
   it("removes a lease's files before deleting the lease", async () => {
@@ -60,6 +97,18 @@ describe('office leases service', () => {
     const r = await deleteLease(repo, { projectId: 'p1', leaseId: 'l1' });
     expect(r.ok).toBe(true);
     expect(calls).toEqual(['list', 'remove:2', 'delete']);
+  });
+
+  it('keeps the lease when its document list cannot be read', async () => {
+    const calls: string[] = [];
+    const repo = {
+      listLeaseFilePaths: async () => ({ code: 'XX000', message: 'connection reset' }),
+      removeFiles: async () => { calls.push('remove'); },
+      deleteLease: async () => { calls.push('delete'); },
+    } as unknown as OfficeLeasesRepository;
+    const r = await deleteLease(repo, { projectId: 'p1', leaseId: 'l1' });
+    expect(r.ok).toBe(false);
+    expect(calls).toEqual([]);
   });
 
   it('keeps the lease when its files cannot be removed', async () => {

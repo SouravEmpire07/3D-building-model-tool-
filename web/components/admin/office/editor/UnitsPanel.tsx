@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { Pt } from '@/lib/office/geometry';
 import { OFFICE_STATUS_LABEL } from '@/lib/office/status';
 import type { Advice } from '@/lib/office/status-advice';
-import { nextUnitNumber, splitFloor } from '@/lib/office/units';
+import { nextUnitNumber, splitFloor, unitName } from '@/lib/office/units';
 import { safeAction } from '@/lib/office/safe-action';
 import type { Tool } from '@/lib/office/editor-state';
 import type { PresetText } from '@/lib/office/editor-rules';
@@ -64,7 +64,7 @@ export default function UnitsPanel({
     const names: string[] = [...taken];
     const items = list.map((u) => {
       const nn = nextUnitNumber(names, code, level);
-      names.push(`${code}-${level < 0 ? `B${-level}` : String(level).padStart(2, '0')}${nn}`);
+      names.push(unitName(code, level, nn));
       return { nn, polygon: u.polygon, unitType: u.unitType, seatCapacity: null };
     });
     setBusy(true);

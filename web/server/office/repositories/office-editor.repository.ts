@@ -67,6 +67,17 @@ function done(r: Res): Done {
   if (r.error) return { code: r.error.code, message: r.error.message || 'Could not save that change.' };
 }
 
+const NO_ROWS: RepoError = { code: '42501', message: 'no rows changed' };
+
+/**
+ * A plain table write that row-level security blocks touches no rows and returns no error, so single-row writes
+ * ask for their row back (`.select('id')`) and treat none as refused (same rule as office-units.repository).
+ */
+function changed(r: Res & { data: unknown[] | null }): Done {
+  if (r.error) return done(r);
+  if (!r.data || r.data.length === 0) return NO_ROWS;
+}
+
 export function officeEditorRepository(db: SupabaseClient<Database>): OfficeEditorRepository {
   return {
     async setGrid(projectId, widthM, heightM) {
@@ -130,19 +141,19 @@ export function officeEditorRepository(db: SupabaseClient<Database>): OfficeEdit
       return { id: data.id };
     },
     async renameBlock(blockId, name) {
-      return done(await db.from('blocks').update({ name }).eq('id', blockId));
+      return changed(await db.from('blocks').update({ name }).eq('id', blockId).select('id'));
     },
     async deleteBlock(blockId) {
-      return done(await db.from('blocks').delete().eq('id', blockId));
+      return changed(await db.from('blocks').delete().eq('id', blockId).select('id'));
     },
     async reorderBlocks(ids) {
       for (let i = 0; i < ids.length; i++) {
-        const r = done(await db.from('blocks').update({ display_order: i + 1 }).eq('id', ids[i]));
+        const r = changed(await db.from('blocks').update({ display_order: i + 1 }).eq('id', ids[i]).select('id'));
         if (r) return r;
       }
     },
     async setFloorLabel(floorId, label) {
-      return done(await db.from('floors').update({ label }).eq('id', floorId));
+      return changed(await db.from('floors').update({ label }).eq('id', floorId).select('id'));
     },
     async saveBlockDetails(blockId, d) {
       return done(await db.from('office_blocks').upsert({ block_id: blockId, ...d }, { onConflict: 'block_id' }));

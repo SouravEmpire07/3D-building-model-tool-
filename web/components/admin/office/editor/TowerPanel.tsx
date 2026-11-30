@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { polygonArea, type Pt } from '@/lib/office/geometry';
-import { lShape, rectangle, toMetres, toPx } from '@/lib/office/outline';
+import { toMetres } from '@/lib/office/outline';
 import { safeAction } from '@/lib/office/safe-action';
 import type { Tool } from '@/lib/office/editor-state';
 import {
@@ -24,13 +24,6 @@ import { TowerDetails } from './LevelDetails';
 export type { Preset, PresetText };
 /** Typed as text so 12.5 or −15 can be entered; parsed (parsePreset) when the shape is placed. */
 export const DEFAULT_PRESET: PresetText = { shape: 'rect', w: '20', d: '30', armW: '8', armD: '10', angle: '0' };
-
-/** The preset in site pixels, centred on the clicked site point. */
-export function presetRing(p: Preset, atPx: Pt, mPerPx: number): Pt[] {
-  const at: Pt = [atPx[0] * mPerPx, atPx[1] * mPerPx];
-  const m = p.shape === 'rect' ? rectangle(p.w, p.d, p.angle, at) : lShape(p.w, p.d, p.armW, p.armD, p.angle, at);
-  return toPx(m, mPerPx);
-}
 
 export function PresetFields({ preset, onChange }: { preset: PresetText; onChange(p: PresetText): void }) {
   const field = (key: keyof Omit<PresetText, 'shape'>, label: string) => (

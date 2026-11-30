@@ -2,7 +2,6 @@
 
 import { memo, useState } from 'react';
 import { FACINGS, STATUS_COLOR, STATUS_LABEL, UNIT_STATUSES } from '@/types/db';
-import type { UnitStatus } from '@/types/db';
 import {
   areaBucketLabel, formatPriceShort, isAnyFilterActive,
   type FilterFacets, type ViewerFilters,

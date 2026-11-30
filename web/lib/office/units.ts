@@ -3,12 +3,28 @@ import { bbox, splitPolygonX, type Pt } from './geometry';
 /**
  * Unit names and floor-plan helpers for the editor's Units tab (Phase 4). Pure.
  * Names follow the database's private.office_unit_name: CODE-FFNN, FF the level
- * as two digits (00 ground), basements B1, B2…
+ * as AT LEAST two digits (00 ground, 100 stays 100), basements B1, B2… B10.
  */
 
+/** The floor part of a unit name: two digits at least, never cut (level 100 is "100", not "10"). */
+function floorCode(level: number): string {
+  return level < 0 ? `B${-level}` : String(level).padStart(2, '0');
+}
+
 export function unitName(code: string, level: number, nn: string): string {
-  const ff = level < 0 ? `B${-level}` : String(level).padStart(2, '0');
-  return `${code.toUpperCase()}-${ff}${nn.toUpperCase()}`;
+  return `${code.toUpperCase()}-${floorCode(level)}${nn.toUpperCase()}`;
+}
+
+/**
+ * The unit-number part (NN, 1–4 characters) of a unit name on a known floor. The floor part's length varies
+ * (03, 100, B1, B10), so it is cut by the real prefix, not a fixed count of characters.
+ */
+export function unitNumberPart(name: string, code: string, level: number): string {
+  const prefix = unitName(code, level, '');
+  if (name.toUpperCase().startsWith(prefix)) return name.slice(prefix.length);
+  const after = name.slice(name.indexOf('-') + 1);
+  const ff = floorCode(level);
+  return after.toUpperCase().startsWith(ff) ? after.slice(ff.length) : after;
 }
 
 /** The smallest free two-digit unit number on that floor. */

@@ -77,6 +77,12 @@ describe('office editor service', () => {
     expect(r).toEqual({ ok: false, error: 'Some of those floors have units. Remove the units first.' });
   });
 
+  it('explains why a tower with units cannot become an amenity', () => {
+    expect(readable({ code: 'P0001', message: 'OFFICE:amenity_has_units' })).toBe(
+      'This tower has units. Delete them before making it an amenity, or they would stay lettable.',
+    );
+  });
+
   it('refuses a grid outside 10–5000 m', async () => {
     const { repo, calls } = fakeRepo();
     expect((await setGrid(repo, { projectId: 'p1', widthM: 5, heightM: 100 })).ok).toBe(false);

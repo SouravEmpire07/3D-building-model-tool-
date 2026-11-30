@@ -162,6 +162,13 @@ export function uniqueName(file: { name: string; type: string }): string {
 // editors and above of the project in the path.
 
 export const LEASE_DOCS_BUCKET = 'lease-documents';
+
+/**
+ * Every bucket holding a company's files, emptied when the company is deleted or purged. Lease documents are kept
+ * out of ALL_BUCKETS (the upload allowlist) but not out of the purge: deleting a company must not leave its
+ * private lease contracts behind with no row pointing at them.
+ */
+export const PURGE_BUCKETS: readonly string[] = [...ALL_BUCKETS, LEASE_DOCS_BUCKET];
 export const LEASE_DOCS_MIME = /^(application\/pdf|image\/(png|jpeg|webp))$/;
 export const LEASE_DOCS_MAX_BYTES = 50 * 1024 * 1024;
 

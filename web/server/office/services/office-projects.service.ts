@@ -49,7 +49,7 @@ function readable(err: RepoError, slug: string): string {
 /**
  * Validates the form and creates the project. The database function behind the
  * repository fixes kind `managed_office`, draft, map view off and the identifier
- * pattern `{building}-{floor}{number}` (units read like `T1-0304`), and writes
+ * pattern `{number}` (an office unit's number already reads like `T1-0304`), and writes
  * the `office_projects` row in the same transaction.
  */
 export async function createOfficeProject(

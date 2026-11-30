@@ -14,6 +14,7 @@ import { isRepoError, type RepoError } from '../repositories/office-projects.rep
 
 const SENTENCES: Record<string, string> = {
   has_units: 'Some of those floors have units. Remove the units first.',
+  amenity_has_units: 'This tower has units. Delete them before making it an amenity, or they would stay lettable.',
   aspect: 'This image has different proportions from the current site plan, so the outlines cannot follow it. Use an image of the same area.',
   needs_import: 'Towers are already drawn on the grid. Use "Bring in a site plan" to line them up with it.',
   has_image: 'This compound uses a site plan image; its size comes from the image.',

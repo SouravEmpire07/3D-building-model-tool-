@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Pt } from './geometry';
 import { reduce, initialEditor } from './editor-state';
-import { growSpace, parsePreset, sameProportions, sharedOutline, tapSelection, unitsTowerOnOpen } from './editor-rules';
+import { growSpace, parsePreset, presetRing, sameProportions, sharedOutline, tapSelection, unitsTowerOnOpen } from './editor-rules';
 
 const sq = (s: number): Pt[] => [[0, 0], [s, 0], [s, s], [0, s]];
 
@@ -59,5 +59,22 @@ describe('unitsTowerOnOpen (which tower the Units tab starts on)', () => {
   it('ignores a selection or choice that no longer exists', () => {
     expect(unitsTowerOnOpen(null, 'gone', towers)).toBeNull();
     expect(unitsTowerOnOpen('gone', 't1', towers)).toBe('t1');
+  });
+});
+
+describe('presetRing (a Rectangle / L-shape placed on the pad)', () => {
+  const rect = { shape: 'rect' as const, w: 20, d: 30, armW: 0, armD: 0, angle: 0 };
+  it('is the typed size in metres on a plan stretched differently across and down', () => {
+    // Plan 2000 × 1000 px over a 60 × 40 m outline: 0.03 m per px across, 0.04 m per px down.
+    const ring = presetRing(rect, [100, 100], 0.03, 0.04);
+    const xs = ring.map((p) => p[0]);
+    const ys = ring.map((p) => p[1]);
+    expect((Math.max(...xs) - Math.min(...xs)) * 0.03).toBeCloseTo(20, 6);
+    expect((Math.max(...ys) - Math.min(...ys)) * 0.04).toBeCloseTo(30, 6);
+  });
+  it('uses one scale for both directions on the site pad', () => {
+    const ring = presetRing(rect, [0, 0], 0.5);
+    const xs = ring.map((p) => p[0]);
+    expect((Math.max(...xs) - Math.min(...xs)) * 0.5).toBeCloseTo(20, 6);
   });
 });
