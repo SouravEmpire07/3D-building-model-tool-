@@ -1,5 +1,6 @@
 import type { OfficeFitOut, OfficeModel, OfficeRentBasis, OfficeStatus, OfficeUnitType } from '@/types/office';
 import { bbox, ensureCCW, scalePoly, translatePoly, type Pt } from './geometry';
+import { parseRoads, perimeterRoad, plantTrees, type Road, type Tree } from './landscape';
 import { floorTally, type Tally } from './status';
 
 /**
@@ -15,6 +16,9 @@ import { floorTally, type Tally } from './status';
  *   tower's floor height), bottom to top from the ground.
  * - only levels ≥ 0 are drawn: basements are below the ground plate.
  * - a tower with no footprint or no drawable floor is left out, not an error.
+ * - landscaping (design 2026-11-27): roads from office_projects.site_roads (site
+ *   pixels, read by `parseRoads`), else one generated perimeter road when there
+ *   is a tower; trees planted once here, clear of every outline and road.
  */
 
 export type SceneUnit = {
@@ -56,7 +60,16 @@ export type SceneTower = {
   floors: SceneFloor[];
 };
 
-export type Scene = { name: string; site: Pt[]; towers: SceneTower[] };
+export type Scene = {
+  name: string;
+  site: Pt[];
+  towers: SceneTower[];
+  /** Road centre lines in metres, centred like everything else. */
+  roads: Road[];
+  trees: Tree[];
+  /** Where the roads came from, for the credit line; null for the generated perimeter road. */
+  roadsSource: 'osm' | null;
+};
 
 const DEFAULT_FLOOR_H = 3.2;
 const SITE_MARGIN_M = 20;
@@ -144,20 +157,45 @@ export function buildScene(m: OfficeModel): Scene {
   // The camera orbits the world origin, so put the site's centre there:
   // otherwise one drag swings the compound around its corner and off-screen.
   const site = siteOf(m, towers, k);
-  if (site.length === 0) return { name: m.project.name, site, towers };
+  if (site.length === 0) return { name: m.project.name, site, towers, roads: [], trees: [], roadsSource: null };
   const sb = bbox(site);
   const cx = (sb.x0 + sb.x1) / 2;
   const cy = (sb.y0 + sb.y1) / 2;
   const shift = (p: Pt[]) => translatePoly(p, -cx, -cy);
+  const shiftedTowers = towers.map((t) => ({
+    ...t,
+    ring: shift(t.ring),
+    floors: t.floors.map((f) => ({ ...f, ring: shift(f.ring), units: f.units.map((u) => ({ ...u, poly: shift(u.poly) })) })),
+  }));
+
+  const stored = parseRoads(m.office.site_roads, k);
+  const fallback = stored.roads.length === 0 && towers.length > 0 ? perimeterRoad(site) : null;
+  const roads = (stored.roads.length ? stored.roads : fallback ? [fallback] : [])
+    .map((r) => ({ kind: r.kind, line: shift(r.line) }));
+  const shiftedSite = shift(site);
   return {
     name: m.project.name,
-    site: shift(site),
-    towers: towers.map((t) => ({
-      ...t,
-      ring: shift(t.ring),
-      floors: t.floors.map((f) => ({ ...f, ring: shift(f.ring), units: f.units.map((u) => ({ ...u, poly: shift(u.poly) })) })),
-    })),
+    site: shiftedSite,
+    towers: shiftedTowers,
+    roads,
+    trees: plantTrees(shiftedSite, outlinesOf(shiftedTowers), roads, m.project.id),
+    roadsSource: stored.roads.length ? stored.source : null,
   };
+}
+
+/** Every distinct outline a tree must keep clear of: footprints and floors with their own outline. */
+function outlinesOf(towers: SceneTower[]): Pt[][] {
+  const seen = new Set<string>();
+  const out: Pt[][] = [];
+  for (const t of towers) {
+    for (const ring of [t.ring, ...t.floors.map((f) => f.ring)]) {
+      const key = ring.map((p) => `${p[0]},${p[1]}`).join(';');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(ring);
+    }
+  }
+  return out;
 }
 
 function siteOf(m: OfficeModel, towers: SceneTower[], k: number): Pt[] {

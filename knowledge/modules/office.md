@@ -74,7 +74,16 @@ towers and floors; Phase 4 units, status and leases; Phase 5 (25 Nov 2026) the p
 - `massing.ts` — wall culling (`visibleWalls`) and painter's order (`orderBackToFront`): SVG has no depth buffer.
 - `camera.ts` — `ELEV` per view, `fitCamera`, `nearestAngle` (yaw is unbounded), easing.
 - `scene.ts` — `buildScene(OfficeModel)` → `Scene` in metres, **centred on the site** (the camera orbits the origin);
-  basements and towers without footprint/floors are skipped; floor-plan px map onto the footprint bbox.
+  basements and towers without footprint/floors are skipped; floor-plan px map onto the footprint bbox. The scene
+  also carries `roads` (from `office_projects.site_roads`, else one perimeter road when there is a tower), `trees`
+  and `roadsSource` (`'osm'` → credit line).
+- `landscape.ts` — ground detail (landscaping, 27 Nov 2026): `parseRoads` (untrusted JSON → metres, bad roads
+  skipped), `perimeterRoad` (fallback loop 9 m inside the site bbox; none under 60 m a side), `plantTrees` (rows
+  every 14 m both sides of each road except footpaths, then hashed scatter; never inside a building, within 6 m of an
+  outline, on a road or within 7 m of another trunk; capped at `TREE_CAP` 1,200, thinned evenly — Manyata hits the
+  cap, ~17 ms), `treeAlpha` (canopy under 3 px hidden), `treeSlots` (where each tree is painted among the buildings'
+  back-to-front order, decided by rays from the trunk toward and away from the camera, so a tree in the notch of an
+  L-shaped tower is right from every side). Deterministic: FNV-1a hash, never `Math.random`.
 - `view-state.ts` — compound → tower → floor → unit, `back` (Escape), `crumbs`.
 - `status.ts` — also `floorTally` / `floorTint` (all-blocked floors tint grey).
 

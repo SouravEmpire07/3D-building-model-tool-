@@ -124,3 +124,61 @@ describe('per-floor outlines and heights', () => {
     expect(bbox(f2.units[0].poly)).toEqual(bbox(f2.ring));
   });
 });
+
+describe('buildScene landscaping (roads and trees)', () => {
+  // Default model: the 20 × 10 px footprint at 2 m/px is 40 × 20 m; the site adds 20 m all round
+  // (x -20..60, y -20..40 m), and its centre (20, 10) becomes the origin.
+  it('reads stored roads into metres, centred like the site, and credits their source', () => {
+    const s = buildScene(model({
+      office: { project_id: 'p1', company_id: 'c1', site_m_per_px: 2, amenities: null, updated_at: '', site_roads: { source: 'osm', roads: [{ k: 'main', p: [[0, 5], [20, 5]] }] } } as OfficeProject,
+    }));
+    expect(s.roadsSource).toBe('osm');
+    expect(s.roads).toEqual([{ kind: 'main', line: [[-20, 0], [20, 0]] }]);
+  });
+
+  it('draws one perimeter road when the project has no road data', () => {
+    const s = buildScene(model());
+    expect(s.roadsSource).toBeNull();
+    expect(s.roads).toHaveLength(1);
+    const { x0, y0, x1, y1 } = bbox(s.site);
+    for (const [x, y] of s.roads[0].line) {
+      expect(x).toBeGreaterThan(x0);
+      expect(x).toBeLessThan(x1);
+      expect(y).toBeGreaterThan(y0);
+      expect(y).toBeLessThan(y1);
+    }
+  });
+
+  it('ignores broken road data instead of failing', () => {
+    const s = buildScene(model({
+      office: { project_id: 'p1', company_id: 'c1', site_m_per_px: 2, amenities: null, updated_at: '', site_roads: 'not roads' } as OfficeProject,
+    }));
+    expect(s.roadsSource).toBeNull();
+    expect(s.roads).toHaveLength(1); // falls back to the perimeter road
+  });
+
+  it('plants trees in the site, clear of the buildings, the same on every build', () => {
+    const big = model({ project: { id: 'p1', name: 'Demo Park', site_plan_width: 100, site_plan_height: 80 } as unknown as Project });
+    const s = buildScene(big);
+    expect(s.trees.length).toBeGreaterThan(0);
+    expect(buildScene(big).trees).toEqual(s.trees);
+    const site = bbox(s.site);
+    const tower = bbox(s.towers[0].ring);
+    for (const t of s.trees) {
+      expect(t.x).toBeGreaterThan(site.x0);
+      expect(t.x).toBeLessThan(site.x1);
+      expect(t.y).toBeGreaterThan(site.y0);
+      expect(t.y).toBeLessThan(site.y1);
+      const outside = t.x < tower.x0 - 6 || t.x > tower.x1 + 6 || t.y < tower.y0 - 6 || t.y > tower.y1 + 6;
+      expect(outside).toBe(true);
+    }
+  });
+
+  it('has no roads or trees when there is no site at all', () => {
+    const s = buildScene(model({ buildings: [] }));
+    expect(s.site).toEqual([]);
+    expect(s.roads).toEqual([]);
+    expect(s.trees).toEqual([]);
+    expect(s.roadsSource).toBeNull();
+  });
+});

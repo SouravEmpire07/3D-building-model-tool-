@@ -26,6 +26,12 @@ export type OfficeProject = {
   /** True once the scale was set from two points on the plan, or typed as a blank grid. */
   site_scale_calibrated: boolean;
   amenities: string[] | null;
+  /**
+   * Road centre lines for the 3D view, in site pixels: `{ source, roads: [{ k, p }] }`.
+   * Null = no road data (the viewer draws a generated perimeter road). Untrusted shape:
+   * always read it through `parseRoads` (lib/office/landscape.ts).
+   */
+  site_roads?: unknown;
   updated_at: string;
 };
 
