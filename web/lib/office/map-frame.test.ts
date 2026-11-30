@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Pt } from './geometry';
-import { makeMapFrame, mapCamera, sceneToMapFrame, type MapFrameInput } from './map-frame';
+import { hasMapPosition, makeMapFrame, mapCamera, sceneToMapFrame, type MapFrameInput } from './map-frame';
 import type { Scene } from './scene';
 
 /** Manyata's box (rounded) over its 914 x 1379 m frame at 1 m/px; the scene origin is the frame centre. */
@@ -95,5 +95,19 @@ describe('sceneToMapFrame', () => {
     expect(out.towers[0].floors[0].units[0]).toMatchObject({ id: 'u1', status: 'reserved' });
     expect(out.roads[0].kind).toBe('main');
     expect(out.origin).toEqual([0, 0]);
+  });
+});
+
+describe('hasMapPosition (View in Map button and page)', () => {
+  const ok = { geo_bounds: MANYATA.geo, site_plan_width: 914, site_plan_height: 1379 };
+  it('is true with a proper box and a frame size', () => expect(hasMapPosition(ok)).toBe(true));
+  it('is false without a box', () => expect(hasMapPosition({ ...ok, geo_bounds: null })).toBe(false));
+  it('is false without a frame size', () => {
+    expect(hasMapPosition({ ...ok, site_plan_width: null })).toBe(false);
+    expect(hasMapPosition({ ...ok, site_plan_height: 0 })).toBe(false);
+  });
+  it('is false for a box that is empty or not numbers', () => {
+    expect(hasMapPosition({ ...ok, geo_bounds: { ...MANYATA.geo, east: MANYATA.geo.west } })).toBe(false);
+    expect(hasMapPosition({ ...ok, geo_bounds: { ...MANYATA.geo, north: Number.NaN } })).toBe(false);
   });
 });

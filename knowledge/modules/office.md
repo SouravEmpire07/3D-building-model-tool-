@@ -170,7 +170,9 @@ towers and floors; Phase 4 units, status and leases; Phase 5 (25 Nov 2026) the p
 ### Viewer (`web/components/office/`)
 - Staff 3D view (`projects/[id]/office`) reads `?tower=` → `OfficeViewer initialTowerId` → `viewForTower`: opens
   framed on that tower; an unknown id opens the compound. View in Map links its towers here.
-- View in Map (`projects/[id]/office/map`, staff only, same access as the 3D view; design
+- View in Map (`projects/[id]/office/map`; why it works this way:
+  [office-map-parallel-camera](../decisions/office-map-parallel-camera.md)). Staff only, same access as the
+  3D view; design
   `docs/superpowers/specs/2026-12-01-office-map-view-design.md`). It needs `projects.geo_bounds` + the site
   frame size (else 404); it loads the model WITHOUT private data. The server converts the scene once
   (`sceneToMapFrame`, `clipToPark(parkBoundary(...))`).

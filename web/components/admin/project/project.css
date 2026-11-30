@@ -156,7 +156,9 @@
     padding: 4px 6px; font-size: 12.5px; font-weight: 500;
   }
   .pj-btn-quiet:hover    { background: var(--pj-sunk); color: var(--pj-ink); }
-  .pj-btn-quiet:disabled { background: transparent; color: var(--pj-muted); }
+  /* aria-disabled too (a disabled <span>/<a>, e.g. View in Map without a map position): .pj-btn[aria-disabled]
+     paints the primary green and outranks .pj-btn-quiet, so the quiet look must be restored here. */
+  .pj-btn-quiet:disabled, .pj-btn-quiet[aria-disabled='true'] { background: transparent; color: var(--pj-muted); }
 
   .pj-btn-sm { padding: 4px 10px; font-size: 12.5px; }
 

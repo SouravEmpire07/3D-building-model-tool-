@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { projectRank, requireMember } from '@/lib/admin';
 import { createServerClient } from '@/lib/supabase/server';
-import { makeMapFrame, sceneToMapFrame, type MapFrameInput } from '@/lib/office/map-frame';
+import { hasMapPosition, makeMapFrame, sceneToMapFrame, type MapFrameInput } from '@/lib/office/map-frame';
 import { clipToPark, parkBoundary } from '@/lib/office/park';
 import { buildScene } from '@/lib/office/scene';
 import { officeModelRepository } from '@/server/office/repositories/office-model.repository';
@@ -30,7 +30,7 @@ export default async function OfficeMapPage({ params }: { params: Promise<{ id: 
 
   const rank = await projectRank(ctx, project);
   if (rank === 0) notFound();
-  if (!project.geo_bounds || !project.site_plan_width || !project.site_plan_height) notFound();
+  if (!hasMapPosition(project)) notFound();
 
   const loaded = await getOfficeModel(officeModelRepository(db), project.id, { withPrivate: false });
   if (!loaded) notFound();

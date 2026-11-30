@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import PublishPanel, { type PublishAllowance } from '@/components/admin/project/PublishPanel';
 import { CAN_WRITE_RANK } from '@/lib/admin';
+import { hasMapPosition } from '@/lib/office/map-frame';
 import { refreshOfficePublicAction } from '@/server/office/actions/office-projects.actions';
 import type { Project } from '@/types/db';
 import type { OfficeProject } from '@/types/office';
@@ -62,6 +63,18 @@ export default function OfficeManage({
               <Link href={`/admin/projects/${project.id}/office`} className="pj-btn pj-btn-quiet">
                 Open 3D view
               </Link>
+              {hasMapPosition(project) ? (
+                <Link href={`/admin/projects/${project.id}/office/map`} className="pj-btn pj-btn-quiet">
+                  View in Map
+                </Link>
+              ) : (
+                <>
+                  <span className="pj-btn pj-btn-quiet" aria-disabled="true" title="This project has no map position yet">
+                    View in Map
+                  </span>
+                  <span className="pj-micro">Needs a map position</span>
+                </>
+              )}
               <p className="pj-micro">
                 Site scale: <span className="pj-num">{+Number(officeProject.site_m_per_px).toFixed(4)}</span> m per pixel
               </p>

@@ -171,6 +171,9 @@ Token / Context Discipline
 - Do not reread this entire file when a narrow section or local source file is enough.
 
 Known Gotchas
+- Office View in Map (`components/office/map/parallel-map.ts`): MapLibre needs BOTH the 0.1° lens
+  (`setVerticalFieldOfView`) and `calculateTileZoom = (z) => z` on every source — the lens alone loads
+  zoom 8–12 tiles and the street map goes blank. See `knowledge/decisions/office-map-parallel-camera.md`.
 - CSS layers: globals.css sets `input, select, textarea, button { font: inherit; color: inherit }`
   UNLAYERED, and an unlayered declaration beats every layered one whatever its specificity — so
   a `.pl-btn { color }` inside `@layer components` silently loses on a `<button>` (it cost a

@@ -88,7 +88,8 @@ and towers share one model. Pricing: `charge_templates` / `charge_overrides`, to
 
 [security-model](decisions/security-model.md) · [multi-tenancy](decisions/multi-tenancy.md) ·
 [data-access-patterns](decisions/data-access-patterns.md) ·
-[migrations-baseline](decisions/migrations-baseline.md) · [known-issues](decisions/known-issues.md)
+[migrations-baseline](decisions/migrations-baseline.md) · [known-issues](decisions/known-issues.md) ·
+[office-map-parallel-camera](decisions/office-map-parallel-camera.md)
 
 ## Work in progress
 

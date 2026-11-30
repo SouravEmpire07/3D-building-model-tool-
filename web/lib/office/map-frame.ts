@@ -40,6 +40,23 @@ export type MapFrame = {
 
 export type MapCam = { center: [number, number]; zoom: number; bearing: number; pitch: number };
 
+type Placeable = { geo_bounds: GeoBounds | null; site_plan_width: number | null; site_plan_height: number | null };
+
+/**
+ * Whether a project can be shown on the map: a proper north-up box and a site frame size. The one rule for both the
+ * View in Map button (enabled or greyed out) and the page (404 otherwise).
+ */
+export function hasMapPosition<T extends Placeable>(
+  p: T,
+): p is T & { geo_bounds: GeoBounds; site_plan_width: number; site_plan_height: number } {
+  const g = p.geo_bounds;
+  return !!g
+    && [g.west, g.east, g.south, g.north].every((v) => typeof v === 'number' && Number.isFinite(v))
+    && g.east > g.west && g.north > g.south
+    && !!p.site_plan_width && p.site_plan_width > 0
+    && !!p.site_plan_height && p.site_plan_height > 0;
+}
+
 const RAD = Math.PI / 180;
 const mercX = (lng: number) => (lng + 180) / 360;
 const mercY = (lat: number) => (1 - Math.log(Math.tan(Math.PI / 4 + (lat * RAD) / 2)) / Math.PI) / 2;
