@@ -7,7 +7,7 @@ files: [supabase/migrations/20261123111232_office_tables.sql, supabase/migration
 tables: [public.office_projects]
 depends_on: [modules/db-functions, modules/office, tables/public.projects]
 used_by: [modules/office, flows/create-and-publish-project]
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # office_projects
@@ -31,8 +31,8 @@ Side table of `projects` for `kind = managed_office`. Created together with the 
   `office_import_site_image` and `office_replace_site_image` map them through the same transform as the outlines
   (`private.office_roads_map`, on top of `office_poly_map`); road data that cannot be read becomes null (the viewer
   then draws its perimeter road) instead of blocking the action. The viewer also clips stored roads to the site.
-  Seed order: run `office_demo_manyata_roads.sql` AFTER `office_demo_manyata.sql`, which recreates the project and
-  drops the roads. Checks: `supabase/tests/office_landscaping_checks.sql` (5, safe on live, always rolls back).
+  Seed order: run `office_demo_manyata_roads.sql` and `office_demo_manyata_geo.sql` (the map position,
+  `projects.geo_bounds`) AFTER `office_demo_manyata.sql`, which recreates the project and drops both. Checks: `supabase/tests/office_landscaping_checks.sql` (5, safe on live, always rolls back).
 
 ## Relationships
 - `project_id` PK → projects CASCADE; `company_id` → companies CASCADE.

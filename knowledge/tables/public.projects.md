@@ -7,7 +7,7 @@ files: [supabase/migrations/20261123000000_baseline.sql, supabase/migrations/202
 tables: [public.projects]
 depends_on: [modules/db-functions, tables/public.companies, tables/public.company_subscriptions]
 used_by: [modules/admin-projects, modules/admin-company, modules/admin-inventory, modules/admin-mapping, modules/platform-console, modules/public-site, modules/site-plan-viewer, modules/project-map, modules/seo, modules/proxy-and-tenancy, modules/lib-auth, modules/lib-supabase, flows/create-and-publish-project, flows/polygon-mapping, flows/public-page-render]
-updated: 2026-11-23
+updated: 2026-12-01
 ---
 
 # projects
@@ -25,7 +25,11 @@ Root of the inventory tree and the unit of publishing and billing. Row type `Pro
   `public.unit_effective_rate`; changing them re-prices every unit (trigger).
 - `site_plan_image_url` + `site_plan_width/height` — the plan's natural pixel size IS the
   polygon space for floor-less shapes. `map_overlay_image_url` must be a same-size cutout.
-  `geo_bounds` (jsonb `{west,east,south,north}`, no rotation) pins the plan on the map.
+  `geo_bounds` (jsonb `{west,east,south,north}`, no rotation) pins the plan on the map. Managed offices use it
+  too, for the staff View in Map page (design 2026-12-01): it is the north-up box of the whole site frame
+  (0..`site_plan_width` by 0..`site_plan_height` px). Manyata's comes from its seed's OpenStreetMap frame
+  (`supabase/seed/manyata/build_geo.py` writes `supabase/seed/office_demo_manyata_geo.sql`; live check
+  `supabase/tests/office_map_position_checks.sql`).
 - `map_view_enabled` — gates only `/[project]/map`; `/plan` is always available.
 
 ## Relationships
