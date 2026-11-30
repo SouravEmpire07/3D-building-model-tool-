@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Pt } from './geometry';
 import {
-  circlePoly, clipRoads, MAX_ROAD_POINTS, parseRoads, perimeterRoad, plantTrees, ROAD_WIDTH, TREE_CAP, treeAlpha, treeSlots,
+  centreHidden, circlePoly, clipRoads, MAX_ROAD_POINTS, parseRoads, perimeterRoad, plantTrees, ROAD_WIDTH, TREE_CAP, treeAlpha, treePlacement,
+  treeSlots,
   type Road, type Tree,
 } from './landscape';
 
@@ -259,4 +260,46 @@ describe('circlePoly', () => {
     for (const [x, y] of c) expect(Math.hypot(x - 10, y + 4)).toBeCloseTo(3, 9);
     expect(area2(c)).toBeGreaterThan(0);
   });
+});
+
+describe('treePlacement (which buildings stand in front of each tree)', () => {
+  // yaw 0: the camera looks from +y, so a larger y is nearer the camera.
+  const tree = (x: number, y: number): Tree => ({ x, y, r: 3, h: 8 });
+  const box = { ring: rect(0, 0, 40, 30), height: 40 };
+  it('lists the building in front of the tree centre and how far it is along the view', () => {
+    expect(treePlacement([tree(20, -10)], [box], 0).behind).toEqual([[{ tower: 0, dist: 10 }]]);
+  });
+  it('lists nothing for a tree in front of a building', () => {
+    expect(treePlacement([tree(20, 40)], [box], 0).behind).toEqual([[]]);
+  });
+  it('lists nothing for a tree only clipped at its canopy edge', () => {
+    const long = { ring: rect(-10, -100, 10, 100), height: 40 };
+    const p = treePlacement([tree(-17, 90)], [long], Math.PI / 6);
+    expect(p.slots).toEqual([0]);     // still painted before the building (its edge is hidden)
+    expect(p.behind).toEqual([[]]);   // but its centre is in view
+  });
+  it('lists every building in front of the tree centre, and its slots match treeSlots', () => {
+    const near = { ring: rect(0, 40, 40, 70), height: 40 };
+    const trees = [tree(20, -10), tree(20, 35), tree(120, 0)];
+    const p = treePlacement(trees, [box, near], 0);
+    expect(p.behind.map((b) => b.map((e) => e.tower))).toEqual([[0, 1], [1], []]);
+    expect(p.slots).toEqual(treeSlots(trees, [box, near], 0));
+  });
+});
+
+describe('centreHidden (is a tree out of sight behind a building, at this camera tilt)', () => {
+  const tree: Tree = { x: 0, y: 0, r: 3, h: 8 };   // canopy centre 5 m up
+  const heights = [40];
+  it('is hidden by a tall building close in front of it', () => {
+    expect(centreHidden(tree, [{ tower: 0, dist: 10 }], heights, 0.7)).toBe(true);
+  });
+  it('is in view over the roof of a building far in front of it', () => {
+    // At 0.7 rad the sight line rises 0.84 m per metre: 5 + 60 × 0.84 = 55.5 m, above a 40 m roof.
+    expect(centreHidden(tree, [{ tower: 0, dist: 60 }], heights, 0.7)).toBe(false);
+  });
+  it('depends on the tilt: a steeper camera sees over the same building sooner', () => {
+    expect(centreHidden(tree, [{ tower: 0, dist: 40 }], heights, 0.62)).toBe(true);
+    expect(centreHidden(tree, [{ tower: 0, dist: 40 }], heights, 1.2)).toBe(false);
+  });
+  it('is in view with nothing in front', () => expect(centreHidden(tree, [], heights, 0.7)).toBe(false));
 });

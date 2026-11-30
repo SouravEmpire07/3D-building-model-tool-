@@ -363,6 +363,22 @@ function rayToRing(px: number, py: number, vx: number, vy: number, ring: Pt[]): 
  * With no building near, plain depth order decides.
  */
 export function treeSlots(trees: Tree[], towers: { ring: Pt[]; height: number }[], yaw: number): number[] {
+  return treePlacement(trees, towers, yaw).slots;
+}
+
+/** A building in front of a tree's canopy centre: its index in `towers`, and the ground distance to it along the view. */
+export type InFront = { tower: number; dist: number };
+
+/**
+ * `treeSlots`, plus for each tree the buildings that stand in front of the CENTRE of its canopy, with their distance
+ * along the view (`centreHidden` turns that into "out of sight" for the current camera tilt). The viewer leaves
+ * those hidden trees out while it shows buildings see-through (the tower view and the glide into a floor): seen
+ * through a faded building, a tree behind it reads as a tree standing on the building. A tree only clipped at its
+ * canopy edge is not listed, so nothing pops out.
+ */
+export function treePlacement(
+  trees: Tree[], towers: { ring: Pt[]; height: number }[], yaw: number,
+): { slots: number[]; behind: InFront[][] } {
   const vx = Math.sin(yaw);
   const vy = Math.cos(yaw);
   // Across the view, in the ground plane (perpendicular to the view direction).
@@ -379,7 +395,9 @@ export function treeSlots(trees: Tree[], towers: { ring: Pt[]; height: number }[
     return { ring: t.ring, b, front, depth: (cx / n) * vx + (cy / n) * vy };
   });
 
-  return trees.map((tree) => {
+  const slots: number[] = [];
+  const behind: InFront[][] = [];
+  for (const tree of trees) {
     const d = tree.x * vx + tree.y * vy;
     let slot = 0;
     while (slot < info.length && info[slot].depth < d) slot++;
@@ -392,19 +410,35 @@ export function treeSlots(trees: Tree[], towers: { ring: Pt[]; height: number }[
     ];
     const meets = (dx: number, dy: number, ring: Pt[], within: number) =>
       origins.some(([ox, oy]) => rayToRing(ox, oy, dx, dy, ring) < within);
+    const inFront: InFront[] = [];
     for (let i = 0; i < info.length; i++) {
       const t = info[i];
       const reach = Math.max(t.front, BEHIND_REACH) + tree.r;
       if (tree.x < t.b.x0 - reach || tree.x > t.b.x1 + reach || tree.y < t.b.y0 - reach || tree.y > t.b.y1 + reach) continue;
       if (meets(vx, vy, t.ring, t.front)) {
         if (i < hi) hi = i;                         // the building stands in front: paint the tree first
+        const dist = rayToRing(tree.x, tree.y, vx, vy, t.ring);
+        if (dist < t.front) inFront.push({ tower: i, dist });
       } else if (meets(-vx, -vy, t.ring, BEHIND_REACH)) {
         if (i + 1 > lo) lo = i + 1;                 // the building is just behind: paint the tree after it
       }
     }
-    if (lo > hi) return hi;                         // being hidden wins over covering
-    return Math.min(Math.max(slot, lo), hi);
-  });
+    // Being hidden wins over covering.
+    slots.push(lo > hi ? hi : Math.min(Math.max(slot, lo), hi));
+    behind.push(inFront);
+  }
+  return { slots, behind };
+}
+
+/**
+ * Whether a tree's canopy centre is out of sight behind one of the buildings in front of it, for a camera tilted at
+ * `elev`: the sight line from the centre toward the camera rises tan(elev) per metre, so it is blocked when it
+ * reaches the building below the roof. `heights` are the buildings' heights by tower index.
+ */
+export function centreHidden(tree: Tree, inFront: InFront[], heights: number[], elev: number): boolean {
+  const zc = tree.h - tree.r;
+  const rise = Math.tan(elev);
+  return inFront.some((e) => zc + e.dist * rise < heights[e.tower]);
 }
 
 // ── shapes for drawing ──────────────────────────────────────────────────────

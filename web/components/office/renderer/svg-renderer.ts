@@ -3,7 +3,7 @@ import {
   detailAlpha, facadeStyle, frameAlpha, glassAlpha, glassColor, mullionsAlong, roofBoxesBackToFront, SHADOW_K, shadowPolygons, SUN,
   wallColor, wallFill, wallLight, windowBand,
 } from '@/lib/office/facade';
-import { circlePoly, ROAD_WIDTH, treeAlpha, treeSlots, type RoadKind, type Tree } from '@/lib/office/landscape';
+import { centreHidden, circlePoly, ROAD_WIDTH, treeAlpha, treePlacement, type InFront, type RoadKind, type Tree } from '@/lib/office/landscape';
 import { orderBackToFront, visibleWalls } from '@/lib/office/massing';
 import { groundBandWidth, project, toScreen, type Camera, type Viewport } from '@/lib/office/projection';
 import type { Scene } from '@/lib/office/scene';
@@ -70,7 +70,11 @@ function roadWidthStep(px: number): number {
   const k = Math.log(1.04);
   return Math.exp(Math.round(Math.log(px) / k) * k);
 }
-type Slots = { scene: Scene; yaw: number; before: Map<string, Tree[]>; after: Tree[] };
+/**
+ * Trees grouped by the building they are painted before, plus, for trees with buildings in front of their canopy
+ * centre, those buildings and their heights (to decide "out of sight" at the current tilt).
+ */
+type Slots = { scene: Scene; yaw: number; before: Map<string, Tree[]>; after: Tree[]; inFront: Map<Tree, InFront[]>; heights: number[] };
 
 
 type Layer = 'ground' | 'mass' | 'unit' | 'tag';
@@ -125,6 +129,17 @@ export class SvgRenderer {
     // Ground, bottom to top: lawn, paved aprons, roads, centre lines, tree shadows (then building shadows below).
     // All built in world metres, so they foreshorten with the ground; never a click target.
     const trees = treeAlpha(2 * CANOPY_R * cam.zoom) * massAlpha;
+    const ordered = orderBackToFront(scene.towers, (t) => centroid(t.ring), cam.yaw);
+    // Trees stand among the buildings: each group is painted just before the building that hides it.
+    const slots = trees > 0.02 && scene.trees.length ? this.slotsFor(scene, ordered, cam.yaw) : null;
+    // With a tower in focus the other buildings are see-through (and the focused one fades on the way into a
+    // floor), so a tree out of sight behind a building would show through it and read as standing on it: those
+    // trees, and their shadows, are left out. Decided at the current tilt.
+    let skip: Set<Tree> | null = null;
+    if (focus && slots) {
+      skip = new Set<Tree>();
+      for (const [tree, inFront] of slots.inFront) if (centreHidden(tree, inFront, slots.heights, cam.elev)) skip.add(tree);
+    }
     if (massAlpha > 0.02 && scene.site.length >= 3) {
       const ga = (0.95 * massAlpha).toFixed(3);
       this.paint('ground', {
@@ -177,7 +192,7 @@ export class SvgRenderer {
       }
       if (trees > 0.02 && scene.trees.length && 2 * CANOPY_R * cam.zoom >= TREE_DETAIL_PX) {
         let d = '';
-        scene.trees.forEach((t, i) => { if (this.treeOnScreen(cam, t)) d += this.ring(cam, land.treeShade[i], 0); });
+        scene.trees.forEach((t, i) => { if (!skip?.has(t) && this.treeOnScreen(cam, t)) d += this.ring(cam, land.treeShade[i], 0); });
         if (d) this.paint('ground', { d, fill: C.shadow, opacity: (0.13 * trees).toFixed(3), style: 'pointer-events:none' });
       }
     }
@@ -192,12 +207,9 @@ export class SvgRenderer {
       }
     }
 
-    const ordered = orderBackToFront(scene.towers, (t) => centroid(t.ring), cam.yaw);
-    // Trees stand among the buildings: each group is painted just before the building that hides it.
-    const slots = trees > 0.02 && scene.trees.length ? this.slotsFor(scene, ordered, cam.yaw) : null;
     const treeA = trees * (focus ? 0.55 : 1);
     for (const t of ordered) {
-      if (slots) this.paintTrees(cam, slots.before.get(t.id), treeA);
+      if (slots) this.paintTrees(cam, slots.before.get(t.id), treeA, skip);
       if (planMix > 0.55 && focus && t.id !== focus) continue;
       const alpha = massAlpha * (focus && t.id !== focus ? 0.34 : 1);
       const isFocus = t.id === focus;
@@ -315,7 +327,7 @@ export class SvgRenderer {
       }
     }
 
-    if (slots) this.paintTrees(cam, slots.after, treeA);
+    if (slots) this.paintTrees(cam, slots.after, treeA, skip);
 
     if (planMix > 0.02 && (view.kind === 'floor' || view.kind === 'unit')) {
       const tower = scene.towers.find((t) => t.id === view.towerId);
@@ -377,9 +389,11 @@ export class SvgRenderer {
   /** Trees grouped by the building they are painted before, recomputed only after a real turn. */
   private slotsFor(scene: Scene, ordered: { id: string; ring: Pt[]; height: number }[], yaw: number): Slots {
     if (this.slots && this.slots.scene === scene && Math.abs(this.slots.yaw - yaw) < SLOT_YAW_STEP) return this.slots;
-    const slot = treeSlots(scene.trees, ordered, yaw);
+    const { slots: slot, behind } = treePlacement(scene.trees, ordered, yaw);
     const before = new Map<string, Tree[]>();
     const after: Tree[] = [];
+    const inFront = new Map<Tree, InFront[]>();
+    behind.forEach((b, i) => { if (b.length) inFront.set(scene.trees[i], b); });
     slot.forEach((s, i) => {
       const tree = scene.trees[i];
       if (s >= ordered.length) { after.push(tree); return; }
@@ -393,7 +407,7 @@ export class SvgRenderer {
     const byDepth = (a: Tree, b: Tree) => (a.x * vx + a.y * vy) - (b.x * vx + b.y * vy);
     for (const list of before.values()) list.sort(byDepth);
     after.sort(byDepth);
-    this.slots = { scene, yaw, before, after };
+    this.slots = { scene, yaw, before, after, inFront, heights: ordered.map((t) => t.height) };
     return this.slots;
   }
 
@@ -409,7 +423,7 @@ export class SvgRenderer {
    * centre's height. Trunks and highlights only once a canopy is ~8 px across; smaller trees are single dots
    * (a zero-length round-capped stroke, one short subpath each), so a large-screen overview stays cheap.
    */
-  private paintTrees(cam: Camera, list: Tree[] | undefined, alpha: number): void {
+  private paintTrees(cam: Camera, list: Tree[] | undefined, alpha: number, skip: Set<Tree> | null): void {
     if (!list || list.length === 0 || alpha <= 0.02) return;
     const z = cam.zoom;
     const near = 2 * CANOPY_R * z >= TREE_DETAIL_PX;
@@ -417,6 +431,7 @@ export class SvgRenderer {
       const dots = ['', ''];
       const m = CANOPY_R * z + 2;
       for (const t of list) {
+        if (skip?.has(t)) continue;
         const [x, y] = toScreen(cam, project(cam, t.x, t.y, t.h - t.r), this.vp);
         if (x < -m || x > this.vp.w + m || y < -m || y > this.vp.h + m) continue;
         dots[t.h > 8 ? 0 : 1] += `M${x.toFixed(1)} ${y.toFixed(1)}h0`;
@@ -436,7 +451,7 @@ export class SvgRenderer {
     let light = '';
     const canopy = ['', ''];
     for (const t of list) {
-      if (!this.treeOnScreen(cam, t)) continue;
+      if (skip?.has(t) || !this.treeOnScreen(cam, t)) continue;
       const c = toScreen(cam, project(cam, t.x, t.y, t.h - t.r), this.vp);
       const r = t.r * z;
       if (near) {

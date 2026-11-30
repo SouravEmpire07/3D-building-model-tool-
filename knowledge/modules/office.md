@@ -89,7 +89,9 @@ towers and floors; Phase 4 units, status and leases; Phase 5 (25 Nov 2026) the p
   even on a 1440p screen), `treeSlots` (where each tree is painted among the buildings' back-to-front order, decided
   by rays toward and away from the camera from the trunk AND both sides of the canopy, so a tree in the notch of an
   L-shaped tower or beside the end of a long one is right from every side — 0 wrong of 3,316 in a ground-truth
-  sweep), `circlePoly` (tree shadows). Deterministic: FNV-1a hash, never `Math.random`.
+  sweep), `treePlacement` (the same slots plus, per tree, the buildings in front of its canopy CENTRE and their
+  distance along the view), `centreHidden` (out of sight at a given camera tilt: the centre's sight line rises
+  tan(elev) per metre and meets the building below its roof), `circlePoly` (tree shadows). Deterministic: FNV-1a hash, never `Math.random`.
 - `projection.ts` — also `groundBandWidth(cam, a, b, width)`: the exact on-screen width of a band lying on the
   ground (full width running away from the camera, × sin(elev) across the view); roads are stroked with it.
 - `view-state.ts` — compound → tower → floor → unit, `back` (Escape), `crumbs`.
@@ -162,7 +164,10 @@ towers and floors; Phase 4 units, status and leases; Phase 5 (25 Nov 2026) the p
   recomputed after a ~2° turn, keyed by tower id so a re-sort cannot misplace them), back to front inside each
   group; canopies are circles (a sphere is a circle under an orthographic camera), single round-capped dots below
   ~8 px, trunks and highlights from ~8 px; dimmed to 55% in the tower view; everything `pointer-events:none`, faded
-  with the plan mix (no ground in plan views). Measured on Manyata (paired, one page load, 1440p-sized stage):
+  with the plan mix (no ground in plan views). While a tower is in focus (tower view, the glide into a floor) the
+  other buildings are drawn see-through, so trees out of sight behind a building (`centreHidden` at the current
+  tilt) are left out with their shadows — seen through a faded building they read as trees standing on it (owner
+  report, 30 Nov 2026). In the compound view nothing is see-through and nothing is left out. Measured on Manyata (paired, one page load, 1440p-sized stage):
   landscaping adds well under 1 ms a frame at the overview (no trees there), ~2–2.5 ms zoomed in.
 - `renderer/plate-fill.ts` — plate colours; a NEUTRAL base under a flattened plan (azure would tint every status).
 - `renderer/camera-controller.ts` — the glide itself, clock-injected and tested: a user grab mid-glide snaps the plan
