@@ -3,7 +3,7 @@ id: tables/public.office_projects
 type: table
 title: office_projects
 summary: "Compound-level settings of a managed-office project (one row per project): the site scale, amenities and the road lines for the 3D view."
-files: [supabase/migrations/20261123111232_office_tables.sql, supabase/migrations/20261124120000_office_editor_site.sql, supabase/migrations/20261127120000_office_site_roads.sql, supabase/migrations/20261130120000_office_site_roads_follow_site.sql, supabase/seed/office_demo_manyata_roads.sql, supabase/tests/office_landscaping_checks.sql, web/types/office.ts]
+files: [supabase/migrations/20261123111232_office_tables.sql, supabase/migrations/20261124120000_office_editor_site.sql, supabase/migrations/20261127120000_office_site_roads.sql, supabase/migrations/20261130120000_office_site_roads_follow_site.sql, supabase/seed/office_demo_manyata_roads.sql, supabase/tests/office_landscaping_checks.sql, web/types/office.ts, supabase/migrations/20261201130000_office_geo_follows_site.sql]
 tables: [public.office_projects]
 depends_on: [modules/db-functions, modules/office, tables/public.projects]
 used_by: [modules/office, flows/create-and-publish-project]
@@ -51,3 +51,7 @@ Side table of `projects` for `kind = managed_office`. Created together with the 
 - Read: same repository → `projects/[id]/page.tsx` → `OfficeManage`.
 - Write (Phase 3): `office_set_grid`, `office_set_scale`, `office_replace_site_image`, `office_import_site_image`
   via `office-editor.repository.ts`; `office_move_all`, import and replace also remap `site_roads` (30 Nov 2026).
+  The map position follows the same edits (1 Dec 2026): `office_move_all`, `office_set_grid` and
+  `office_import_site_image` also map `projects.geo_bounds` through `private.office_geo_map` (pure, like
+  `office_roads_map`), so every point keeps its longitude and latitude; replace-image and set-scale need nothing.
+  Checks: `supabase/tests/office_map_position_follows_checks.sql` (5, safe on live).

@@ -29,7 +29,8 @@ Root of the inventory tree and the unit of publishing and billing. Row type `Pro
   too, for the staff View in Map page (design 2026-12-01): it is the north-up box of the whole site frame
   (0..`site_plan_width` by 0..`site_plan_height` px). Manyata's comes from its seed's OpenStreetMap frame
   (`supabase/seed/manyata/build_geo.py` writes `supabase/seed/office_demo_manyata_geo.sql`; live check
-  `supabase/tests/office_map_position_checks.sql`).
+  `supabase/tests/office_map_position_checks.sql`). The editor's site edits keep it in step (move-all, grid
+  resize, image import: see [office_projects](public.office_projects.md)).
 - `map_view_enabled` — gates only `/[project]/map`; `/plan` is always available.
 
 ## Relationships
