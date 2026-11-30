@@ -167,6 +167,8 @@ towers and floors; Phase 4 units, status and leases; Phase 5 (25 Nov 2026) the p
 - Server: `office-units.*` and `office-leases.*` (repository / service / actions).
 
 ### Viewer (`web/components/office/`)
+- Staff 3D view (`projects/[id]/office`) reads `?tower=` → `OfficeViewer initialTowerId` → `viewForTower`: opens
+  framed on that tower; an unknown id opens the compound. View in Map links its towers here.
 - `renderer/svg-renderer.ts` — imperative, pooled SVG (no per-frame React render); notice = hatch pattern.
   Landscaping (30 Nov 2026): ground layer = lawn (pale greyed `#e1e7d4`, never near Available `#22c55e`) → paved
   aprons (each footprint filled and stroked ~12 m wide, round joins) → roads → dashed centre line on main roads (from

@@ -75,6 +75,15 @@ export function viewForUnit(scene: Scene, unitId: string): View | null {
 }
 
 /**
+ * The view framed on one tower — for a `?tower=` link (View in Map, design 2026-12-01). A tower that is not in the
+ * built scene (deleted, or from another project) gives null and the viewer opens at the compound.
+ */
+export function viewForTower(scene: Scene, towerId: string): View | null {
+  if (!towerId || !scene.towers.some((t) => t.id === towerId)) return null;
+  return { kind: 'tower', towerId };
+}
+
+/**
  * Escape steps the viewer back — except while someone is filling in the
  * card's enquiry form: in a field, or on one of the form's buttons, Escape
  * must not close the card and lose what they typed.

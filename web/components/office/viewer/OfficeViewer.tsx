@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ELEV, fitCamera, nearestAngle } from '@/lib/office/camera';
 import type { Viewport } from '@/lib/office/projection';
 import type { Scene } from '@/lib/office/scene';
-import { back, COMPOUND, escapeKeepsCard, selectFloor, selectTower, selectUnit, viewForUnit, type View } from '@/lib/office/view-state';
+import { back, COMPOUND, escapeKeepsCard, selectFloor, selectTower, selectUnit, viewForTower, viewForUnit, type View } from '@/lib/office/view-state';
 import type { UnitPrivate } from '@/server/office/services/office-model.service';
 import SvgScene from '../renderer/SvgScene';
 import { PICK_ATTR } from '../renderer/types';
@@ -26,7 +26,7 @@ type P3 = [number, number, number];
  */
 export default function OfficeViewer({
   scene: serverScene, privateByUnit = null, className = '', projectId = null, canSetStatus = false,
-  initialUnitId = null, enquiry = null, homeLink = null, liveProjectId = null,
+  initialUnitId = null, initialTowerId = null, enquiry = null, homeLink = null, liveProjectId = null,
 }: {
   scene: Scene;
   privateByUnit?: Record<string, UnitPrivate> | null;
@@ -35,6 +35,8 @@ export default function OfficeViewer({
   canSetStatus?: boolean;
   /** Public page: open this unit's card first (`?unit=` deep link). */
   initialUnitId?: string | null;
+  /** Staff page: open framed on this tower (`?tower=` link from View in Map); an unknown id opens the compound. */
+  initialTowerId?: string | null;
   /** Public page only: lets visitors enquire about an open unit from its card. */
   enquiry?: CardEnquiry | null;
   /** Public page: a way back to the project's landing page, shown in the rail. */
@@ -93,9 +95,14 @@ export default function OfficeViewer({
     vpRef.current = vp;
     if (!fitted.current && vp.w > 1 && vp.h > 1) {
       fitted.current = true;
-      go((initialUnitId && viewForUnit(scene, initialUnitId)) || COMPOUND, true);
+      go(
+        (initialUnitId && viewForUnit(scene, initialUnitId))
+          || (initialTowerId && viewForTower(scene, initialTowerId))
+          || COMPOUND,
+        true,
+      );
     }
-  }, [go, initialUnitId, scene]);
+  }, [go, initialUnitId, initialTowerId, scene]);
 
   const onTap = useCallback((x: number, y: number) => {
     const hit = document.elementFromPoint(x, y);

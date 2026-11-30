@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Scene } from './scene';
-import { back, COMPOUND, crumbs, escapeKeepsCard, selectFloor, selectTower, selectUnit, viewForUnit, type View } from './view-state';
+import { back, COMPOUND, crumbs, escapeKeepsCard, selectFloor, selectTower, selectUnit, viewForTower, viewForUnit, type View } from './view-state';
 
 const scene = {
   name: 'Manyata Tech Park',
@@ -53,6 +53,15 @@ describe('viewForUnit (deep link)', () => {
     expect(viewForUnit(scene, 'nope')).toBeNull());
   it('returns null for an empty id', () =>
     expect(viewForUnit(scene, '')).toBeNull());
+});
+
+describe('viewForTower (deep link from View in Map)', () => {
+  it('opens a tower that is in the scene', () =>
+    expect(viewForTower(scene, 't1')).toEqual({ kind: 'tower', towerId: 't1' }));
+  it('returns null for a tower that is not in the scene (deleted, or another project)', () =>
+    expect(viewForTower(scene, 'nope')).toBeNull());
+  it('returns null for an empty id', () =>
+    expect(viewForTower(scene, '')).toBeNull());
 });
 
 describe('escapeKeepsCard', () => {

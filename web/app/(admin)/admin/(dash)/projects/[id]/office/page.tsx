@@ -17,8 +17,16 @@ export const dynamic = 'force-dynamic';
  * viewers see the same model without them, and RLS would refuse the leases
  * anyway.
  */
-export default async function OfficeModelPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function OfficeModelPage({
+  params, searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ tower?: string | string[] }>;
+}) {
   const { id } = await params;
+  // `?tower=` comes from View in Map: open framed on that tower (an unknown id opens the compound).
+  const { tower } = await searchParams;
+  const initialTowerId = typeof tower === 'string' ? tower : null;
   const ctx = await requireMember();
   const db = await createServerClient();
 
@@ -42,7 +50,7 @@ export default async function OfficeModelPage({ params }: { params: Promise<{ id
         <span className="pj-micro">3D view · {scene.towers.length} towers</span>
       </div>
       <div className="min-h-0 flex-1">
-        <OfficeViewer scene={scene} privateByUnit={loaded.privateByUnit} projectId={project.id} canSetStatus={rank >= 1} liveProjectId={project.id} />
+        <OfficeViewer scene={scene} privateByUnit={loaded.privateByUnit} projectId={project.id} canSetStatus={rank >= 1} liveProjectId={project.id} initialTowerId={initialTowerId} />
       </div>
     </div>
   );
