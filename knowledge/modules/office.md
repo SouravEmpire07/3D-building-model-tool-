@@ -31,7 +31,7 @@ files:
 tables: [public.office_projects, public.office_blocks, public.office_buildings, public.office_floors, public.office_units, public.office_leases, public.office_lease_documents, public.projects]
 depends_on: [decisions/data-access-patterns, modules/db-functions, modules/lib-auth, modules/lib-supabase]
 used_by: [flows/create-and-publish-project, flows/office-model-view, flows/office-edit-model, flows/office-units-leases, flows/office-public-view, modules/admin-projects]
-updated: 2026-11-27
+updated: 2026-11-30
 ---
 
 # Managed office
@@ -143,6 +143,17 @@ towers and floors; Phase 4 units, status and leases; Phase 5 (25 Nov 2026) the p
 
 ### Viewer (`web/components/office/`)
 - `renderer/svg-renderer.ts` — imperative, pooled SVG (no per-frame React render); notice = hatch pattern.
+  Landscaping (30 Nov 2026): ground layer = lawn (pale greyed `#e1e7d4`, never near Available `#22c55e`) → paved
+  aprons (each footprint filled and stroked ~12 m wide, round joins) → roads → dashed centre line on main roads (from
+  ~16 px wide) → tree shadows (from ~8 px canopies) → building shadows. Roads have two levels of detail: plain
+  round-capped strokes while a street is under 7 px wide (width × (1 + sin elev) / 2, under a pixel off), exact
+  world-space shapes from `roadPolygons` (built once per scene, culled to the screen by bounding circle) up close —
+  a screen stroke cannot foreshorten, so close up it would draw roads running away from the camera too wide. Trees
+  are painted in the mass layer just before the building that hides them (`treeSlots`, cached and recomputed after a
+  ~2° turn, keyed by tower id so a re-sort cannot misplace them), back to front inside each group; canopies are
+  circles (a sphere is a circle under an orthographic camera), trunks and highlights from ~8 px; dimmed to 55% in
+  the tower view; everything `pointer-events:none`, faded with the plan mix (no ground in plan views). Measured on
+  Manyata: no slower than before landscaping (overview ~14 ms a frame of drawing work, close ~25–31 ms).
 - `renderer/plate-fill.ts` — plate colours; a NEUTRAL base under a flattened plan (azure would tint every status).
 - `renderer/camera-controller.ts` — the glide itself, clock-injected and tested: a user grab mid-glide snaps the plan
   mix to its target (else the picture freezes half massing, half plan).
@@ -154,6 +165,8 @@ towers and floors; Phase 4 units, status and leases; Phase 5 (25 Nov 2026) the p
   at the site edge) may come back but never jumps. Taps (< 6 px, left button / finger only), eased `goTo` (reduced
   motion → jump). The stage blocks the browser context menu because right-drag turns the model. CLAUDE.md allows this
   SVG camera easing in office viewers only (decision 28).
+- `viewer/OfficeViewer.tsx` shows a small "© OpenStreetMap contributors" link (`.ov-credit`, in the bottom
+  gutter under the panels) whenever `scene.roadsSource === 'osm'` — ODbL requires the credit; staff and public.
 - `viewer/OfficeViewer.tsx` + Breadcrumb, FloorSelector, UnitCard (staff-only block), Legend; `viewer.css` scoped to
   `.ov-root`, ivory palette, no dark mode.
 - Picking uses `document.elementFromPoint` and `data-tower` / `data-floor` / `data-unit`; labels ignore pointer events.

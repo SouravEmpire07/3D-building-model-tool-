@@ -1,10 +1,12 @@
 import { centroid, type Pt } from '@/lib/office/geometry';
 import {
-  detailAlpha, facadeStyle, frameAlpha, glassAlpha, glassColor, mullionsAlong, roofBoxesBackToFront, shadowPolygons, wallColor, wallFill,
-  wallLight, windowBand,
+  detailAlpha, facadeStyle, frameAlpha, glassAlpha, glassColor, mullionsAlong, roofBoxesBackToFront, SHADOW_K, shadowPolygons, SUN,
+  wallColor, wallFill, wallLight, windowBand,
 } from '@/lib/office/facade';
+import { circlePoly, ROAD_WIDTH, roadPolygons, treeAlpha, treeSlots, type RoadKind, type Tree } from '@/lib/office/landscape';
 import { orderBackToFront, visibleWalls } from '@/lib/office/massing';
 import { project, toScreen, type Camera, type Viewport } from '@/lib/office/projection';
+import type { Scene } from '@/lib/office/scene';
 import { slabsOf } from '@/lib/office/slabs';
 import { floorTint, OFFICE_STATUS_COLOR } from '@/lib/office/status';
 import { plateFill } from './plate-fill';
@@ -24,8 +26,16 @@ const SVGNS = 'http://www.w3.org/2000/svg';
 
 // Ivory brand + massing greys (globals.css) + locked status colours. No dark mode.
 const C = {
-  ground: '#f6efe4',
-  groundEdge: '#ddd3c4',
+  // Landscaping (design 2026-11-27): a pale, greyed lawn — never near the Available green #22c55e.
+  lawn: '#e1e7d4',
+  lawnEdge: '#cbd3bd',
+  apron: '#ece8df',
+  road: { main: '#aab0b5', street: '#b7bbbf', service: '#c5c8cb', path: '#dcd5c7' } as Record<RoadKind, string>,
+  roadLine: '#f6f3ec',
+  trunk: '#6d5b46',
+  canopy: ['#71905e', '#86a171'],
+  canopyEdge: '#56724b',
+  canopyLight: '#a9c08f',
   edge: '#6e7787',
   ink: '#242424',
   select: '#38b6ff',
@@ -38,8 +48,27 @@ const C = {
 /** Every attribute a pooled path may carry, reset on each use so a reused element never keeps a stale pick target. */
 const PATH_DEFAULTS: Record<string, string> = {
   fill: 'none', stroke: 'none', 'stroke-width': '0', 'stroke-opacity': '1', 'fill-opacity': '1', opacity: '1',
+  'stroke-linecap': 'butt', 'stroke-linejoin': 'miter', 'stroke-dasharray': 'none',
   'data-tower': '', 'data-floor': '', style: '',
 };
+
+/** Paved apron around each building, metres. */
+const APRON_M = 6;
+/** Roads switch from plain lines to exact ground shapes once a street is this wide on screen (px). */
+const ROAD_SHAPES_PX = 7;
+/** Tree shadows, trunks and highlights only once a canopy is this wide on screen (px). */
+const TREE_DETAIL_PX = 8;
+/** Average canopy radius: one fade for all trees keeps them in a few paths. */
+const CANOPY_R = 3.25;
+/** Re-sort trees among the buildings after the camera turns this far (rad). */
+const SLOT_YAW_STEP = 0.03;
+const ROAD_ORDER: RoadKind[] = ['path', 'service', 'street', 'main'];
+
+/** A road shape with a bounding circle, so off-screen shapes are skipped before projecting. */
+type Piece = { poly: Pt[]; cx: number; cy: number; rad: number };
+type Land = { scene: Scene; pieces: [RoadKind, Piece[]][]; lines: [RoadKind, Pt[][]][]; treeShade: Pt[][] };
+type Slots = { scene: Scene; yaw: number; before: Map<string, Tree[]>; after: Tree[] };
+
 
 type Layer = 'ground' | 'mass' | 'unit' | 'tag';
 
@@ -51,6 +80,8 @@ export class SvgRenderer {
   private pools: Record<Layer, { els: SVGElement[]; i: number }>;
   private vp: Viewport = { w: 1, h: 1 };
   private hatchId: string;
+  private land: Land | null = null;
+  private slots: Slots | null = null;
 
   constructor(svg: SVGSVGElement) {
     this.svg = svg;
@@ -88,12 +119,58 @@ export class SvgRenderer {
       ? view.floorId
       : view.kind === 'tower' ? hoverFloorId : null;
 
+    // Ground, bottom to top: lawn, paved aprons, roads, centre lines, tree shadows (then building shadows below).
+    // All built in world metres, so they foreshorten with the ground; never a click target.
+    const trees = treeAlpha(2 * CANOPY_R * cam.zoom) * massAlpha;
     if (massAlpha > 0.02 && scene.site.length >= 3) {
-      const g = this.take('ground', 'path');
-      this.attrs(g, {
-        d: this.ring(cam, scene.site, 0), fill: C.ground, stroke: C.groundEdge, 'stroke-width': '1',
-        opacity: (0.95 * massAlpha).toFixed(3),
+      const ga = (0.95 * massAlpha).toFixed(3);
+      this.paint('ground', {
+        d: this.ring(cam, scene.site, 0), fill: C.lawn, stroke: C.lawnEdge, 'stroke-width': '1', opacity: ga, style: 'pointer-events:none',
       });
+      const land = this.landFor(scene);
+      // Ground bands as screen strokes are 1 wide in every direction, while the ground foreshortens by sin(elev)
+      // front to back; the mean of the two is under a pixel off at the sizes strokes are used for.
+      const flat = (1 + Math.sin(cam.elev)) / 2;
+      // Paved aprons: each footprint filled and stroked with round joins — a soft paving halo, never exact.
+      const rings = scene.towers.filter((t) => t.ring.length >= 3).map((t) => t.ring);
+      if (rings.length) {
+        this.paint('ground', {
+          d: this.rings(cam, rings), fill: C.apron, stroke: C.apron, 'stroke-width': (2 * APRON_M * cam.zoom * flat).toFixed(2),
+          'stroke-linejoin': 'round', opacity: ga, style: 'pointer-events:none',
+        });
+      }
+      // Roads: plain round-capped lines while small, exact ground shapes (culled to the screen) up close.
+      const shapes = ROAD_WIDTH.street * cam.zoom >= ROAD_SHAPES_PX;
+      if (shapes) {
+        for (const [kind, pieces] of land.pieces) {
+          let d = '';
+          for (const p of pieces) if (this.pieceOnScreen(cam, p)) d += this.ring(cam, p.poly, 0);
+          if (d) this.paint('ground', { d, fill: C.road[kind], opacity: ga, style: 'pointer-events:none' });
+        }
+      } else {
+        for (const [kind, lines] of land.lines) {
+          if (!lines.length) continue;
+          this.paint('ground', {
+            d: this.polylines(cam, lines), stroke: C.road[kind], 'stroke-width': Math.max(0.6, ROAD_WIDTH[kind] * cam.zoom * flat).toFixed(2),
+            'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: ga, style: 'pointer-events:none',
+          });
+        }
+      }
+      // A dashed centre line on main roads, only once a main road is ~16 px wide on screen.
+      const line = Math.max(0, Math.min(1, (ROAD_WIDTH.main * cam.zoom - 16) / 10)) * massAlpha;
+      const mainLines = land.lines.find(([k]) => k === 'main')?.[1] ?? [];
+      if (line > 0.02 && mainLines.length) {
+        const d = this.polylines(cam, mainLines);
+        this.paint('ground', {
+          d, stroke: C.roadLine, 'stroke-width': Math.max(0.8, 0.22 * cam.zoom).toFixed(2), 'stroke-dasharray': `${(3 * cam.zoom).toFixed(1)} ${(5 * cam.zoom).toFixed(1)}`,
+          'stroke-opacity': (0.9 * line).toFixed(3), style: 'pointer-events:none',
+        });
+      }
+      if (trees > 0.02 && scene.trees.length && 2 * CANOPY_R * cam.zoom >= TREE_DETAIL_PX) {
+        let d = '';
+        scene.trees.forEach((t, i) => { if (this.treeOnScreen(cam, t)) d += this.ring(cam, land.treeShade[i], 0); });
+        if (d) this.paint('ground', { d, fill: C.shadow, opacity: (0.13 * trees).toFixed(3), style: 'pointer-events:none' });
+      }
     }
 
     // Soft ground shadows (design goal 4): one path per tower so its pieces fill once; never a click target.
@@ -107,7 +184,11 @@ export class SvgRenderer {
     }
 
     const ordered = orderBackToFront(scene.towers, (t) => centroid(t.ring), cam.yaw);
+    // Trees stand among the buildings: each group is painted just before the building that hides it.
+    const slots = trees > 0.02 && scene.trees.length ? this.slotsFor(scene, ordered, cam.yaw) : null;
+    const treeA = trees * (focus ? 0.55 : 1);
     for (const t of ordered) {
+      if (slots) this.paintTrees(cam, slots.before.get(t.id), treeA);
       if (planMix > 0.55 && focus && t.id !== focus) continue;
       const alpha = massAlpha * (focus && t.id !== focus ? 0.34 : 1);
       const isFocus = t.id === focus;
@@ -225,6 +306,8 @@ export class SvgRenderer {
       }
     }
 
+    if (slots) this.paintTrees(cam, slots.after, treeA);
+
     if (planMix > 0.02 && (view.kind === 'floor' || view.kind === 'unit')) {
       const tower = scene.towers.find((t) => t.id === view.towerId);
       const floor = tower?.floors.find((f) => f.id === view.floorId);
@@ -266,6 +349,109 @@ export class SvgRenderer {
       const p = this.pools[k];
       for (let i = p.i; i < p.els.length; i++) p.els[i].style.display = 'none';
     }
+  }
+
+  // ── landscaping ───────────────────────────────────────────────────────────
+
+  /** World-space ground shapes, built once per scene. */
+  private landFor(scene: Scene): Land {
+    if (this.land?.scene === scene) return this.land;
+    const piece = (poly: Pt[]): Piece => {
+      let cx = 0;
+      let cy = 0;
+      for (const [x, y] of poly) { cx += x; cy += y; }
+      cx /= poly.length;
+      cy /= poly.length;
+      let rad = 0;
+      for (const [x, y] of poly) rad = Math.max(rad, Math.hypot(x - cx, y - cy));
+      return { poly, cx, cy, rad };
+    };
+    const pieces = ROAD_ORDER.map((kind) => [
+      kind, scene.roads.filter((r) => r.kind === kind).flatMap((r) => roadPolygons(r.line, ROAD_WIDTH[kind]).map(piece)),
+    ] as [RoadKind, Piece[]]);
+    const lines = ROAD_ORDER.map((kind) => [kind, scene.roads.filter((r) => r.kind === kind).map((r) => r.line)] as [RoadKind, Pt[][]]);
+    const treeShade = scene.trees.map((t) => {
+      const zc = t.h - t.r; // the canopy's centre casts the shadow
+      return circlePoly(t.x - SUN[0] * zc * SHADOW_K, t.y - SUN[1] * zc * SHADOW_K, t.r, 8);
+    });
+    this.land = { scene, pieces, lines, treeShade };
+    return this.land;
+  }
+
+  private pieceOnScreen(cam: Camera, p: Piece): boolean {
+    const [x, y] = toScreen(cam, project(cam, p.cx, p.cy, 0), this.vp);
+    const m = p.rad * cam.zoom + 2;
+    return x > -m && x < this.vp.w + m && y > -m && y < this.vp.h + m;
+  }
+
+  /** Trees grouped by the building they are painted before, recomputed only after a real turn. */
+  private slotsFor(scene: Scene, ordered: { id: string; ring: Pt[]; height: number }[], yaw: number): Slots {
+    if (this.slots && this.slots.scene === scene && Math.abs(this.slots.yaw - yaw) < SLOT_YAW_STEP) return this.slots;
+    const slot = treeSlots(scene.trees, ordered, yaw);
+    const before = new Map<string, Tree[]>();
+    const after: Tree[] = [];
+    slot.forEach((s, i) => {
+      const tree = scene.trees[i];
+      if (s >= ordered.length) { after.push(tree); return; }
+      const id = ordered[s].id;
+      const list = before.get(id);
+      if (list) list.push(tree); else before.set(id, [tree]);
+    });
+    // Back to front inside each group too, so a near tree's canopy covers a far one's.
+    const vx = Math.sin(yaw);
+    const vy = Math.cos(yaw);
+    const byDepth = (a: Tree, b: Tree) => (a.x * vx + a.y * vy) - (b.x * vx + b.y * vy);
+    for (const list of before.values()) list.sort(byDepth);
+    after.sort(byDepth);
+    this.slots = { scene, yaw, before, after };
+    return this.slots;
+  }
+
+  private treeOnScreen(cam: Camera, t: Tree): boolean {
+    const [x, y] = toScreen(cam, project(cam, t.x, t.y, 0), this.vp);
+    const m = (t.r + t.h) * cam.zoom + 30;
+    return x > -m && x < this.vp.w + m && y > -m && y < this.vp.h + m;
+  }
+
+  /**
+   * One group of trees: trunks, canopies (two greens) and a sunlit highlight. A sphere seen
+   * by an orthographic camera is a circle from every angle, so a canopy is a circle at its
+   * centre's height. Trunks and highlights only once a canopy is ~8 px across.
+   */
+  private paintTrees(cam: Camera, list: Tree[] | undefined, alpha: number): void {
+    if (!list || list.length === 0 || alpha <= 0.02) return;
+    const z = cam.zoom;
+    const near = 2 * CANOPY_R * z >= TREE_DETAIL_PX;
+    const circle = (cx: number, cy: number, r: number) =>
+      `M${(cx - r).toFixed(1)} ${cy.toFixed(1)}a${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(2 * r).toFixed(1)} 0a${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(-2 * r).toFixed(1)} 0Z`;
+    let trunks = '';
+    let light = '';
+    const canopy = ['', ''];
+    for (const t of list) {
+      if (!this.treeOnScreen(cam, t)) continue;
+      const c = toScreen(cam, project(cam, t.x, t.y, t.h - t.r), this.vp);
+      const r = t.r * z;
+      if (near) {
+        trunks += `M${this.pt(cam, t.x, t.y, 0)}L${c[0].toFixed(1)} ${c[1].toFixed(1)}`;
+        light += circle(c[0] - 0.3 * r, c[1] - 0.32 * r, 0.5 * r);
+      }
+      canopy[t.h > 8 ? 0 : 1] += circle(c[0], c[1], r);
+    }
+    const a = alpha.toFixed(3);
+    if (trunks) {
+      this.paint('mass', {
+        d: trunks, stroke: C.trunk, 'stroke-width': Math.max(1, 0.35 * z).toFixed(2), 'stroke-linecap': 'round',
+        'stroke-opacity': a, style: 'pointer-events:none',
+      });
+    }
+    canopy.forEach((d, i) => {
+      if (!d) return;
+      this.paint('mass', {
+        d, fill: C.canopy[i], stroke: C.canopyEdge, 'stroke-width': '0.6', 'stroke-opacity': (0.45 * alpha).toFixed(3),
+        opacity: a, style: 'pointer-events:none',
+      });
+    });
+    if (light) this.paint('mass', { d: light, fill: C.canopyLight, opacity: (0.7 * alpha).toFixed(3), style: 'pointer-events:none' });
   }
 
   // ── helpers ───────────────────────────────────────────────────────────────
@@ -312,6 +498,18 @@ export class SvgRenderer {
     let d = '';
     poly.forEach(([x, y], i) => { d += (i ? 'L' : 'M') + this.pt(cam, x, y, z); });
     return d + 'Z';
+  }
+
+  private rings(cam: Camera, polys: Pt[][]): string {
+    let d = '';
+    for (const p of polys) d += this.ring(cam, p, 0);
+    return d;
+  }
+
+  private polylines(cam: Camera, lines: Pt[][]): string {
+    let d = '';
+    for (const l of lines) l.forEach(([x, y], i) => { d += (i ? 'L' : 'M') + this.pt(cam, x, y, 0); });
+    return d;
   }
 
   private quad(cam: Camera, a: Pt, b: Pt, z0: number, z1: number): string {

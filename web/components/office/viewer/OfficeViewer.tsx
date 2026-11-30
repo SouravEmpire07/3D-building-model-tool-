@@ -139,6 +139,12 @@ export default function OfficeViewer({
   return (
     <div className={`ov-root ${className}`}>
       <SvgScene input={input} camera={camera} onTap={onTap} onResize={onResize} />
+      {/* OpenStreetMap data is ODbL: credit it wherever its roads are shown (landscaping design, L6). */}
+      {scene.roadsSource === 'osm' && (
+        <a className="ov-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">
+          © OpenStreetMap contributors
+        </a>
+      )}
       <Breadcrumb view={view} scene={scene} onGo={go} />
       {tower && tower.floors.length > 0 && (
         <FloorSelector

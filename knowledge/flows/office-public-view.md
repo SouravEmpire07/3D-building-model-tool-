@@ -16,7 +16,7 @@ files:
   - web/lib/enquiry-target.ts
 tables: [public.projects, public.office_projects, public.buildings, public.floors, public.units, public.unit_shapes, public.office_units, public.enquiries]
 depends_on: [modules/office, modules/public-site, flows/unit-enquiry]
-updated: 2026-11-25
+updated: 2026-11-30
 ---
 
 # Office 3D model view (public)
@@ -32,6 +32,9 @@ Phase 5 (25 Nov 2026). Design: `docs/superpowers/specs/2026-11-25-phase-5-public
    `getOfficeModel(officeModelRepository(createStaticClient()), id, { withPrivate: false })` — which returns before any
    lease read — then `buildScene` on the server. Anon RLS (`project_is_public`) means only a published project of an
    active company returns rows; `office_leases` has no anon policy at all.
+   The scene carries the landscaping too (roads from `office_projects.site_roads` — anon can read the column, rows
+   limited to published projects by the same policy — and the planted trees), and the viewer shows the
+   OpenStreetMap credit when the roads came from it.
 3. **Shell** — `PublicOfficeShell` (client) reads `?unit=` with `useSearchParams` inside `Suspense` (so the page stays
    static) and renders `OfficeViewer` with `initialUnitId`, `enquiry {companyId, projectId}` and a `homeLink` back to
    the landing page. It never passes `projectId`, `canSetStatus` or `privateByUnit`, so the card has no status menu,

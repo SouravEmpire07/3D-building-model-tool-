@@ -68,6 +68,9 @@
 .ov-bar i { display: block; height: 100%; }
 
 .ov-card { right: 14px; bottom: 14px; width: 268px; padding: 13px 14px 14px; }
+/* Map-data credit: sits in the 14 px gutter under the bottom panels, never under a card. */
+.ov-credit { position: absolute; right: 8px; bottom: 1px; z-index: 1; padding: 0 4px; font-size: 9.5px; line-height: 12px; color: var(--ov-muted); background: rgba(255, 250, 245, 0.72); border-radius: 3px; text-decoration: none; white-space: nowrap; }
+.ov-credit:hover { color: var(--ov-ink); text-decoration: underline; }
 .ov-card .ov-id { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 .ov-card .ov-st { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; margin-top: 4px; }
 .ov-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }

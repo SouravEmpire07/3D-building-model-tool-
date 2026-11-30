@@ -293,3 +293,59 @@ export function treeSlots(trees: Tree[], towers: { ring: Pt[]; height: number }[
     return Math.min(Math.max(slot, lo), hi);
   });
 }
+
+// ── shapes for drawing ──────────────────────────────────────────────────────
+
+const CAP_SIDES = 10;
+const JOINT_TURN = 0.14;   // rad (~8°): a gentler bend leaves no visible gap between strips
+
+/** A regular polygon around (cx, cy) with its corners on radius r, wound like `roadPolygons` pieces. */
+export function circlePoly(cx: number, cy: number, r: number, n: number): Pt[] {
+  const out: Pt[] = [];
+  for (let i = 0; i < n; i++) {
+    const t = (i / n) * Math.PI * 2;
+    out.push([cx + r * Math.cos(t), cy + r * Math.sin(t)]);
+  }
+  return out;
+}
+
+/**
+ * A road (or any band along a line) as ground-plane polygons `width` wide: one
+ * strip per segment, a round cap at each end and a round joint at each real
+ * bend. Built in world metres, so the band foreshortens with the ground under
+ * the low camera — a screen-space stroke would keep one width in every
+ * direction and draw roads running away from the camera too wide. Every piece
+ * has the same winding, so drawn as ONE path with SVG's nonzero fill the
+ * overlaps fill once instead of cancelling into holes.
+ */
+export function roadPolygons(line: Pt[], width: number): Pt[][] {
+  const pts: Pt[] = [];
+  for (const p of line) {
+    const last = pts[pts.length - 1];
+    if (!last || Math.hypot(p[0] - last[0], p[1] - last[1]) > 1e-9) pts.push(p);
+  }
+  if (pts.length < 2) return [];
+  const h = width / 2;
+  // Corners outside the radius, so the cap's flat sides still reach half the width.
+  const capR = h / Math.cos(Math.PI / CAP_SIDES);
+  const out: Pt[][] = [];
+  let prev: Pt | null = null;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const u: Pt = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+    const nx = -u[1] * h;
+    const ny = u[0] * h;
+    out.push([[a[0] - nx, a[1] - ny], [b[0] - nx, b[1] - ny], [b[0] + nx, b[1] + ny], [a[0] + nx, a[1] + ny]]);
+    if (prev) {
+      const turn = Math.acos(Math.max(-1, Math.min(1, prev[0] * u[0] + prev[1] * u[1])));
+      if (turn > JOINT_TURN) out.push(circlePoly(a[0], a[1], capR, CAP_SIDES));
+    }
+    prev = u;
+  }
+  out.push(circlePoly(pts[0][0], pts[0][1], capR, CAP_SIDES));
+  const end = pts[pts.length - 1];
+  out.push(circlePoly(end[0], end[1], capR, CAP_SIDES));
+  return out;
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Pt } from './geometry';
 import {
-  parseRoads, perimeterRoad, plantTrees, ROAD_WIDTH, TREE_CAP, treeAlpha, treeSlots, type Road, type Tree,
+  circlePoly, parseRoads, perimeterRoad, plantTrees, ROAD_WIDTH, roadPolygons, TREE_CAP, treeAlpha, treeSlots, type Road, type Tree,
 } from './landscape';
 
 const rect = (x0: number, y0: number, x1: number, y1: number): Pt[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
@@ -177,5 +177,46 @@ describe('treeSlots (trees painted in depth order with the buildings)', () => {
     const slots = treeSlots([tree(1, 2), tree(300, -80), tree(-50, 90)], [box], 1.1);
     expect(slots).toHaveLength(3);
     for (const s of slots) expect(s === 0 || s === 1).toBe(true);
+  });
+});
+
+const area2 = (p: Pt[]) => p.reduce((s, [x, y], i) => { const [u, v] = p[(i + 1) % p.length]; return s + x * v - u * y; }, 0);
+const inAny = (p: Pt, polys: Pt[][]) => polys.some((poly) => inside(p, poly));
+
+describe('roadPolygons (a road as filled shapes, so it foreshortens like the ground)', () => {
+  it('gives every piece the same winding, so overlapping pieces fill once instead of cancelling', () => {
+    const polys = roadPolygons([[0, 0], [30, 0], [30, 25], [5, 40]], 8);
+    expect(polys.length).toBeGreaterThan(3);
+    for (const poly of polys) expect(area2(poly)).toBeGreaterThan(0);
+  });
+  it('a straight road is one strip with a round cap at each end', () => {
+    expect(roadPolygons([[0, 0], [50, 0]], 6)).toHaveLength(3);
+  });
+  it('adds a joint where the road turns, none where it runs nearly straight', () => {
+    expect(roadPolygons([[0, 0], [50, 0], [50, 50]], 6)).toHaveLength(2 + 2 + 1);
+    expect(roadPolygons([[0, 0], [50, 0], [100, 3]], 6)).toHaveLength(2 + 2);
+  });
+  it('covers the road to half its width on both sides, and nothing beyond', () => {
+    const line: Pt[] = [[0, 0], [40, 0], [40, 30]];
+    const polys = roadPolygons(line, 10);
+    for (const p of [[20, 4.5], [20, -4.5], [40, 0], [44.5, 15], [35.5, 15], [43, -3], [0, 0]] as Pt[]) {
+      expect(inAny(p, polys)).toBe(true);
+    }
+    for (const p of [[20, 5.6], [20, -5.6], [45.6, 15], [34.4, 15], [-5.6, 0], [20, 15]] as Pt[]) {
+      expect(inAny(p, polys)).toBe(false);
+    }
+  });
+  it('ignores repeated points and returns nothing for a road without length', () => {
+    expect(roadPolygons([[0, 0], [0, 0], [20, 0]], 6)).toHaveLength(3);
+    expect(roadPolygons([[3, 3], [3, 3]], 6)).toEqual([]);
+  });
+});
+
+describe('circlePoly', () => {
+  it('is a polygon around the centre at the radius, wound like the road pieces', () => {
+    const c = circlePoly(10, -4, 3, 8);
+    expect(c).toHaveLength(8);
+    for (const [x, y] of c) expect(Math.hypot(x - 10, y + 4)).toBeCloseTo(3, 9);
+    expect(area2(c)).toBeGreaterThan(0);
   });
 });
