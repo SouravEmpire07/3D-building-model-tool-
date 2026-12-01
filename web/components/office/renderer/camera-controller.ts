@@ -13,7 +13,7 @@ import type { Camera } from '@/lib/office/projection';
 
 export type CameraTarget = Partial<Camera> & { mix: number };
 
-export type CameraEnv = {
+type CameraEnv = {
   now: () => number;
   raf: (cb: (now: number) => void) => number;
   caf: (id: number) => void;

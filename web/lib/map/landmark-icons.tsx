@@ -11,7 +11,7 @@
  * marker element. Stroke icons on `currentColor`, 24×24 box, no dependencies.
  */
 
-export type LandmarkIconKey =
+type LandmarkIconKey =
   | 'school' | 'college' | 'hospital' | 'metro' | 'railway' | 'airport'
   | 'mall' | 'market' | 'park' | 'tech_park' | 'office' | 'highway'
   | 'temple' | 'hotel' | 'bank' | 'poi';

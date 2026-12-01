@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/types/db';
 
 /** Reads behind the public-page rebuild (Phase 6): the slugs that make up a project's public route. */
-export type OfficePublicRepository = {
+type OfficePublicRepository = {
   publicSlugs(projectId: string): Promise<{ companySlug: string; projectSlug: string } | null>;
 };
 

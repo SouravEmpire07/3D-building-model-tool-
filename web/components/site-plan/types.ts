@@ -11,7 +11,7 @@ import type { BuildingWithFloors } from '@/lib/queries';
  * the surface.
  */
 
-export const SITE_SURFACE_ID = 'site';
+const SITE_SURFACE_ID = 'site';
 
 interface SurfaceBase {
   /** Human label for the header and selector. */
@@ -26,7 +26,7 @@ interface SurfaceBase {
   height: number;
 }
 
-export type SiteSurface = SurfaceBase & { kind: 'site'; id: typeof SITE_SURFACE_ID };
+type SiteSurface = SurfaceBase & { kind: 'site'; id: typeof SITE_SURFACE_ID };
 export type FloorSurface = SurfaceBase & {
   kind: 'floor';
   id: string; // floor.id
@@ -139,7 +139,7 @@ export function defaultSurface(surfaces: Surface[]): Surface | null {
 const AREA_STEP = 250;
 
 /** 0-based band index as a string; null when the unit has no usable area. */
-export function areaBucketKey(area: number | null | undefined): string | null {
+function areaBucketKey(area: number | null | undefined): string | null {
   const n = Number(area);
   if (area == null || !Number.isFinite(n) || n <= 0) return null;
   return String(Math.ceil(n / AREA_STEP) - 1);
@@ -152,7 +152,7 @@ export function areaBucketLabel(key: string): string {
   return `${lower.toLocaleString('en-IN')}–${upper.toLocaleString('en-IN')} ft²`;
 }
 
-export function sortAreaBuckets(keys: string[]): string[] {
+function sortAreaBuckets(keys: string[]): string[] {
   return [...keys].sort((a, b) => Number(a) - Number(b));
 }
 
@@ -165,7 +165,7 @@ function nicePriceStep(maxPrice: number): number {
   return 1e3;
 }
 
-export function priceScale(rawMax: number): { ceil: number; step: number } {
+function priceScale(rawMax: number): { ceil: number; step: number } {
   if (!Number.isFinite(rawMax) || rawMax <= 0) return { ceil: 0, step: 1 };
   const step = nicePriceStep(rawMax);
   return { ceil: Math.ceil(rawMax / step) * step, step };

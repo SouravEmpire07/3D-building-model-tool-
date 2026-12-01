@@ -22,7 +22,7 @@ async function run(p: Promise<void | RepoError>): Promise<ActionResult<null>> {
 const text = (s: string | null | undefined, max = 200) => (s ?? '').trim().slice(0, max) || null;
 const date = (s: string | null) => (s === null || s === '' ? null : s);
 
-export type LeaseInput = {
+type LeaseInput = {
   projectId: string; unitId: string; leaseId?: string; clientName: string; contactName: string; contactPhone: string;
   contactEmail: string; seats: number | null; startDate: string | null; endDate: string | null;
   lockInUntil: string | null; noticePeriodDays: number | null; noticeGivenOn: string | null;

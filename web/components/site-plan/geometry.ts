@@ -109,7 +109,7 @@ export function pointInPolygon(px: number, py: number, poly: Polygon): boolean {
 // Replicates the CSS transform chain so a screen point can be unprojected back
 // to image space. Points are column vectors; R = M·P.
 
-export type Mat = number[];
+type Mat = number[];
 
 function matMul(a: Mat, b: Mat): Mat {
   const r = new Array<number>(16).fill(0);

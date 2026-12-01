@@ -26,7 +26,7 @@ type StyleKey = keyof typeof STYLES;
 /** Centre of India — where a picker with no pin yet has to start. */
 const INDIA: [number, number] = [78.9629, 20.5937];
 
-export interface MapPinPickerProps {
+interface MapPinPickerProps {
   latitude: number | null;
   longitude: number | null;
   onPick: (lat: number, lng: number) => void;

@@ -26,16 +26,12 @@ export const UNIT_COLUMNS =
   'width_ft,depth_ft,site_dimension,survey_number,boundaries_description,' +
   'created_at,updated_at';
 
-export interface FloorWithCounts extends Floor {
-  units: Unit[];
-}
-
 export interface BuildingWithFloors extends Building {
   floors: Floor[];
 }
 
 /** A project plus everything needed to render it — structure, units, shapes. */
-export interface ProjectBundle {
+interface ProjectBundle {
   project: Project;
   buildings: BuildingWithFloors[];
   units: Unit[];
@@ -124,7 +120,7 @@ export function cheapestPrice(units: Unit[]): number {
   return priced.length ? Math.min(...priced) : 0;
 }
 
-export interface GalleryImageLike { url: string; alt?: string | null }
+interface GalleryImageLike { url: string; alt?: string | null }
 
 /**
  * `projects.tile_images` is JSONB with no fixed shape yet (no admin uploader

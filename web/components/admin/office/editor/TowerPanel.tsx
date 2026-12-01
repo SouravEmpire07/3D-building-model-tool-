@@ -25,7 +25,7 @@ export type { Preset, PresetText };
 /** Typed as text so 12.5 or −15 can be entered; parsed (parsePreset) when the shape is placed. */
 export const DEFAULT_PRESET: PresetText = { shape: 'rect', w: '20', d: '30', armW: '8', armD: '10', angle: '0' };
 
-export function PresetFields({ preset, onChange }: { preset: PresetText; onChange(p: PresetText): void }) {
+function PresetFields({ preset, onChange }: { preset: PresetText; onChange(p: PresetText): void }) {
   const field = (key: keyof Omit<PresetText, 'shape'>, label: string) => (
     <label key={key}><span className="pj-label">{label}</span>
       <input className="pj-field oe-num" inputMode="decimal" value={preset[key]}

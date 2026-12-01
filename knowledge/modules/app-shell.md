@@ -38,7 +38,7 @@ updated: 2026-12-01
   `allowedDevOrigins` for `*.localhost` / `*.*.localhost` and `images.remotePatterns` for
   `*.supabase.co/storage/v1/object/public/**`.
 - `web/vercel.json` — one cron: `/api/cron/lifecycle` at `30 3 * * *` (03:30 UTC daily).
-- `lib/format.ts` — `inr()` (₹ L / Cr short form), `sqft()`, `rate()`.
+- `lib/format.ts` — `inr()` (₹ L / Cr short form), `sqft()`.
 - `lib/device-id.ts` — client-only SHA-256 fingerprint of UA, languages, hardware, screen,
   timezone, canvas and WebGL renderer. Only caller: marketing `LeadForm`.
 
@@ -46,7 +46,6 @@ updated: 2026-12-01
 - Any new external origin must be added to the matching CSP list or it fails in production only.
   Dropping `router.project-osrm.org` silently kills landmark routing; dropping `tiles.openfreemap.org` blanks the
   office View in Map street map (the park model still draws).
-- `lib/format.ts` `rate()` has no callers (dead export).
 - `lib/device-id.ts`'s comment says the server combines the id with IP, phone and CAPTCHA; the
   server ignores it ([api-public](api-public.md)).
 - The CSP comment's Realtime note (SitePlanViewer subscribes to `postgres_changes`) is true of the

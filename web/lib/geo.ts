@@ -28,7 +28,7 @@ export function siteToLngLat(project: Project, x: number, y: number): LngLat {
   ];
 }
 
-export interface Bbox { x0: number; y0: number; x1: number; y1: number }
+interface Bbox { x0: number; y0: number; x1: number; y1: number }
 
 export function bboxOf(poly: Polygon): Bbox {
   const xs = poly.map((p) => p[0]);

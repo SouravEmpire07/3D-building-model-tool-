@@ -26,7 +26,7 @@ export const MARKETING_ORIGIN =
     : `http://booksft.localhost:${DEV_PORT}`;
 
 /** Canonical public origin for a tenant. */
-export function companyOrigin(slug: string): string {
+function companyOrigin(slug: string): string {
   return process.env.NODE_ENV === 'production'
     ? `https://${slug}.${TENANT_ROOT_DOMAIN}`
     : `http://${slug}.localhost:${DEV_PORT}`;
@@ -44,7 +44,7 @@ export function projectKindLabel(kind: string): string {
   return PROJECT_KIND_LABEL[kind as ProjectKind] ?? kind;
 }
 
-export interface TenantLocation {
+interface TenantLocation {
   locality: string;
   area: string;
   region: string;

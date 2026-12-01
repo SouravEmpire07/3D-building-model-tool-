@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CopyButton, Message } from '@/components/admin/platform/bits';
 
-export type OwnerLite = {
+type OwnerLite = {
   id: string;
   email: string;
   full_name: string | null;

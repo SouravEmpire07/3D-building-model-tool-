@@ -58,7 +58,7 @@ export const RESERVED_PROJECT_SLUGS = [
  * it once compose_identifier() has run, since the colliding request never
  * reaches [identifier]/page.tsx at all.
  */
-export const RESERVED_UNIT_SLUGS = ['plan', 'map', 'documents'] as const
+const RESERVED_UNIT_SLUGS = ['plan', 'map', 'documents'] as const
 
 export function isValidUnitIdentifier(identifier: string): boolean {
   const v = identifier.trim().toLowerCase()

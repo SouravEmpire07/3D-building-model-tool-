@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-export interface CompanyLoss {
+interface CompanyLoss {
   projects: number;
   units: number;
   enquiries: number;

@@ -25,7 +25,7 @@ export type LayerKey =
   | 'mapping' | 'pricing' | 'media' | 'documents' | 'publish';
 
 /** done = nothing missing · partial = started · todo = not begun · blocked = cannot work yet. */
-export type LayerState = 'done' | 'partial' | 'todo' | 'blocked';
+type LayerState = 'done' | 'partial' | 'todo' | 'blocked';
 
 export type Layer = {
   key: LayerKey;
@@ -41,7 +41,7 @@ export type Layer = {
   record?: boolean;
 };
 
-export type LayerInput = {
+type LayerInput = {
   project: Project;
   buildings: BuildingWithFloors[];
   units: Unit[];
@@ -59,7 +59,7 @@ export function isPlotted(project: Project): boolean {
 }
 
 /** What a unit is called on this kind of project, in the client's own words. */
-export function unitNoun(project: Project, plural = false): string {
+function unitNoun(project: Project, plural = false): string {
   const one = isPlotted(project) ? 'plot' : 'unit';
   return plural ? `${one}s` : one;
 }

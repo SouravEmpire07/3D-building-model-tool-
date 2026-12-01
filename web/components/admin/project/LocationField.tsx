@@ -20,7 +20,7 @@ const MapPinPicker = dynamic(() => import('./MapPinPicker'), {
   ),
 });
 
-export interface LocationFieldProps {
+interface LocationFieldProps {
   lat: string;
   lng: string;
   onChange: (lat: string, lng: string) => void;

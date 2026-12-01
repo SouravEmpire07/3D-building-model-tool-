@@ -61,7 +61,7 @@ export const FLOOR_STACK = {
 /** The tilt a floor is framed at. Flat enough to read the plan, steep enough to see it is up there. */
 export const FLOOR_PITCH = 52;
 
-export function metresPerPixel(latitude: number, zoom: number): number {
+function metresPerPixel(latitude: number, zoom: number): number {
   return (EARTH_CIRCUMFERENCE_M * Math.cos((latitude * Math.PI) / 180)) / (512 * 2 ** zoom);
 }
 
@@ -75,7 +75,7 @@ interface CameraPoint { x: number; y: number; z: number }
  * grows southward — so the camera is displaced the other way by `D·sin(pitch)`
  * and lifted by `D·cos(pitch)`.
  */
-export function cameraMercator(map: MlMap): CameraPoint {
+function cameraMercator(map: MlMap): CameraPoint {
   const centre = map.getCenter();
   const worldSize = 512 * 2 ** map.getZoom();
   const height = map.getCanvas().clientHeight || 1;

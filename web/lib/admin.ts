@@ -5,7 +5,7 @@ import { readActingCompanyId } from '@/lib/acting-company';
 import { adminScopeFromHost } from '@/lib/tenant';
 import type { Company, Member, Project, ProjectRole } from '@/types/db';
 
-export type AdminContext = {
+type AdminContext = {
   member: Member;
   /**
    * The company this session is scoped to. null ONLY for platform staff who

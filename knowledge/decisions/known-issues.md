@@ -104,8 +104,7 @@ commit that fixes it.
     the root not-found), `[identifier]/page.tsx:102` (pages are `follow:false`), `lib/limits.ts:19`
     (points to a deleted migration), `UnitRows.tsx:23`, `StructureEditor.tsx:33`, saas_leads
     comments (a staff policy does exist), `queries.ts` (claims two tables missing from `Database`).
-24. Dead code to remove (CLAUDE.md rule, separate change): `FloorWithCounts` (`lib/queries.ts`),
-    `rate()` (`lib/format.ts`), `companyPath` (`lib/storage.ts`), the never-rendered "Working inside"
+24. Dead code to remove (CLAUDE.md rule, separate change): the never-rendered "Working inside"
     strip in `PlatformNav` and "Inside now" ledger marker.
 25. No `sitemap.ts` / `robots.ts`; `ProjectMap` is imported without a client-only `dynamic` wrapper
     (`map/page.tsx`).

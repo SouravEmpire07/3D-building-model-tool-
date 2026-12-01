@@ -8,7 +8,7 @@ import type { Pt } from './geometry';
  */
 
 /** Outward normal of edge a→b of a CCW ring, dotted with the view direction. > 0 = facing. */
-export function wallFacing(a: Pt, b: Pt, yaw: number): number {
+function wallFacing(a: Pt, b: Pt, yaw: number): number {
   const dx = b[0] - a[0];
   const dy = b[1] - a[1];
   return dy * Math.sin(yaw) - dx * Math.cos(yaw);

@@ -44,14 +44,13 @@ row types, and `Database` with `Tbl<R> = {Row: R; Insert/Update: Partial<R>}`.
 ## Invariants and gotchas
 - Row types MUST be `type` aliases, never `interface`: an interface has no implicit index
   signature and supabase-js generics collapse to `never`. (The `interface`s in `queries.ts` —
-  `ProjectBundle`, `BuildingWithFloors`, `FloorWithCounts` — are not used as table rows.)
+  `ProjectBundle`, `BuildingWithFloors` — are not used as table rows.)
 - `Database.Functions` and `Views` are empty, so every `rpc()` call is cast or made on an untyped
   client. `Database.Tables` omits `health_runs`, `job_runs`, `landlords`, `unit_landlords`,
   `map_decorators`, `ru_turns`; typed code cannot query them.
 - The comment in `queries.ts` saying `unit_images`/`unit_documents` are missing from `Database`
   is stale — both are declared now, so the untyped client and the duplicate `UnitImage` /
   `UnitDocument` types in `queries.ts` are redundant.
-- `FloorWithCounts` (`queries.ts:29`) has no references (dead).
 - Never import the service-role key into client code; it appears only under `app/api/` and the
   two `(platform)` server pages.
 

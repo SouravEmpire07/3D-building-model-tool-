@@ -31,7 +31,7 @@ export function wallLight(a: Pt, b: Pt): number {
 }
 
 /** A building's facade style (building-detail design D1/D2): picked automatically, stable per building. */
-export type FacadeStyle = 'blue' | 'green' | 'stone';
+type FacadeStyle = 'blue' | 'green' | 'stone';
 
 type Rgb = [number, number, number];
 const PALETTE: Record<FacadeStyle, { shaded: Rgb; lit: Rgb; glass: string }> = {

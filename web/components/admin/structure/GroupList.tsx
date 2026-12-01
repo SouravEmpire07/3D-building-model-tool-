@@ -18,8 +18,8 @@ import type { Mutator } from './useMutator';
  * confirmation says so — a warning that overstates the damage gets ignored.
  */
 
-export type GroupRow = { id: string; name: string; display_order: number };
-export type GroupTable = 'phases' | 'blocks';
+type GroupRow = { id: string; name: string; display_order: number };
+type GroupTable = 'phases' | 'blocks';
 
 export default function GroupList({
   title, noun, placeholder, table, rows, projectId, companyId, canEdit, mut,

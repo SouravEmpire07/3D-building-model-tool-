@@ -12,8 +12,8 @@ import type { RepoError } from './office-projects.repository';
  * no-op, and zero rows must read as "not allowed", not "saved".
  */
 
-export type NewUnit = { nn: string; polygon: Pt[]; unitType: OfficeUnitType; seatCapacity: number | null };
-export type UnitDetails = {
+type NewUnit = { nn: string; polygon: Pt[]; unitType: OfficeUnitType; seatCapacity: number | null };
+type UnitDetails = {
   unit_type: OfficeUnitType; seat_capacity: number | null; cabins: number | null; meeting_rooms: number | null;
   fit_out: OfficeFitOut | null; asking_rent: number | null; asking_rent_basis: OfficeRentBasis | null;
   asking_deposit: number | null; available_from: string | null;

@@ -9,7 +9,7 @@ import type { Project } from '@/types/db';
 // maplibre-gl is a quarter of a megabyte; fetch it only when the tool is opened.
 const GeoTagModal = dynamic(() => import('./GeoTagModal'), { ssr: false });
 
-export interface GeoTagButtonProps {
+interface GeoTagButtonProps {
   project: Project;
   /** NEXT_PUBLIC_MAPTILER_KEY, handed down from the Server Component. */
   maptilerKey: string;

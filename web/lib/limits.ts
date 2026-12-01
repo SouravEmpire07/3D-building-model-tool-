@@ -29,7 +29,7 @@ import type { CompanySubscription, Database, ProjectKind } from '@/types/db';
 
 type Db = SupabaseClient<Database>;
 
-export type LimitDecision = {
+type LimitDecision = {
   allowed: boolean;
   /** Set when refused. Names the cap; safe to show verbatim. */
   reason?: string;
@@ -54,7 +54,7 @@ const KIND_LABEL: Record<ProjectKind, string> = {
  * unlimited — the same fail-open stance as `public.company_is_active`, and for
  * the same reason: a missing row must never break a paying tenant.
  */
-export async function loadSubscription(
+async function loadSubscription(
   db: Db,
   companyId: string,
 ): Promise<CompanySubscription | null> {
@@ -79,7 +79,7 @@ export function projectCap(sub: CompanySubscription, kind: ProjectKind): number 
   return sub.max_projects;
 }
 
-export async function memberUsage(db: Db, companyId: string): Promise<number> {
+async function memberUsage(db: Db, companyId: string): Promise<number> {
   const { count } = await db
     .from('members')
     .select('id', { count: 'exact', head: true })

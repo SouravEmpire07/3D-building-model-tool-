@@ -6,7 +6,7 @@ import type { SceneTower } from './scene';
  * walls. A uniform tower is one slab (as before Phase 3); a podium with a tower
  * above is two. Fewer slabs = fewer SVG paths per frame.
  */
-export type Slab = { ring: Pt[]; z0: number; z1: number; floorIds: string[] };
+type Slab = { ring: Pt[]; z0: number; z1: number; floorIds: string[] };
 
 function sameRing(a: Pt[], b: Pt[]): boolean {
   if (a.length !== b.length) return false;

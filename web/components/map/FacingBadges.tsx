@@ -34,7 +34,7 @@ import { groundAnchorFor } from './altitude';
  * drops below the floor there is no shadow, and the badges hide rather than lie.
  */
 
-export type Cardinal = 'N' | 'E' | 'S' | 'W';
+type Cardinal = 'N' | 'E' | 'S' | 'W';
 
 export interface FacingAnchor {
   dir: Cardinal;

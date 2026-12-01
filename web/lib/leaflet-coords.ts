@@ -22,7 +22,7 @@ export function imageBounds(imageW: number, imageH: number): L.LatLngBoundsLiter
 }
 
 /** Stored pixel → Leaflet position. `lat = imageH - y`. */
-export function pixelToLatLng(imageH: number, x: number, y: number): L.LatLngTuple {
+function pixelToLatLng(imageH: number, x: number, y: number): L.LatLngTuple {
   return [imageH - y, x];
 }
 

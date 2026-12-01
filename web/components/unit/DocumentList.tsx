@@ -10,7 +10,7 @@ import type { UnitDocument } from '@/lib/queries';
  * Server Component: no hooks, no client bundle.
  */
 
-export interface DocumentItem {
+interface DocumentItem {
   id: string;
   title: string;
   meta?: string | null;

@@ -52,7 +52,7 @@ export const LANDMARK_ROUTE_IDS = {
 
 const R_EARTH_KM = 6371;
 
-export function haversineKm(a: LatLng, b: LatLng): number {
+function haversineKm(a: LatLng, b: LatLng): number {
   const toRad = (d: number) => (d * Math.PI) / 180;
   const dLat = toRad(b.lat - a.lat);
   const dLng = toRad(b.lng - a.lng);

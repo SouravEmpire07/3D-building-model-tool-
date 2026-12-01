@@ -25,7 +25,7 @@ import { closeRing, siteToLngLat, type LngLat } from '@/lib/geo';
  * Safe to call before or after the map's `load` event.
  */
 
-export const SITE_PLAN_LAYER_IDS = {
+const SITE_PLAN_LAYER_IDS = {
   imageSource: 'siteplan-image',
   raster: 'siteplan-raster',
   plotSource: 'siteplan-plots',
@@ -57,7 +57,7 @@ const fillOpacityMount = zoomFade(FILL_PEAK);
 const fillOpacityFinal = zoomFade(['case', isSelected, 0.65, isHovered, 0.55, FILL_PEAK]);
 const outlineWidth: ExpressionSpecification = ['case', isSelected, 2.6, 1.2];
 
-export interface SitePlanLayerOptions {
+interface SitePlanLayerOptions {
   project: Project;
   units: Unit[];
   shapes: UnitShape[];

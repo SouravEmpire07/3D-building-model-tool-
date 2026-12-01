@@ -28,7 +28,7 @@ export const ALL_BUCKETS: readonly Bucket[] = [
   BUCKETS.sitePlans, BUCKETS.floorPlans, BUCKETS.media, BUCKETS.documents,
 ];
 
-export const PUBLIC_BUCKETS: readonly Bucket[] = [
+const PUBLIC_BUCKETS: readonly Bucket[] = [
   BUCKETS.sitePlans, BUCKETS.floorPlans, BUCKETS.media,
 ];
 
@@ -124,12 +124,8 @@ export function unitPath(companyId: string, unitId: string, name: string): strin
   return `${companyId}/units/${unitId}/${name}`;
 }
 
-export function companyPath(companyId: string, name: string): string {
-  return `${companyId}/company/${name}`;
-}
-
 /** Lower-case extension from a file name, falling back to its MIME subtype. */
-export function extOf(file: { name: string; type: string }): string {
+function extOf(file: { name: string; type: string }): string {
   const dot = file.name.lastIndexOf('.');
   const fromName = dot > -1 ? file.name.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, '') : '';
   if (fromName) return fromName === 'jpeg' ? 'jpg' : fromName.slice(0, 8);

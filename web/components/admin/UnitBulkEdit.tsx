@@ -8,7 +8,7 @@ import type { Database, Facing, Unit, UnitStatus } from '@/types/db';
 
 type UnitUpdate = Database['public']['Tables']['units']['Update'];
 
-export interface BulkFailure {
+interface BulkFailure {
   identifier: string;
   message: string;
 }

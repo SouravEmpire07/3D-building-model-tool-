@@ -59,7 +59,7 @@ export function statusNote(
 
 /* ── limits ───────────────────────────────────────────────────────────────── */
 
-export type LimitState = 'unlimited' | 'ok' | 'at' | 'over';
+type LimitState = 'unlimited' | 'ok' | 'at' | 'over';
 
 /** `max_projects_by_kind` is jsonb; anything that is not a whole count is dropped. */
 export function parseKindLimits(json: unknown): Partial<Record<ProjectKind, number>> {
@@ -198,7 +198,7 @@ export function moneyShort(
 
 /* ── lifecycle ────────────────────────────────────────────────────────────── */
 
-export type LifecycleInput = {
+type LifecycleInput = {
   status: string;
   expires_at: string | null;
   suspend_grace_days: number | null;

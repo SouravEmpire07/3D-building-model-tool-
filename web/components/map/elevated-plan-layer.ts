@@ -50,7 +50,7 @@ import type { LngLat } from '@/lib/geo';
  * `(ONE, ONE_MINUS_SRC_ALPHA)` for custom layers.
  */
 
-export const ELEVATED_PLAN_LAYER_ID = 'floorplan-3d';
+const ELEVATED_PLAN_LAYER_ID = 'floorplan-3d';
 
 /** Top-left, top-right, bottom-right, bottom-left of the plan's pixel box. */
 export type PlanCorners = [LngLat, LngLat, LngLat, LngLat];
@@ -63,7 +63,7 @@ export interface ElevatedPlanConfig {
   opacity?: number;
 }
 
-export interface ElevatedPlanOptions {
+interface ElevatedPlanOptions {
   /** Insert below this layer when it exists — keeps the plan under the plates. */
   beforeId?: string;
   /**

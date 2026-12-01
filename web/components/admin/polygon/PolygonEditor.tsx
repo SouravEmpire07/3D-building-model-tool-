@@ -30,7 +30,7 @@ import type { Facing, Floor, Project, Unit, UnitShape, UnitStatus } from '@/type
  * one-click fix, because `lib/geo.ts` projects with the stored size.
  */
 
-export interface PolygonEditorProps {
+interface PolygonEditorProps {
   project: Project;
   /** null ⇒ the project site plan. */
   floor: Floor | null;

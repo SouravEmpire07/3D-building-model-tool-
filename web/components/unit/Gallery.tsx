@@ -9,7 +9,7 @@ import { useState } from 'react';
  * resized AVIF/WebP. Photos only — SVG is not optimised by next/image.
  */
 
-export interface GalleryImage {
+interface GalleryImage {
   url: string;
   alt?: string | null;
 }

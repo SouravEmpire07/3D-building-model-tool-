@@ -11,7 +11,7 @@ import type {
   OfficeProject, OfficeRentBasis, OfficeStatus, OfficeUnit, OfficeUnitType,
 } from './office';
 
-export type Json = string | number | boolean | null | { [k: string]: Json | undefined } | Json[];
+type Json = string | number | boolean | null | { [k: string]: Json | undefined } | Json[];
 
 export type UnitStatus   = 'available' | 'negotiation' | 'booked' | 'sold' | 'blocked';
 export type ProjectKind  = 'plotted' | 'apartment' | 'villa' | 'mixed' | 'managed_office';
@@ -21,7 +21,7 @@ export type ChargeKind   = 'flat' | 'per_sqft' | 'percentage';
 export type ChargeBasis  = 'base' | 'base_plus_charges';
 export type ProjectRole  = 'viewer' | 'editor' | 'admin';
 export type EnquiryKind  = 'callback' | 'site_visit' | 'unit_enquiry';
-export type TimeSlot     = 'morning' | 'afternoon' | 'evening';
+type TimeSlot     = 'morning' | 'afternoon' | 'evening';
 export type Facing =
   | 'North' | 'South' | 'East' | 'West'
   | 'North-East' | 'North-West' | 'South-East' | 'South-West';
@@ -209,7 +209,7 @@ export type ChargeTemplate = {
   display_order: number; created_at: string; updated_at: string;
 }
 
-export type ChargeOverride = {
+type ChargeOverride = {
   id: string; unit_id: string; template_id: string | null; company_id: string;
   label: string | null; kind: ChargeKind | null; value: number | null;
   basis: ChargeBasis | null; is_removed: boolean; display_order: number | null;
@@ -313,12 +313,12 @@ export type ProjectDocument = {
 }
 
 /** Abuse-guard ledger. Service role only — RLS is on with no policies. */
-export type SubmissionEvent = {
+type SubmissionEvent = {
   id: string; kind: string; ip_hash: string | null;
   device_id: string | null; phone: string | null; created_at: string;
 };
 
-export type ActivityLog = {
+type ActivityLog = {
   id: string; company_id: string | null; actor_id: string | null;
   actor_email: string | null; is_staff: boolean;
   entity_type: string; entity_id: string | null; action: string;

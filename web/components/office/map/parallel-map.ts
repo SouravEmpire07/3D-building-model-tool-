@@ -44,7 +44,7 @@ export type ParallelMapLike = {
  * the map's own buildings, roads and labels would ghost through inside the park; the mask, the top map layer, hides
  * them (the owner's option 1: inside the park, only our model).
  */
-export type ParkMask = { ring: [number, number][]; color: string };
+type ParkMask = { ring: [number, number][]; color: string };
 
 /** Run once the style has loaded (`style.load`), before the first frame is synced. */
 export function prepareParallelMap(map: ParallelMapLike, park?: ParkMask): void {

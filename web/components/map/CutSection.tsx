@@ -33,12 +33,12 @@ import { SECTION_MASS, SELECT_COLOR } from './map-theme';
  * available; removing the mass above is the honest approximation.
  */
 
-export const CUT_SECTION_IDS = {
+const CUT_SECTION_IDS = {
   source: 'sect',
   extrusion: 'sect-3d',
 } as const;
 
-export type CutRole = 'none' | 'section' | 'band';
+type CutRole = 'none' | 'section' | 'band';
 
 interface Props {
   map: MlMap | null;

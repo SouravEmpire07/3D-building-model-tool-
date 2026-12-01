@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import maplibregl, { type Map as MlMap, type Marker } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
-export interface PickerPin {
+interface PickerPin {
   id: string;
   name: string;
   latitude: number;

@@ -31,8 +31,8 @@ end: [file-upload](../flows/file-upload.md).
   - `isSafePath` (≤256, no leading `/`, no `..`, `//`, `\`, charset `[A-Za-z0-9/._-]`),
     `companyIdOf(path)` (first segment must be a UUID).
   - Path builders, all `{companyId}/…`: `projectPath` → `projects/{pid}/{name}`, `floorPath` →
-    `projects/{pid}/floors/{fid}/{name}`, `unitPath` → `units/{uid}/{name}`, `companyPath` →
-    `company/{name}` (no callers). `fixedName('hero', file)` (overwrites in place),
+    `projects/{pid}/floors/{fid}/{name}`, `unitPath` → `units/{uid}/{name}`.
+    `fixedName('hero', file)` (overwrites in place),
     `uniqueName(file)` (`{Date.now()}-{slug}.{ext}`), `extOf`.
   - `publicUrl`, `withCacheBust(url)` (strip query, append `?v={Date.now()}`), `storagePathOf`
     (bare path / public URL / busted URL → bucket path; used by `/api/docs/[id]`).

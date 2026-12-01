@@ -10,7 +10,7 @@ import Link from 'next/link';
  * costs no client bundle.
  */
 
-export type ProjectTab = 'overview' | 'plan' | 'map' | 'documents' | 'unit';
+type ProjectTab = 'overview' | 'plan' | 'map' | 'documents' | 'unit';
 
 interface Props {
   projectSlug: string;

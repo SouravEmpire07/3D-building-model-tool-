@@ -16,7 +16,7 @@ import type { Scene } from './scene';
  * lib/geo.ts siteToLngLat) → Mercator → map metres. `toLngLat` is the exact inverse.
  */
 
-export const EARTH_CIRCUMFERENCE = 40075016.686;
+const EARTH_CIRCUMFERENCE = 40075016.686;
 
 export type MapFrameInput = {
   /** The project's north-up box over its whole site frame (`projects.geo_bounds`). */
@@ -29,7 +29,7 @@ export type MapFrameInput = {
   origin: Pt;
 };
 
-export type MapFrame = {
+type MapFrame = {
   /** Latitude of the scene origin; map metres are measured at it. */
   refLat: number;
   /** Scene metres → map metres. */
@@ -38,7 +38,7 @@ export type MapFrame = {
   toLngLat(p: Pt): [number, number];
 };
 
-export type MapCam = { center: [number, number]; zoom: number; bearing: number; pitch: number };
+type MapCam = { center: [number, number]; zoom: number; bearing: number; pitch: number };
 
 type Placeable = { geo_bounds: GeoBounds | null; site_plan_width: number | null; site_plan_height: number | null };
 

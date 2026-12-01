@@ -16,15 +16,15 @@ import type { RepoError } from './office-projects.repository';
 
 export type TowerKind = 'tower' | 'amenity';
 
-export type NewTower = {
+type NewTower = {
   projectId: string; blockId: string | null; name: string; kind: TowerKind;
   footprint: Pt[]; floorHeightM: number; basements: number; above: number;
 };
-export type TowerUpdate = {
+type TowerUpdate = {
   buildingId: string; blockId: string | null; name: string; kind: TowerKind;
   footprint: Pt[]; floorHeightM: number;
 };
-export type FloorRange = {
+type FloorRange = {
   buildingId: string; from: number; to: number;
   outline: Pt[] | null; clearOutline: boolean;
   height: number | null; clearHeight: boolean;

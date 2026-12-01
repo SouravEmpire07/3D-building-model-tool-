@@ -3,7 +3,7 @@
 import { useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-export type MutationResult = { error: { message: string } | null };
+type MutationResult = { error: { message: string } | null };
 
 /**
  * One write at a time, keyed, with one error line for the whole layer.

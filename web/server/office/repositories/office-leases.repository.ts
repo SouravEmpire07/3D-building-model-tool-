@@ -11,7 +11,7 @@ import type { RepoError } from './office-projects.repository';
  * the service-role key is never used here.
  */
 
-export type LeaseRow = {
+type LeaseRow = {
   unit_id: string; client_name: string; contact_name: string | null; contact_phone: string | null;
   contact_email: string | null; seats: number | null; start_date: string | null; end_date: string | null;
   lock_in_until: string | null; notice_period_days: number | null; notice_given_on: string | null;

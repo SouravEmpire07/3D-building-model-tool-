@@ -20,7 +20,7 @@ import type { GeoBounds, Project } from '@/types/db';
  * `position:fixed` overlay nested inside an animated container gets clipped.
  */
 
-export interface GeoTagModalProps {
+interface GeoTagModalProps {
   project: Project;
   /** NEXT_PUBLIC_MAPTILER_KEY, handed down from a Server Component. */
   maptilerKey: string;
