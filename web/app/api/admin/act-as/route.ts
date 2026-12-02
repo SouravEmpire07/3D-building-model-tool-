@@ -39,8 +39,8 @@ export async function POST(req: NextRequest) {
   // ── Entering ───────────────────────────────────────────────────────────
   // Active platform staff only — checked against the CALLER's row, never a claim in the body.
   const { data: me } = await db
-    .from('members').select('company_id,is_active').eq('id', user.id).maybeSingle();
-  if (!me?.is_active || me.company_id !== null) {
+    .from('members').select('company_id,is_active,must_change_password').eq('id', user.id).maybeSingle();
+  if (!me?.is_active || me.must_change_password || me.company_id !== null) {
     return NextResponse.json({ error: 'Only platform staff can act as a company.' }, { status: 403 });
   }
 

@@ -28,12 +28,14 @@ export default function TeamManager({ canInvite, companyId, members, projects, a
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** The one-time password of the account just created. The API returns it once and stores it nowhere. */
+  const [handover, setHandover] = useState<{ email: string; password: string } | null>(null);
   /** `${projectId}:${memberId}` while that one grant is being written. */
   const [savingRole, setSavingRole] = useState<string | null>(null);
 
   async function invite(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true); setError(null); setNotice(null);
+    setBusy(true); setError(null); setNotice(null); setHandover(null);
     const res = await fetch('/api/admin/invite', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -43,7 +45,9 @@ export default function TeamManager({ canInvite, companyId, members, projects, a
     const body = await res.json().catch(() => ({}));
     if (!res.ok) { setError(body.error ?? 'Could not invite.'); return; }
     setEmail(''); setFullName('');
-    setNotice(`${email} can now sign in — ask them to use “Forgot password” to set one.`);
+    // The app sends no email, so the temporary password on screen is the ONLY way the invitee can get in.
+    if (typeof body.password === 'string' && body.password) setHandover({ email, password: body.password });
+    else setNotice(`${email} already has an account here — their access is switched on and their password is unchanged.`);
     router.refresh();
   }
 
@@ -74,7 +78,7 @@ export default function TeamManager({ canInvite, companyId, members, projects, a
         <section className="panel p-4 sm:p-5">
           <h2 className="text-[15px] font-semibold tracking-tight">Invite someone</h2>
           <p className="mt-0.5 text-[12.5px] text-[color:var(--color-muted)]">
-            They set their own password through “Forgot password”. We never send or store one.
+            We send no email. You get a temporary password to pass on; they must change it at first sign-in.
           </p>
           <form onSubmit={invite} className="mt-4 flex flex-wrap items-end gap-2.5">
             <label className="flex w-full flex-col gap-1.5 sm:w-64">
@@ -93,6 +97,22 @@ export default function TeamManager({ canInvite, companyId, members, projects, a
             </button>
           </form>
         </section>
+      )}
+
+      {handover && (
+        <div role="status" className="rounded-md bg-[color:var(--color-accent-bg)] px-3 py-2.5 text-[13px] text-[color:var(--color-accent)]">
+          <p className="font-medium">{handover.email} can now sign in with this temporary password:</p>
+          <p className="mt-1.5 select-all font-mono text-[15px] font-semibold tracking-wide text-[color:var(--color-ink)]">
+            {handover.password}
+          </p>
+          <p className="mt-1.5">
+            Copy it now and pass it on — it is shown once and is not stored. They will be asked to choose their own
+            password when they first sign in.
+          </p>
+          <button type="button" className="btn btn-ghost mt-2" onClick={() => setHandover(null)}>
+            I have passed it on
+          </button>
+        </div>
       )}
 
       {notice && (

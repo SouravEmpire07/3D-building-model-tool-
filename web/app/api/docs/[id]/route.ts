@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { type NextRequest, NextResponse } from 'next/server';
 import { BUCKETS, storagePathOf } from '@/lib/storage';
+import { createServerClient } from '@/lib/supabase/server';
 
 /**
  * Public read of one document from the PRIVATE `documents` bucket.
@@ -8,7 +9,8 @@ import { BUCKETS, storagePathOf } from '@/lib/storage';
  * There is no anon storage policy on that bucket, so the public page cannot
  * sign a URL itself. This route signs one with the service role — but only
  * after confirming the document belongs to a PUBLISHED project of an active
- * company (the same gate the anon RLS on the document tables uses). The id is
+ * company (the same gate the anon RLS on the document tables uses), or that
+ * the caller is a signed-in member who may read the project (drafts). The id is
  * an unguessable UUID; the response is a 302 to a 300-second signed URL, so
  * the raw bucket path is never returned as data.
  *
@@ -21,6 +23,22 @@ const TTL_SECONDS = 300;
 
 function notFound() {
   return NextResponse.json({ error: 'Not found.' }, { status: 404 });
+}
+
+/**
+ * A draft project's documents are still opened by the people working on it: the admin screens link here too.
+ * The caller's OWN session decides — an active member, past the forced password change, whom RLS lets read the
+ * project row (`can_read_project`). Anyone else gets the same 404 as before.
+ */
+async function staffCanRead(projectId: string): Promise<boolean> {
+  const caller = await createServerClient();
+  const { data: { user } } = await caller.auth.getUser();
+  if (!user) return false;
+  const { data: me } = await caller
+    .from('members').select('is_active,must_change_password').eq('id', user.id).maybeSingle();
+  if (!me?.is_active || me.must_change_password) return false;
+  const { data: project } = await caller.from('projects').select('id').eq('id', projectId).maybeSingle();
+  return !!project;
 }
 
 export async function GET(
@@ -64,7 +82,7 @@ export async function GET(
   // Service role bypasses RLS, so this is THE visibility gate: published AND
   // the company's subscription is active. A paused tenant serves nothing.
   const { data: isPublic } = await service.rpc('project_is_public', { p_project: projectId });
-  if (isPublic !== true) return notFound();
+  if (isPublic !== true && !(await staffCanRead(projectId))) return notFound();
 
   const { data: signed, error } = await service.storage
     .from(BUCKETS.documents)

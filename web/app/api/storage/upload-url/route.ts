@@ -27,8 +27,8 @@ export async function POST(req: NextRequest) {
   if (!user) return NextResponse.json({ error: 'Not signed in.' }, { status: 401 });
 
   const { data: me } = await caller
-    .from('members').select('company_id, is_active').eq('id', user.id).maybeSingle();
-  if (!me?.is_active) return NextResponse.json({ error: 'Not permitted.' }, { status: 403 });
+    .from('members').select('company_id, is_active, must_change_password').eq('id', user.id).maybeSingle();
+  if (!me?.is_active || me.must_change_password) return NextResponse.json({ error: 'Not permitted.' }, { status: 403 });
   const isStaff = me.company_id === null;
 
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;

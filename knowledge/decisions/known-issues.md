@@ -6,7 +6,7 @@ summary: Problems found in the existing app (Phase 0 survey, 23 Nov 2026) that a
 files: [web/app/api/admin/invite/route.ts, web/components/site-plan/SitePlanViewer.tsx, supabase/seed/, web/app/api/enquiries/route.ts]
 tables: [public.members, public.units, public.enquiries, public.projects, public.company_subscriptions]
 depends_on: [modules/api-admin, modules/site-plan-viewer, decisions/migrations-baseline, decisions/security-model]
-updated: 2026-11-25
+updated: 2026-12-02
 ---
 
 # Known issues
@@ -17,16 +17,9 @@ commit that fixes it.
 
 ## Security (fix first)
 
-1. **Invite can capture another tenant's account — verified.** `api/admin/invite/route.ts:66-111`
-   looks the email up across all auth users and upserts `members` with the inviter's `company_id`
-   (and `is_owner: false`) even when the account belongs to another company or to platform staff.
-   If the request carries `password` (the API accepts it; the UI does not send it), it also resets
-   that account's password. Fix: refuse when an existing member row has a different `company_id`.
 2. **Owner can clear their own forced password change — verified.** RLS `members_owner_manage`
    (`for all`, `is_owner_of(company_id)`) lets an owner update their own row from the browser,
    including `must_change_password = false`, skipping `/api/admin/change-password`.
-3. **Admin API routes skip the `must_change_password` check — reported.** Only `owner-password`
-   checks it; companies, members, invite and saas-leads routes do not (CLAUDE.md says all must).
 4. **Any active member, viewers included, can delete enquiries — reported.**
    `api/admin/enquiries/[id]/route.ts` has no rank check.
 5. **`/api/enquiries` does not check the subscription for company-wide enquiries, and the rate
@@ -42,28 +35,16 @@ commit that fixes it.
    `revalidate` seconds stale (office edits revalidate their public pages; residential edits do not).
 8. **"See it on the site plan" selects nothing — verified.** The unit page links to
    `/plan?unit=…` (`[identifier]/page.tsx:198`); `SitePlanViewer` never reads `unit`.
-9. **Invite password is lost — reported.** `TeamManager.tsx` ignores the one-time password the
-   invite route returns and tells the inviter to use "Forgot password", which no longer exists.
-10. **Delete project silently does nothing for project admins — reported.** The button shows at
-    rank ≥ 3 (`projects/[id]/page.tsx`), RLS `projects_owner_delete` allows rank 4 only; 0 rows,
-    no error, the UI redirects as if deleted.
 11. **Identifiers do not follow renames — reported.** `units.identifier` is recomposed only when
     a unit row is written; changing `identifier_pattern` or renaming a building/floor/block leaves
     old identifiers. A viewer's later status change on such a unit is then refused, because
     `units_before_write` recomposes the identifier before `units_guard_viewer` compares rows.
-12. **Staff cannot open a draft project's documents — reported.** Admin links go through
-    `/api/docs/[id]`, which serves published projects only.
 13. **Unit identifiers containing `.` are unreachable — reported.** The proxy matcher skips dotted
     paths (`proxy.ts`).
 14. **Replacing a site-plan image rescales unit shapes but not building footprints**
     (`components/admin/project/ProjectFields.tsx`, around lines 122–157).
 15. **Floor plan rescale runs before the upload succeeds** and ignores per-row errors
     (`structure/FloorList.tsx`) — reported.
-16. **Company page counts drafts against `max_projects`**, but the cap applies to published
-    projects only (`company/page.tsx`) — reported.
-16a. **Converting a SaaS lead fails at the database — verified.** `saas_leads_status_check`
-    allows `new, contacted, qualified, won, lost`; the app writes `'converted'`
-    (`api/admin/saas-leads/[id]/route.ts`, `platform/CreateCompany.tsx`, `types/db.ts`).
 
 ## Data and schema
 

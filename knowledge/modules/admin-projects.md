@@ -95,9 +95,8 @@ as the trigger's sentence via `sayError`.
 
 ## Invariants and gotchas
 - RLS: insert/delete `projects` need staff or owner; update needs staff/owner/`can_write_project`.
-- `DeleteProject` is shown for `rank >= 3` (`[id]/page.tsx:362`) but `projects_owner_delete`
-  allows only staff/owner (rank 4). A project admin's delete matches 0 rows, PostgREST
-  returns no error, and the UI redirects as if it worked.
+- `DeleteProject` is shown for rank 4 only (owner or staff), matching `projects_owner_delete`. It deletes with
+  `.select('id')` and treats zero returned rows as a refusal: RLS refuses a delete by matching 0 rows with no error.
 - Numbering copy says changing the pattern "renames them all" (`ProjectFields.tsx:414`); no
   trigger recomputes existing `units.identifier` on a `projects` update. Identifiers only
   recompose when a unit row is written (incl. the price/charge triggers' `total_price` update).

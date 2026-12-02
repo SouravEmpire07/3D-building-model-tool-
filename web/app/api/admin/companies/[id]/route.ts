@@ -70,8 +70,8 @@ export async function PATCH(
   if (!user) return bad('Not signed in.', 401);
 
   const { data: me } = await caller
-    .from('members').select('company_id,is_active').eq('id', user.id).maybeSingle();
-  if (!me?.is_active || me.company_id !== null) {
+    .from('members').select('company_id,is_active,must_change_password').eq('id', user.id).maybeSingle();
+  if (!me?.is_active || me.must_change_password || me.company_id !== null) {
     return bad('Only platform staff can change a company.', 403);
   }
 
@@ -316,8 +316,8 @@ export async function DELETE(
   if (!user) return NextResponse.json({ error: 'Not signed in.' }, { status: 401 });
 
   const { data: me } = await caller
-    .from('members').select('company_id,is_active').eq('id', user.id).maybeSingle();
-  if (!me?.is_active || me.company_id !== null) {
+    .from('members').select('company_id,is_active,must_change_password').eq('id', user.id).maybeSingle();
+  if (!me?.is_active || me.must_change_password || me.company_id !== null) {
     return NextResponse.json({ error: 'Only platform staff can delete a company.' }, { status: 403 });
   }
 

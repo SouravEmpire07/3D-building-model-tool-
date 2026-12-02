@@ -44,7 +44,8 @@ export default async function CompanyPage() {
   // page are what a client will argue with us about, so they come from the rows.
   const [{ data: sub }, { data: projectRows }, { count: memberCount }] = await Promise.all([
     db.from('company_subscriptions').select('*').eq('company_id', company.id).maybeSingle(),
-    db.from('projects').select('kind').eq('company_id', company.id),
+    // Published only: the cap is on published projects (`lib/limits.ts`), and drafts are free.
+    db.from('projects').select('kind').eq('company_id', company.id).eq('is_published', true),
     db.from('members').select('*', { count: 'exact', head: true })
       .eq('company_id', company.id).eq('is_active', true),
   ]);
@@ -87,14 +88,14 @@ export default async function CompanyPage() {
                   if (cap == null) return null;
                   return (
                     <span key={k}>
-                      {KIND_LABEL[k]}: <b>{usedByKind[k] ?? 0}</b> of {cap}
+                      {KIND_LABEL[k]}: <b>{usedByKind[k] ?? 0}</b> of {cap} published
                     </span>
                   );
                 })}
               </span>
             ) : (
               <>
-                <b>{projects.length}</b> of {s?.max_projects ?? 'unlimited'}
+                <b>{projects.length}</b> of {s?.max_projects ?? 'unlimited'} published
               </>
             )}
           </dd>

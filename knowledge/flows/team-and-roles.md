@@ -56,12 +56,14 @@ updated: 2026-11-23
    (staff: body `companyId`). Looks the email up in `auth.admin.listUsers` (first 1000).
    If not already an active member of that company, `canAddMember()` (`lib/limits.ts`)
    refuses at `max_members` with 409.
+   An existing member row with a DIFFERENT `company_id` (another company, or staff) → 409, nothing written.
 3. New auth user: password = body `password` or `generatePassword()`, `email_confirm:true`.
-   Existing user: password changed only if the body supplied one.
-4. Service-role `members.upsert({id, company_id, email, full_name, is_owner:false,
+   Existing auth user with no member row: password changed only if the body supplied one. Existing member
+   of this company: only `is_active:true` (+ name) is updated; owner flag and password untouched.
+4. Otherwise service-role `members.upsert({id, company_id, email, full_name, is_owner:false,
    is_active:true, must_change_password:true when a password was set})`. Trigger
    `members_enforce_limit` (`enforce_member_limit`) re-checks the seat cap under an advisory lock.
-5. Returns `{ok, memberId, password}` - the password once.
+5. Returns `{ok, memberId, password}` - the password once; `TeamManager` shows it for hand-over.
 
 ## Grant / change / revoke a role
 `TeamManager.setRole`: `project_members.upsert({project_id, member_id, role})` or `.delete()`

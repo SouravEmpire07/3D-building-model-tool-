@@ -60,16 +60,14 @@ whenever there is one.
   `LandmarkPicker` is a dumb MapLibre click-to-place map (dynamic import).
 
 ## Invariants and gotchas
-- TeamManager's invite copy tells the inviter the new member should use "Forgot password"
-  (`TeamManager.tsx:46`, `:77`). That page does not exist, and the component ignores the
-  `password` the invite route returns once, so the temporary password is lost; the member
-  needs a staff reset. See [team-and-roles](../flows/team-and-roles.md).
+- The app sends no email, so `TeamManager` shows the temporary password the invite route returns ONCE
+  (a new account only) for the inviter to pass on; it is kept in component state and nowhere else. Re-inviting
+  an existing member returns no password. See [team-and-roles](../flows/team-and-roles.md).
 - The enquiry delete route only checks the caller is active and in the enquiry's company:
   any member, including a viewer without access to that project, can delete it
   (`app/api/admin/enquiries/[id]/route.ts:48`).
-- Company page counts ALL projects, drafts included, against `max_projects`
-  (`company/page.tsx:46`, `:96`), but the cap applies only to PUBLISHED projects
-  (`enforce_project_limit`). It also hard-codes `{slug}.xploresft.com` and prints a
+- Company page counts PUBLISHED projects against `max_projects` (the cap applies only to published
+  projects, `enforce_project_limit`; drafts are free). It hard-codes `{slug}.xploresft.com` and prints a
   `business@xploresft.com` contact.
 - Role selects are shown to everyone; a member below rank 3 gets the raw RLS error.
 - There is no member deactivate control here; `members.is_active` is handled on the platform

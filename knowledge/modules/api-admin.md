@@ -44,17 +44,14 @@ forced password change, host match) apply here. Each route therefore:
 | `PATCH/DELETE saas-leads/[id]` | staff | `is_active && company_id === null` | service role | update/delete `saas_leads`; checks `converted_company_id` exists in `companies` |
 
 ## Invariants and gotchas
-- Only `owner-password` checks the CALLER's `must_change_password`. Every other privileged route
-  (companies create/patch/delete, members, invite, saas-leads) lets a member still holding a
-  handed-over password act — contrary to the CLAUDE.md rule "(for privileged actions)
-  must_change_password false".
-- `invite` has a cross-tenant takeover path: it looks the email up in ALL auth users
-  (`listUsers` first page, `perPage: 1000`) and, if found, upserts the members row with the
-  inviter's `company_id`, and if the inviter typed a password, calls `updateUserById` on that
-  user. An owner of company B inviting the email of a member of company A — or of platform staff —
-  moves that person into B (staff lose staff status) and, with a typed password, resets their
-  password to one B's owner knows. `invite/route.ts:237-283`.
-- `invite` checks a chosen password with `length < 8` but the message says `PASSWORD_MIN` (10).
+- Every route here, and `storage/upload-url`, refuses a caller whose `must_change_password` is still true
+  (403) — a handed-over password is good for changing itself and nothing else. `change-password` is the one
+  exception, by design.
+- `invite` looks the email up in ALL auth users (`listUsers` first page, `perPage: 1000`), so it must refuse
+  an account that already has a member row elsewhere: a row with a different `company_id` (another company, or
+  null = platform staff) gets 409 and nothing is written. An existing member of the SAME company is only
+  reactivated and renamed — `is_owner` and the password are left alone. A typed password is applied only to a
+  new account or to an auth user with no member row.
 - `companies` POST has its OWN `generatePassword` (node `randomInt`, 56-glyph alphabet) and its own
   `PASSWORD_MIN = 10 / MAX = 72`, separate from `lib/password.ts`; the UI always sends a password
   it generated in the browser, so the server generator is a fallback only.

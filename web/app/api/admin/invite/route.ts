@@ -31,8 +31,8 @@ export async function POST(req: NextRequest) {
   if (!user) return NextResponse.json({ error: 'Not signed in.' }, { status: 401 });
 
   const { data: me } = await caller
-    .from('members').select('company_id, is_owner, is_active').eq('id', user.id).maybeSingle();
-  if (!me?.is_active) return NextResponse.json({ error: 'Not permitted.' }, { status: 403 });
+    .from('members').select('company_id, is_owner, is_active, must_change_password').eq('id', user.id).maybeSingle();
+  if (!me?.is_active || me.must_change_password) return NextResponse.json({ error: 'Not permitted.' }, { status: 403 });
 
   const isStaff = me.company_id === null;
   if (!isStaff && !me.is_owner) {
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
   }
 
   const chosen = body.password ? String(body.password) : '';
-  if (chosen && chosen.length < 8) {
+  if (chosen && chosen.length < PASSWORD_MIN) {
     return NextResponse.json(
       { error: `A password must be at least ${PASSWORD_MIN} characters.` }, { status: 400 },
     );
@@ -73,7 +73,15 @@ export async function POST(req: NextRequest) {
     ? await admin.from('members')
         .select('company_id, is_active').eq('id', authId).maybeSingle()
     : { data: null };
-  const alreadySeated = existing?.is_active === true && existing.company_id === companyId;
+
+  // An account that already belongs somewhere else — another company, or platform staff (company_id null) — must
+  // never be pulled into this one: the upsert below would move its member row here, and a typed password would
+  // reset a stranger's password. The email lookup spans every tenant, so this check is the only thing between an
+  // owner and another company's account.
+  if (existing && existing.company_id !== companyId) {
+    return NextResponse.json({ error: `${email} already belongs to another account.` }, { status: 409 });
+  }
+  const alreadySeated = existing?.is_active === true;
 
   if (!alreadySeated) {
     const verdict = await canAddMember(admin, companyId);
@@ -94,22 +102,28 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: error?.message ?? 'Could not create the account.' }, { status: 500 });
     }
     authId = created.user.id;
-  } else if (chosen) {
-    // An existing account keeps its password unless one was typed on purpose.
+  } else if (chosen && !existing) {
+    // An account with no member row (a removed member coming back) takes the typed password. Somebody who is
+    // already a member of this company keeps theirs: re-inviting a colleague must not lock them out.
     password = chosen;
     const { error } = await admin.auth.admin.updateUserById(authId, { password });
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  const { error: memberErr } = await admin.from('members').upsert({
-    id: authId,
-    company_id: companyId,
-    email,
-    full_name: fullName,
-    is_owner: false,
-    is_active: true,
-    ...(password ? { must_change_password: true } : {}),
-  });
+  // Re-inviting an existing member only reactivates them and corrects the name: `is_owner` is left alone, or
+  // re-inviting the owner's own email would silently strip the company of its owner.
+  const { error: memberErr } = existing
+    ? await admin.from('members')
+        .update({ is_active: true, ...(fullName ? { full_name: fullName } : {}) }).eq('id', authId)
+    : await admin.from('members').upsert({
+        id: authId,
+        company_id: companyId,
+        email,
+        full_name: fullName,
+        is_owner: false,
+        is_active: true,
+        ...(password ? { must_change_password: true } : {}),
+      });
   if (memberErr) {
     // The trigger's own refusal, if two invites raced past the check above.
     const status = /limit reached/i.test(memberErr.message) ? 409 : 500;

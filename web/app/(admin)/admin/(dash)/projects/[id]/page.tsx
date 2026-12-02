@@ -388,7 +388,8 @@ export default async function ProjectManage({
                 <ProjectDocuments project={project} documents={documents} canEdit={canEdit} />
               )}
 
-              {active === 'publish' && rank >= 3 && (
+              {/* Rank 4 only (owner or staff): that is who RLS `projects_owner_delete` lets delete. */}
+              {active === 'publish' && rank >= 4 && (
                 <div className="mt-10 border-t border-[color:var(--pj-line)] pt-6">
                   <DeleteProject project={project} />
                 </div>

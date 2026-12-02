@@ -64,7 +64,7 @@ updated: 2026-11-25
    and, when `unit_id` is set, the unit's identifier (page reads `units id,identifier` for those ids; P10).
 9. **Admin delete** — `EnquiryList` calls `DELETE /api/admin/enquiries/{id}` (there is no DELETE
    policy). The route checks an active `members` row and same company (or staff), then deletes with
-   the service role. It does not check project rank or `must_change_password`, so any active member,
+   the service role. It requires `must_change_password` false but does not check project rank, so any active member,
    viewer included, can delete any enquiry of their company.
 
 ## Failure cases and gaps

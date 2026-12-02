@@ -25,10 +25,13 @@ export default function DeleteProject({ project }: { project: Project }) {
   async function remove() {
     setBusy(true);
     setError(null);
-    const { error: err } = await createBrowserClient()
-      .from('projects').delete().eq('id', project.id);
+    // `.select()` returns the deleted row: RLS refuses a delete by matching ZERO rows with no error, and without
+    // the row count that looked exactly like success.
+    const { data, error: err } = await createBrowserClient()
+      .from('projects').delete().eq('id', project.id).select('id');
     setBusy(false);
     if (err) { setError(err.message); return; }
+    if (!data?.length) { setError('Not deleted — only the account owner can delete a project.'); return; }
     router.push('/admin/projects');
     router.refresh();
   }

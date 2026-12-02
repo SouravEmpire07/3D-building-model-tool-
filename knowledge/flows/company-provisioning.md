@@ -26,7 +26,7 @@ tenant and reads the owner's password out to them.
    coherent (amount needs a period).
 3. **`POST /api/admin/companies`** (`companies/route.ts`):
    - caller: session `getUser()`; own `members` row must be `is_active && company_id === null`
-     (else 403). Does NOT check the caller's `must_change_password`.
+     (else 403), and `must_change_password` false (else 403).
    - validates every field; expiry stored as `{date}T23:59:59.999Z`; `per_type` needs ≥1 kind.
    - service-role client; refuses (409) if `members.email` already exists.
 4. **Write 1 — `companies`** insert `{slug, name}`. Unique clash (`23505`) → 409. CHECKs

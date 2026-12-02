@@ -28,7 +28,7 @@ cron. All use an inline service-role client and run on `nodejs`. (`/api/og` belo
 - **`POST /api/saas/lead`** (`saas/lead/route.ts`) — anonymous, marketing site. Same phone regex,
   optional email, same per-IP limit (6/h), inserts `saas_leads` (`status:'new'`) and a
   `submission_events` row with `kind:'saas_lead'`. Caller: `components/marketing/LeadForm.tsx`.
-- **`GET /api/docs/[id]`** (`docs/[id]/route.ts`) — anonymous. `id` is a `project_documents` OR a
+- **`GET /api/docs/[id]`** (`docs/[id]/route.ts`) — anonymous (members also reach drafts, see gotchas). `id` is a `project_documents` OR a
   `unit_documents` row (unit → `units.project_id`). Gate: `rpc('project_is_public')`
   (published AND `company_is_active`). Then `createSignedUrl` on `documents` for 300 s and a 302
   with `Cache-Control: no-store`. Uses `storagePathOf` so stored values may be a bare path or a URL.
@@ -50,8 +50,10 @@ cron. All use an inline service-role client and run on `nodejs`. (`/api/og` belo
   company is active (a paused tenant's form can still write if the page is cached).
 - `/api/saas/lead` caps neither name nor company length; the IP falls back to `'unknown'`, so all
   header-less callers share one bucket.
-- `/api/docs/[id]` gates on PUBLISHED: the admin document links (`ProjectDocuments`, `UnitMedia`)
-  also point here, so staff cannot open a document of a draft project or a paused company.
+- `/api/docs/[id]` serves anonymous callers PUBLISHED projects only. The admin document links
+  (`ProjectDocuments`, `UnitMedia`) point here too, so a draft (or a paused company's) document is also served
+  to a signed-in caller who is an active member, past the forced password change, and can read the project
+  row under RLS (`staffCanRead`).
 - The rate-limit row is written after the insert succeeds; failed inserts do not count.
 
 ## Entry points

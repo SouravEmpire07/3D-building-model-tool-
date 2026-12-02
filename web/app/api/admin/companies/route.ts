@@ -107,8 +107,8 @@ export async function POST(req: NextRequest) {
   if (!user) return bad('Not signed in.', 401);
 
   const { data: me } = await caller
-    .from('members').select('company_id,is_active').eq('id', user.id).maybeSingle();
-  if (!me?.is_active || me.company_id !== null) {
+    .from('members').select('company_id,is_active,must_change_password').eq('id', user.id).maybeSingle();
+  if (!me?.is_active || me.must_change_password || me.company_id !== null) {
     return bad('Only platform staff can create companies.', 403);
   }
 
