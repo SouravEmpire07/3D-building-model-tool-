@@ -1,0 +1,1 @@
+{"nodes": [{"id": "$graphify-root$_supabase_migrations_20261123110808_office_enum_labels_sql", "label": "20261123110808_office_enum_labels.sql", "file_type": "code", "source_file": "supabase/migrations/20261123110808_office_enum_labels.sql", "source_location": null}], "edges": []}
