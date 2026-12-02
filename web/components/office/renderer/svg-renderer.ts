@@ -127,7 +127,7 @@ export class SvgRenderer {
     const focus = view.kind === 'compound' ? null : view.towerId;
     const selFloor = view.kind === 'floor' || view.kind === 'unit'
       ? view.floorId
-      : view.kind === 'tower' ? hoverFloorId : null;
+      : hoverFloorId;
 
     // Ground, bottom to top: lawn, paved aprons, roads, centre lines, tree shadows (then building shadows below).
     // All built in world metres, so they foreshorten with the ground; never a click target.
@@ -230,7 +230,8 @@ export class SvgRenderer {
           : [];
         for (const id of slab.floorIds) {
           const { f, idx } = byId.get(id)!;
-          const isSel = f.id === selFloor && isFocus;
+          // Floor ids are unique across towers, so a hovered floor lights up on any tower, focused or not.
+          const isSel = f.id === selFloor;
           const isTop = idx === t.floors.length - 1;
           let pa = alpha;
           if (planMix > 0 && isFocus && selFloor) pa = isSel ? Math.max(alpha, planMix) : alpha * (1 - planMix);

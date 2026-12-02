@@ -35,7 +35,7 @@ files:
 tables: [public.office_projects, public.office_blocks, public.office_buildings, public.office_floors, public.office_units, public.office_leases, public.office_lease_documents, public.projects]
 depends_on: [decisions/data-access-patterns, modules/db-functions, modules/lib-auth, modules/lib-supabase]
 used_by: [flows/create-and-publish-project, flows/office-model-view, flows/office-edit-model, flows/office-units-leases, flows/office-public-view, modules/admin-projects]
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # Managed office
@@ -156,6 +156,14 @@ towers and floors; Phase 4 units, status and leases; Phase 5 (25 Nov 2026) the p
   [office-public-view](../flows/office-public-view.md). Rules: `lib/office/public-unit.ts`.
   Office unit URLs (`/{project}/{identifier}`) redirect to `/plan?unit=<id>`; the project landing page shows
   Units / Available now / Becoming available (`lib/office/availability.ts`, P11) and "Explore the 3D model".
+- Hover details (Dec 2026): resting the mouse on a floor of the model shows that floor's details with no click —
+  in Open 3D view (compound and tower views, staff and public) and in View in Map. `viewer/useFloorHover.ts` reads the
+  floor under the pointer from the pick attributes (mouse and pen only; nothing while a button is held or over a
+  panel) and moves `viewer/FloorHoverCard.tsx` by transform, so a mouse move re-renders React only when the floor
+  changes. The card's facts (`lib/office/floor-summary.ts`: units per status, floor area, available area, lowest
+  asking rent among available units) come from the scene, which holds public facts only. The renderer lights the
+  hovered floor in every massing view (`hoverFloorId`); the card is `pointer-events: none`, so clicks and drags pass
+  through it.
 - Live status (Phase 6): `components/office/viewer/useOfficeLiveStatus.ts` + `lib/office/live-status.ts`
   (`parseLiveRow`, `applyLiveStatus`); both viewers pass `liveProjectId`. Office editor/units actions also rebuild
   the public pages (`server/office/actions/revalidate-public.ts`, `lib/office/public-path.ts`,

@@ -13,6 +13,8 @@ import SvgScene from '../renderer/SvgScene';
 import { LAWN } from '../renderer/svg-renderer';
 import { PICK_ATTR } from '../renderer/types';
 import { useCamera } from '../renderer/use-camera';
+import FloorHoverCard from '../viewer/FloorHoverCard';
+import { useFloorHover } from '../viewer/useFloorHover';
 import { useOfficeLiveStatus } from '../viewer/useOfficeLiveStatus';
 import { OFM_STYLE, prepareParallelMap } from './parallel-map';
 import '../viewer/viewer.css';
@@ -117,10 +119,12 @@ export default function OfficeMapView({ scene: serverScene, frameInput, projectI
     return b && { x0: b.x0 - PAN_MARGIN_M, y0: b.y0 - PAN_MARGIN_M, x1: b.x1 + PAN_MARGIN_M, y1: b.y1 + PAN_MARGIN_M };
   }, [scene]);
 
-  const input = useMemo(() => ({ scene, view: COMPOUND, tint, hoverFloorId: null }), [scene, tint]);
+  const modelHover = useFloorHover(scene, true);
+  const hoverFloorId = modelHover.hovered?.floor.id ?? null;
+  const input = useMemo(() => ({ scene, view: COMPOUND, tint, hoverFloorId }), [scene, tint, hoverFloorId]);
 
   return (
-    <div className="ov-root ov-on-map">
+    <div className="ov-root ov-on-map" {...modelHover.bind}>
       <div ref={mapEl} className="ov-map" aria-hidden />
       <SvgScene input={input} camera={camera} onTap={onTap} onResize={onResize} getBox={getBox} />
       {scene.towers.length === 0 && (
@@ -128,6 +132,9 @@ export default function OfficeMapView({ scene: serverScene, frameInput, projectI
       )}
       {mapDown && (
         <p className="ov-panel ov-crumb" role="status">Street map unavailable — showing the model only.</p>
+      )}
+      {modelHover.hovered && (
+        <FloorHoverCard hover={modelHover.hovered} cardRef={modelHover.cardRef} hint="Click to open this tower in the 3D view" />
       )}
       <p className="ov-map-credit">
         <a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a>{' '}
@@ -138,7 +145,7 @@ export default function OfficeMapView({ scene: serverScene, frameInput, projectI
         <button type="button" className="ov-tgl" aria-pressed={tint} onClick={() => setTint((t) => !t)}>
           Tint by availability
         </button>
-        <p className="ov-hint">Drag to move · right-drag or Shift + drag to turn · scroll or pinch to zoom · click a tower to open it in the 3D view.</p>
+        <p className="ov-hint">Drag to move · right-drag or Shift + drag to turn · scroll or pinch to zoom · hover a floor for its details · click a tower to open it in the 3D view.</p>
       </div>
     </div>
   );

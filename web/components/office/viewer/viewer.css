@@ -80,6 +80,21 @@
 .ov-staff { margin-top: 10px; padding-top: 9px; border-top: 1px dashed var(--ov-line); }
 .ov-staff-cap { font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ov-act); }
 
+/* Hover details (Dec 2026): floor facts beside the pointer. Placed by transform from the root's top-left corner
+   (useFloorHover), and never a pointer target, so it cannot swallow the click or drag it sits next to. */
+.ov-hover { position: absolute; left: 0; top: 0; z-index: 3; width: 214px; padding: 10px 12px 9px; pointer-events: none; background: rgba(255, 250, 245, 0.96); border: 1px solid var(--ov-line); border-radius: 10px; box-shadow: var(--ov-shadow); will-change: transform; }
+.ov-hover-id { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.ov-hover-sub { font-size: 12px; color: var(--ov-muted); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-hover-st { list-style: none; margin: 8px 0 0; padding: 7px 0 0; border-top: 1px solid var(--ov-line-soft); display: grid; gap: 3px; font-size: 12px; }
+.ov-hover-st li { display: flex; align-items: center; gap: 7px; }
+.ov-hover-st span { flex: 1; color: var(--ov-muted); }
+.ov-hover-st b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.ov-hover dl { margin: 7px 0 0; padding-top: 7px; border-top: 1px solid var(--ov-line-soft); display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 12px; }
+.ov-hover dt { color: var(--ov-muted); }
+.ov-hover dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; font-weight: 500; }
+.ov-hover-none { margin: 8px 0 0; font-size: 12px; color: var(--ov-muted); }
+.ov-hover-hint { margin: 8px 0 0; font-size: 11px; color: var(--ov-muted); }
+
 .ov-legend { left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 14px; padding: 8px 13px; font-size: 11.5px; color: var(--ov-muted); white-space: nowrap; }
 .ov-legend span { display: inline-flex; align-items: center; gap: 6px; }
 

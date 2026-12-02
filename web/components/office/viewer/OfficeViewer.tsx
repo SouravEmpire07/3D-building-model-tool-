@@ -11,9 +11,11 @@ import SvgScene from '../renderer/SvgScene';
 import { PICK_ATTR } from '../renderer/types';
 import { useCamera } from '../renderer/use-camera';
 import Breadcrumb from './Breadcrumb';
+import FloorHoverCard from './FloorHoverCard';
 import FloorSelector from './FloorSelector';
 import Legend from './Legend';
 import UnitCard, { type CardEnquiry } from './UnitCard';
+import { useFloorHover } from './useFloorHover';
 import { useOfficeLiveStatus } from './useOfficeLiveStatus';
 import './viewer.css';
 
@@ -49,7 +51,10 @@ export default function OfficeViewer({
   const camera = useCamera({ yaw: -0.42, elev: ELEV.compound, zoom: 1, tx: 0, ty: 0 });
   const [view, setView] = useState<View>(COMPOUND);
   const [tint, setTint] = useState(false);
+  // Two ways to point at a floor: its row in the floor list (tower view), or the model itself (hover details).
   const [hover, setHover] = useState<string | null>(null);
+  const modelHover = useFloorHover(scene, view.kind === 'compound' || view.kind === 'tower');
+  const clearModelHover = modelHover.clear;
   const viewRef = useRef(view);
   const vpRef = useRef<Viewport>({ w: 1, h: 1 });
   const fitted = useRef(false);
@@ -75,6 +80,8 @@ export default function OfficeViewer({
     viewRef.current = v;
     setView(v);
     if (v.kind !== 'tower') setHover(null);
+    // The camera is about to move under a still pointer: what it rested on is no longer there.
+    clearModelHover();
     const vp = vpRef.current;
     const yaw = camera.cam.current.yaw;
     const pts = pointsFor(v);
@@ -89,7 +96,7 @@ export default function OfficeViewer({
     const elev = ELEV[v.kind];
     const f = fitCamera(pts, elev, 0, vp, v.kind === 'floor' ? 0.62 : 0.5);
     camera.goTo({ yaw: nearestAngle(0, yaw), elev, ...f, mix: 1 }, instant ? 0 : v.kind === 'floor' ? 900 : 720);
-  }, [camera, pointsFor]);
+  }, [camera, pointsFor, clearModelHover]);
 
   const onResize = useCallback((vp: Viewport) => {
     vpRef.current = vp;
@@ -129,7 +136,8 @@ export default function OfficeViewer({
     return () => window.removeEventListener('keydown', key);
   }, [go]);
 
-  const input = useMemo(() => ({ scene, view, tint, hoverFloorId: hover }), [scene, view, tint, hover]);
+  const hoverFloorId = modelHover.hovered?.floor.id ?? hover;
+  const input = useMemo(() => ({ scene, view, tint, hoverFloorId }), [scene, view, tint, hoverFloorId]);
 
   const tower = view.kind === 'compound' ? null : scene.towers.find((t) => t.id === view.towerId) ?? null;
   const floor = tower && (view.kind === 'floor' || view.kind === 'unit') ? tower.floors.find((f) => f.id === view.floorId) ?? null : null;
@@ -144,7 +152,7 @@ export default function OfficeViewer({
   }
 
   return (
-    <div className={`ov-root ${className}`}>
+    <div className={`ov-root ${className}`} {...modelHover.bind}>
       <SvgScene input={input} camera={camera} onTap={onTap} onResize={onResize} />
       {/* OpenStreetMap data is ODbL: credit it wherever its roads are shown (landscaping design, L6). */}
       {scene.roadsSource === 'osm' && (
@@ -163,12 +171,19 @@ export default function OfficeViewer({
       )}
       {unit && floor && tower && <UnitCard key={unit.id} unit={unit} floor={floor} tower={tower} staff={privateByUnit?.[unit.id] ?? null} projectId={projectId} canSetStatus={canSetStatus} enquiry={enquiry} />}
       {floor && <Legend />}
+      {modelHover.hovered && (
+        <FloorHoverCard
+          hover={modelHover.hovered}
+          cardRef={modelHover.cardRef}
+          hint={view.kind === 'tower' && view.towerId === modelHover.hovered.tower.id ? 'Click to open the floor plan' : 'Click to open this tower'}
+        />
+      )}
       <div className="ov-panel ov-rail">
         {homeLink && <Link href={homeLink.href} className="ov-home"><span aria-hidden>←</span> {homeLink.label}</Link>}
         <button type="button" className="ov-tgl" aria-pressed={tint} onClick={() => setTint((t) => !t)}>
           Tint by availability
         </button>
-        <p className="ov-hint">Drag to move · right-drag or Shift + drag to turn · scroll or pinch to zoom · click a tower, a floor, then a unit · Esc goes back.</p>
+        <p className="ov-hint">Drag to move · right-drag or Shift + drag to turn · scroll or pinch to zoom · hover a floor for its details · click a tower, a floor, then a unit · Esc goes back.</p>
       </div>
     </div>
   );
