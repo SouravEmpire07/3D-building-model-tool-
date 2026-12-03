@@ -1,0 +1,1 @@
+{"nodes": [{"id": "$graphify-root$_supabase_seed_office_demo_manyata_geo_sql", "label": "office_demo_manyata_geo.sql", "file_type": "code", "source_file": "supabase/seed/office_demo_manyata_geo.sql", "source_location": null}], "edges": []}
